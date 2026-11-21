@@ -1,0 +1,41 @@
+# Development setup
+
+What a dev machine needs before the Unity project exists.
+
+## Required
+
+| Tool | Version | Install |
+|---|---|---|
+| Unity Hub | latest | https://unity.com/download |
+| Unity Editor | Unity 6 LTS (6000.x) | via Unity Hub, with **Windows Build Support (IL2CPP)** module |
+| .NET SDK | 8 | `winget install Microsoft.DotNet.SDK.8` — builds and tests the simulation layer outside Unity |
+| Git + Git LFS | latest | `winget install Git.Git` then `git lfs install` |
+| Steam client | latest | needed to test Steam lobbies and co-op |
+| IDE | JetBrains Rider or Visual Studio 2022 / VS Code + C# Dev Kit | set as external editor in Unity |
+
+## Licences and costs
+
+- Unity Personal: free under $200k revenue in the last 12 months. No runtime fee, no royalty.
+- Steam Direct: $100 one-off per game. Until then, test with Steam's shared test App ID **480** (Spacewar).
+- FishNet, Steamworks.NET: free (MIT).
+- Asset Store budget before release: roughly $200–500 (city pack, vehicle controller).
+
+## Packages (added when the Unity project is created)
+
+- **FishNet** — networking (Asset Store or GitHub release).
+- **Steamworks.NET** + **FishySteamworks** transport — Steam lobbies and P2P.
+- **Universal Render Pipeline (URP)** — from the Unity template.
+- **Input System** — Unity package.
+- **Cinemachine** — third-person camera.
+- Prototype art: Unity primitives / ProBuilder greybox. City pack (e.g. Synty POLYGON City) only from the vertical slice on.
+
+## Co-op testing on one PC
+
+- **ParrelSync** (free, GitHub) clones the project so two editors run side by side as host + client.
+- Steam P2P needs two Steam accounts on two machines; for local tests use FishNet's Tugboat (UDP) transport.
+
+## Repository rules
+
+- Git LFS for binary assets (textures, models, audio) — see `.gitattributes` once the project exists.
+- Unity `.gitignore` is in the repo root.
+- Asset Store packages with licences that forbid redistribution must not be committed if the repo ever goes public.

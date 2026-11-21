@@ -1,0 +1,54 @@
+# Economy — Hustler layer, first pass
+
+All numbers are starting assumptions to be tested in the prototype, not balance.
+
+## Time
+
+- 1 in-game day = 24 real minutes.
+- Target: Hustler layer lasts ~4–5 real hours (~10–12 in-game days).
+
+## Starting state
+
+- Cash: $200 dirty, $0 clean.
+- Debt to a loan shark: $5,000. Weekly installment $1,000 (every 7 in-game days ≈ 2.8 h).
+  Missed payment → escalating consequences (beating, car taken, debt +20%).
+- Lives in a motel: $40/day.
+
+## Chop shop (manual)
+
+One run ≈ 10 real minutes: find and steal (~4 min), strip in garage (~3 min), sell to a fence (~3 min).
+
+| Car tier | Part value | Requirement | Heat per theft |
+|---|---|---|---|
+| Junker | $250–400 | none | low |
+| Mid | $600–900 | lockpick lvl 2 | medium |
+| Premium | $1,500–2,500 | lockpick lvl 3 + hacking tool | high |
+
+- Fence pays 60% of part value; haggling ±15%.
+- Junker run ≈ $190 → ~$1,100/h. Mid ≈ $450 → ~$2,700/h.
+- Before the garage, stripping happens in an alley: slower, fewer parts, more heat.
+
+## Garage
+
+- Rent: $150/day. Unlocks full stripping, storage for 2 cars, and is the first base.
+- Expected unlock: ~1 h in.
+
+## Counterfeit (semi-passive)
+
+- Printer: $2,500 (dirty). Paper + ink per batch: $100.
+- Batch: 20 real minutes, produces $1,000 face value.
+- Sells at 20–45% of face value depending on quality (paper, drying, aging done by hand) → $200–450 per batch.
+- It runs while the player steals cars: the first taste of income that doesn't need the player there.
+
+## First worker (bridge to Operator)
+
+- Cost: $100/day + a cut.
+- Does about 60% of the player's rate on a task, with small risk events (gets caught, steals).
+- The player doing the same job personally always earns more. This is the "promote, don't replace" rule in numbers.
+
+## Checks for the prototype
+
+- Debt payable by day ~10 with normal play, tight but doable.
+- The garage should pay for itself within one in-game day.
+- The printer should pay for itself within ~2 real hours.
+- If any loop is dominant (always the best choice), rebalance before adding content.
