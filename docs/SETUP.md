@@ -7,7 +7,7 @@ What a dev machine needs before the Unity project exists.
 | Tool | Version | Install |
 |---|---|---|
 | Unity Hub | latest | https://unity.com/download |
-| Unity Editor | Unity 6 LTS (6000.x) | via Unity Hub, with **Windows Build Support (IL2CPP)** module |
+| Unity Editor | Unity 6 LTS (6000.x) | via Unity Hub, with **Windows Build Support (IL2CPP)** and **Linux Build Support (Mono + IL2CPP)** modules |
 | .NET SDK | 8 | `winget install Microsoft.DotNet.SDK.8` — builds and tests the simulation layer outside Unity |
 | Git + Git LFS | latest | `winget install Git.Git` then `git lfs install` |
 | Steam client | latest | needed to test Steam lobbies and co-op |
@@ -33,6 +33,14 @@ What a dev machine needs before the Unity project exists.
 
 - **ParrelSync** (free, GitHub) clones the project so two editors run side by side as host + client.
 - Steam P2P needs two Steam accounts on two machines; for local tests use FishNet's Tugboat (UDP) transport.
+
+## Linux builds and testing
+
+- Build Linux from Windows: Linux Build Support module. For IL2CPP, also add the
+  `com.unity.toolchain.win-x86_64-linux-x86_64` package (cross-compile toolchain).
+- Test machine: Ubuntu 24.04 LTS (VM with GPU passthrough, or a second PC) with the Steam client.
+- Steam Deck / Proton: Steam → game Properties → Compatibility → force Proton, to test the Windows build on Linux.
+- Steamworks.NET ships `libsteam_api.so` for Linux; make sure it is included in the Linux build.
 
 ## Repository rules
 

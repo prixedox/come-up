@@ -36,6 +36,22 @@ Simulation (plain C#, no UnityEngine)      Presentation (Unity)
 - Migrations by version number; never break old saves silently.
 - In co-op, the host owns the save.
 
+## Platforms
+
+| Platform | Priority | How |
+|---|---|---|
+| Windows x64 | primary | native build |
+| Steam Deck (SteamOS) | from vertical slice | Windows build via Proton; aim for "Deck Verified" (gamepad, 1280×800 UI, readable text) |
+| Linux x64 (Ubuntu) | before Early Access | native build, separate Steam depot |
+
+- Windows and Linux players play co-op together through Steam as long as they run the same build version.
+- Code rules that keep Linux cheap:
+  - Paths via `Application.persistentDataPath` and `Path.Combine`; never hard-coded `\` or drive letters.
+  - File names are case-sensitive on Linux: `Save.json` ≠ `save.json`.
+  - No Windows-only APIs or DLLs; check Linux support before buying any plugin or asset.
+  - Shaders must work under Vulkan (Unity's Linux renderer).
+- Every release candidate gets a smoke test on Ubuntu (VM or second PC) and Steam Deck / Proton.
+
 ## Folder layout (planned)
 
 ```
