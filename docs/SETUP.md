@@ -23,8 +23,11 @@ GUT (the test framework) is vendored in `addons/gut/`; nothing else to install.
 
 ```bash
 tools/test.sh                              # unit tests (GUT, headless)
+tools/test.sh res://tests                  # unit and integration tests
 godot --headless -s tools/balance.gd       # economy checks against docs/ECONOMY.md, exit code 1 if any fail
-godot --path .                             # run the game (no main scene yet)
+godot --path .                             # play alone
+godot --path . -- --host                   # host a co-op game (ENet port 24570)
+godot --path . -- --join=127.0.0.1         # join one
 ```
 
 ## Engine
@@ -40,8 +43,13 @@ Don't edit `addons/engine/` here directly: the next pull would conflict with it.
 
 ## Co-op testing on one PC
 
-Run two instances, one hosting and one joining over ENet on localhost (as Outhold does with
-`--host` / `--join=127.0.0.1`). Steam P2P needs two Steam accounts on two machines.
+Run two instances, one with `-- --host` and one with `-- --join=127.0.0.1`. Steam P2P needs two
+Steam accounts on two machines.
+
+## Prototype controls
+
+WASD move or drive, mouse look, E get in or out of a car (stealing it), F act: strip a stolen
+car you stand next to, rent the garage at its door, sell parts at the fence. Esc frees the mouse.
 
 ## Platforms
 

@@ -4,10 +4,12 @@ config_version=5
 
 config/name="Come Up"
 config/features=PackedStringArray("4.7")
+run/main_scene="res://scenes/main.tscn"
 
 [autoload]
 
 InputSetup="*res://addons/engine/core/input_setup.gd"
+Net="*res://scripts/net/net.gd"
 
 [display]
 

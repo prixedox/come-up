@@ -3,7 +3,8 @@
 Co-op (1–4 players) crime empire game in a modern city. Start as a nobody with a stolen car and a debt,
 end up running the city. Automation promotes the player to a new layer of play instead of replacing them.
 
-Status: pre-production. Design docs, plus the Hustler-layer simulation (GDScript) with tests and a balance report.
+Status: Phase 1 prototype. A greybox block where up to four players steal parked cars, strip them and sell
+the parts, on top of the Hustler-layer simulation (GDScript) with tests and a balance report.
 
 ## Docs
 
@@ -17,7 +18,8 @@ Status: pre-production. Design docs, plus the Hustler-layer simulation (GDScript
 Godot 4.7 (standard build) · GDScript · GUT tests · shared engine in `addons/engine/` (git subtree of `../engine`)
 
 ```bash
-tools/test.sh                              # unit tests
+tools/test.sh res://tests                  # unit and integration tests
+godot --path . -- --host                   # play, hosting co-op; others add -- --join=<address>
 godot --headless -s tools/balance.gd       # checks docs/ECONOMY.md targets, exit code 1 if any fail
 git subtree pull --prefix=addons/engine ../engine addon --squash   # update the engine
 ```

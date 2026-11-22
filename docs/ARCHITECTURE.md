@@ -20,6 +20,9 @@ Simulation (GDScript, RefCounted, no nodes) Presentation (Godot scenes)
 - Godot high-level multiplayer over ENet, host-authoritative. The simulation runs **only on the host**.
   Outhold (`../voidheim/godot/tools/net.gd`) already has a working ENet co-op to start from; Steam lobbies later via GodotSteam.
 - Clients send commands to the host via RPC; the host replicates the resulting state or events.
+  In the prototype: `Net` (autoload, `scripts/net/net.gd`) carries guest requests to `Main.host_op`,
+  which checks them with `HustlerOps` and broadcasts events (`spawn`, `stolen`, `removed`, `view`);
+  a joining guest gets `Main.snapshot()`.
 - Player movement and vehicles use owner authority; money, inventory and anything with value are host-only.
 - Every feature is tested with two players from the start.
 
@@ -46,16 +49,18 @@ Simulation (GDScript, RefCounted, no nodes) Presentation (Godot scenes)
 - Godot exports both from Linux. Paths via `user://` and `res://`; file names are case-sensitive.
 - Every release candidate gets a smoke test on Windows and Steam Deck.
 
-## Folder layout (planned)
+## Folder layout
 
 ```
 project.godot
 addons/engine/           shared engine (git subtree of ../engine, branch addon) — edit it there, not here
 addons/gut/              test framework
-scripts/sim/             simulation (RefCounted, no nodes)
-scripts/                 gameplay, networking, UI (as they come)
-scenes/
-tests/unit/              GUT tests
+scripts/sim/             simulation (RefCounted, no nodes) and HustlerOps, its checked entry point for requests
+scripts/net/             Net autoload (ENet)
+scripts/world/           greybox block
+scripts/main.gd          the playable scene: players, cars, HUD, host/guest event handling
+scenes/main.tscn
+tests/unit/, tests/integration/   GUT tests
 tools/                   test.sh, balance.gd
 docs/
 ```

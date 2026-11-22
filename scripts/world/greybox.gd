@@ -1,0 +1,90 @@
+class_name Greybox
+extends RefCounted
+## The Phase 1 prototype block: one street, a row of parked cars, a garage to rent and a
+## fence to sell parts to. Plain boxes; the real district comes with the vertical slice.
+
+const SIZE := 160.0
+## Where each parked car stands; a stripped car's replacement appears in the same slot.
+const SLOTS: Array[Vector3] = [
+	Vector3(-30, 0.6, 6), Vector3(-22, 0.6, 6), Vector3(-14, 0.6, 6), Vector3(-6, 0.6, 6),
+	Vector3(6, 0.6, 6), Vector3(14, 0.6, 6), Vector3(22, 0.6, 6), Vector3(30, 0.6, 6),
+]
+const SPAWN := Vector3(0, 0.1, -4)
+const GARAGE_AT := Vector3(-30, 0, -30)
+const FENCE_AT := Vector3(34, 0, -22)
+## How close (m) a player must stand to the garage door or the fence to use them.
+const REACH := 4.0
+
+const _ASPHALT := Color("3a3d42")
+const _PAVEMENT := Color("8d8a84")
+const _WALL := Color("b9a58f")
+const _GARAGE := Color("5c6b7a")
+const _MARK := Color("e2b93b")
+
+
+static func build() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Greybox"
+	_box(root, Vector3(0, -0.5, 0), Vector3(SIZE, 1, SIZE), _PAVEMENT)
+	_box(root, Vector3(0, -0.49, 0), Vector3(SIZE, 1, 14), _ASPHALT)
+	for x in [-60.0, -40.0, 40.0, 60.0]:
+		_box(root, Vector3(x, 6, -24), Vector3(14, 12, 14), _WALL)
+		_box(root, Vector3(x, 5, 26), Vector3(14, 10, 14), _WALL)
+	_garage(root)
+	_mark(root, GARAGE_AT, "GARAGE")
+	_mark(root, FENCE_AT, "FENCE")
+	var fence := BodyMesh.build(7)
+	fence.position = FENCE_AT + Vector3(0, 0, -1.5)
+	root.add_child(fence)
+	return root
+
+
+## Three walls and a roof, open towards the street.
+static func _garage(root: Node3D) -> void:
+	var c := GARAGE_AT + Vector3(0, 0, -5)
+	_box(root, c + Vector3(-4, 2, 0), Vector3(0.4, 4, 10), _GARAGE)
+	_box(root, c + Vector3(4, 2, 0), Vector3(0.4, 4, 10), _GARAGE)
+	_box(root, c + Vector3(0, 2, -5), Vector3(8.4, 4, 0.4), _GARAGE)
+	_box(root, c + Vector3(0, 4.2, 0), Vector3(8.4, 0.4, 10.4), _GARAGE)
+
+
+static func _box(root: Node3D, center: Vector3, size: Vector3, colour: Color) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	body.position = center
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var cube := BoxMesh.new()
+	cube.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = colour
+	cube.material = mat
+	mesh.mesh = cube
+	body.add_child(mesh)
+	root.add_child(body)
+
+
+static func _mark(root: Node3D, at: Vector3, text: String) -> void:
+	var pad := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = REACH
+	disc.bottom_radius = REACH
+	disc.height = 0.02
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(_MARK, 0.35)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc.material = mat
+	pad.mesh = disc
+	pad.position = at + Vector3(0, 0.02, 0)
+	root.add_child(pad)
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 96
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = at + Vector3(0, 5.5, 0)
+	root.add_child(label)
