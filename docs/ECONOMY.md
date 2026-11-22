@@ -52,3 +52,25 @@ One run ≈ 10 real minutes: find and steal (~4 min), strip in garage (~3 min), 
 - The garage should pay for itself within one in-game day.
 - The printer should pay for itself within ~2 real hours.
 - If any loop is dominant (always the best choice), rebalance before adding content.
+
+## Simulation results (2026-11-22)
+
+`dotnet run --project sim/ComeUp.Balance` plays scripted normal play (back-to-back chop-shop runs,
+garage after ~1 h, spare cash above $300 goes to the debt, haggle 0, 50 seeds) and checks the targets above.
+Assumption added: stripping in the alley yields 60% of the parts.
+
+| Check | Result |
+|---|---|
+| Income/h: junker alley / junker garage / mid / premium | $707 / $1,182 / $2,738 / $7,180 |
+| Garage pays for itself in 1 day | PASS: +$190/day vs $150 rent |
+| Printer pays back in ~2 h | FAIL: 2.7 h at best quality, 4.0 h at mid, 8.3 h at worst |
+| Debt paid by day ~10, junkers only | FAIL: day ~19.6 (net ~$280/day after rent) |
+| Debt, junkers + printer | FAIL: saving $2,500 for the printer causes a missed installment |
+| Debt, mid cars from the start | PASS: day ~6.7 |
+
+Open design questions before rebalancing:
+
+- **How does the player reach lockpick level 2?** The day-10 target only works with mid cars, and nothing defines the unlock.
+- **The printer is a trap in the Hustler layer.** It costs ~9 in-game days of junker profit and pays back slower than the target.
+  Options: cheaper printer (~$1,200), better fake-cash prices, or move it later.
+- Premium cars earn ~2.6× mid; check they don't become the dominant loop once heat exists.
