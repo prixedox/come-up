@@ -26,6 +26,8 @@ static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> Stri
 		"strip":
 			if car_kind == &"":
 				return "no stolen car to strip by the name %s" % str(op.get("car"))
+			# shortcut: the sim strips its oldest stolen tier, not this car's; fine while only junkers
+			# are stealable at lockpick 1, give strip_car a tier once mixed tiers are stolen.
 			return sim.strip_car()
 		"sell":
 			return sim.sell_parts(0.0)
