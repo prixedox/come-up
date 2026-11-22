@@ -23,3 +23,14 @@ godot --path . -- --host                   # play, hosting co-op; others add -- 
 godot --headless -s tools/balance.gd       # checks docs/ECONOMY.md targets, exit code 1 if any fail
 git subtree pull --prefix=addons/engine ../engine addon --squash   # update the engine
 ```
+
+## People
+
+Everyone in the game is one of the MakeHuman people in `assets/people/` (CC0 base mesh, skins, hair and
+clothes from MakeHuman's asset packs), registered in `Main.PEOPLE`. Each has a spec in `assets/people/specs/`;
+to remake one, with Blender, MPFB 2 and the asset packs unpacked into `<library>`:
+
+```bash
+blender -b --factory-startup --python ../engine/tools/people/make_person.py -- \
+  $PWD/assets/people/man_jacket.gltf $PWD/assets/people/specs/man_jacket.json <library>
+```

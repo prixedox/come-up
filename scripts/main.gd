@@ -9,6 +9,13 @@ const STRIP_REACH := 3.5
 ## Seconds a refusal or result stays on screen.
 const MESSAGE_S := 4.0
 const CAR_YAW := PI / 2.0
+## Everyone is one of these MakeHuman people (assets/people/specs, made with the engine's
+## tools/people/make_person.py) instead of the engine's built-in low-poly bodies.
+const PEOPLE: Array[PackedScene] = [
+	preload("res://assets/people/man_jacket.gltf"), preload("res://assets/people/man_worker.gltf"),
+	preload("res://assets/people/man_sweater.gltf"), preload("res://assets/people/man_old.gltf"),
+	preload("res://assets/people/woman_casual.gltf"), preload("res://assets/people/woman_coat.gltf"),
+]
 
 var config := HustlerConfig.new()
 ## Host and offline only; null on a guest.
@@ -34,6 +41,7 @@ var _message_s := 0.0
 
 
 func _ready() -> void:
+	BodyMesh.use_people(PEOPLE)
 	_add_environment()
 	add_child(Greybox.build())
 	cars = Node3D.new()
