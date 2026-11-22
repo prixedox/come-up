@@ -1,0 +1,8 @@
+is_global = true
+build_property.RootNamespace = ComeUp.Simulation
+build_property.ProjectDir = /home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.CsWinRTUseWindowsUIXamlProjections = false
+build_property.EffectiveAnalysisLevelStyle = 
+build_property.EnableCodeStyleSeverity = 

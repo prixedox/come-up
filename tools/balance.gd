@@ -1,0 +1,159 @@
+extends SceneTree
+## Plays scripted "normal play" through the Hustler simulation and checks the targets in
+## docs/ECONOMY.md. Run: godot --headless -s tools/balance.gd. Exit code 1 if any check fails.
+
+const SEEDS := 50
+const TARGET_DEBT_DAY := 10.0
+const RESERVE := 300
+const Tier := HustlerConfig.CarTier
+
+var steal_minutes := HustlerConfig.real_minutes(4)
+var strip_minutes := HustlerConfig.real_minutes(3)
+var sell_minutes := HustlerConfig.real_minutes(3)
+var run_minutes := steal_minutes + strip_minutes + sell_minutes
+var config := HustlerConfig.new()
+## Bench measurements isolate one loop: no rent, no debt.
+var bench_config := HustlerConfig.new()
+var failures := 0
+
+
+func _init() -> void:
+	bench_config.garage_rent_per_day = 0
+	bench_config.motel_rent_per_day = 0
+	print("Come Up - Hustler balance report (first-pass numbers, %d seeds, haggle 0)\n" % SEEDS)
+	_income_per_hour()
+	_garage_payback()
+	_printer_payback()
+	print("")
+	_debt_scenarios()
+	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
+	quit(0 if failures == 0 else 1)
+
+
+func _income_per_hour() -> void:
+	print("Income per real hour (dirty cash, before rent):")
+	for row in [["Junker, alley", Tier.JUNKER, false], ["Junker, garage", Tier.JUNKER, true],
+			["Mid, garage", Tier.MID, true], ["Premium, garage", Tier.PREMIUM, true]]:
+		var total := 0
+		for seed in range(1, SEEDS + 1):
+			var sim := _bench(seed, 0)
+			sim.state.has_garage = row[2]
+			sim.state.lockpick_level = 3
+			sim.state.has_hacking_tool = true
+			for i in 6:
+				_chop_run(sim, row[1])
+			total += sim.state.dirty_cash
+		print("  %-18s %8d" % [row[0], total / SEEDS])
+	for quality in [0.0, 0.5, 1.0]:
+		var price := lerpf(config.fake_cash_min_price_percent, config.fake_cash_max_price_percent, quality)
+		var net := config.print_batch_face_value * price / 100.0 - config.print_batch_supplies_cost
+		print("  %-18s %8d  (runs alongside car theft)" % ["Printer, q %.1f" % quality, roundi(net * 3)])
+
+
+func _garage_payback() -> void:
+	const RUNS := 10
+	var gain := 0
+	for seed in range(1, SEEDS + 1):
+		var alley := _bench(seed, 0)
+		var garage := _bench(seed, 0)
+		garage.state.has_garage = true
+		for i in RUNS:
+			_chop_run(alley, Tier.JUNKER)
+			_chop_run(garage, Tier.JUNKER)
+		gain += garage.state.dirty_cash - alley.state.dirty_cash
+	var per_day := float(gain) / SEEDS / RUNS * HustlerConfig.MINUTES_PER_DAY / run_minutes
+	_check("Garage pays for itself in 1 in-game day (extra $%d/day vs rent $%d)" % [per_day, config.garage_rent_per_day],
+		per_day >= config.garage_rent_per_day)
+
+
+func _printer_payback() -> void:
+	for quality in [0.0, 0.5, 1.0]:
+		var sim := _bench(1, config.printer_price + 100_000)
+		var start := sim.state.dirty_cash
+		_require(sim.buy_printer())
+		while sim.state.dirty_cash < start:
+			_require(sim.start_print_batch(quality))
+			sim.advance(config.print_batch_minutes)
+			_require(sim.sell_fake_cash())
+		var hours := sim.state.minute / 60.0 / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE
+		_check("Printer at quality %.1f pays back in %.1f real h (target <= ~2 h)" % [quality, hours], hours <= 2.25)
+
+
+func _debt_scenarios() -> void:
+	for row in [["junkers only", false, 1], ["junkers + printer q 0.5", true, 1],
+			["mid cars from the start (lockpick 2)", false, 2]]:
+		var paid_days: Array[float] = []
+		var missed := 0
+		for seed in range(1, SEEDS + 1):
+			var outcome := _play_debt(seed, row[1], row[2])
+			missed += outcome.missed
+			if outcome.paid_on_day >= 0.0:
+				paid_days.append(outcome.paid_on_day)
+		var when := "never within 21 days"
+		if not paid_days.is_empty():
+			when = "median day %.1f, %d/%d seeds paid off" % [_median(paid_days), paid_days.size(), SEEDS]
+		_check("Debt, %s: %s; missed payments avg %.1f" % [row[0], when, float(missed) / SEEDS],
+			paid_days.size() == SEEDS and _median(paid_days) <= TARGET_DEBT_DAY + 1.0)
+
+
+## Normal play: chop-shop runs back to back, garage after ~1 real hour, pay the debt with cash
+## above a reserve. While saving for the printer, only the weekly collection touches the debt.
+func _play_debt(seed: int, buy_printer: bool, lockpick: int) -> Dictionary:
+	var sim := HustlerSim.new(config, HustlerSim.new_game(config, seed))
+	sim.state.lockpick_level = lockpick
+	var tier := Tier.MID if lockpick >= 2 else Tier.JUNKER
+	var garage_at := HustlerConfig.real_minutes(60)
+	while sim.state.day() < 21:
+		if not sim.state.has_garage and sim.state.minute >= garage_at:
+			sim.rent_garage()
+		if buy_printer and not sim.state.has_printer and sim.state.has_garage \
+				and sim.state.dirty_cash >= config.printer_price + RESERVE:
+			sim.buy_printer()
+		if sim.state.has_printer and sim.state.batch.is_empty():
+			if not sim.state.fake_cash.is_empty():
+				sim.sell_fake_cash()
+			sim.start_print_batch(0.5)
+		_chop_run(sim, tier)
+		var saving_for_printer := buy_printer and not sim.state.has_printer
+		var spare := mini(sim.state.dirty_cash - RESERVE, sim.state.debt_balance)
+		if spare > 0 and not saving_for_printer:
+			_require(sim.pay_debt(spare))
+		if sim.state.debt_balance == 0:
+			return {paid_on_day = float(sim.state.minute) / HustlerConfig.MINUTES_PER_DAY, missed = sim.state.missed_payments}
+	return {paid_on_day = -1.0, missed = sim.state.missed_payments}
+
+
+func _chop_run(sim: HustlerSim, tier: int) -> void:
+	_require(sim.steal_car(tier))
+	sim.advance(steal_minutes)
+	_require(sim.strip_car())
+	sim.advance(strip_minutes)
+	_require(sim.sell_parts(0.0))
+	sim.advance(sell_minutes)
+
+
+func _bench(seed: int, cash: int) -> HustlerSim:
+	var state := HustlerSim.new_game(bench_config, seed)
+	state.dirty_cash = cash
+	state.debt_balance = 0
+	return HustlerSim.new(bench_config, state)
+
+
+func _median(values: Array[float]) -> float:
+	var sorted := values.duplicate()
+	sorted.sort()
+	var mid := sorted.size() / 2
+	return sorted[mid] if sorted.size() % 2 == 1 else (sorted[mid - 1] + sorted[mid]) / 2.0
+
+
+## A refused command means the scripted play is wrong, so the report can't be trusted.
+func _require(error: String) -> void:
+	if error != "":
+		push_error("Scripted play hit a refused command: " + error)
+		failures += 1
+
+
+func _check(description: String, passed: bool) -> void:
+	print("  [%s] %s" % ["PASS" if passed else "FAIL", description])
+	if not passed:
+		failures += 1
