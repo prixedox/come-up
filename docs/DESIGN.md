@@ -1,6 +1,6 @@
 # Come Up — Design Doc v0.1
 
-Working title. Co-op (1–4) crime empire game, modern city, Unity 6.
+Working title. Co-op (1–4) crime empire game, modern city, Godot 4.7.
 
 ## Pitch
 
@@ -65,14 +65,15 @@ Post-launch candidates: drugs, guns, gambling.
 
 ## Tech
 
-- Unity 6 LTS, URP, stylised art distinct from Schedule I's look (bolder colours, toon/comic shading, third-person camera).
-- FishNet + Steamworks.NET (FishySteamworks / Facepunch transport).
-- **Simulation layer** in plain C# (economy, crew, heat, territory, rival AI): runs on the host on a tick,
-  unit-testable, can fast-forward. No `UnityEngine` references.
-- **Presentation layer**: Unity scenes, NPCs, vehicles, UI read from the simulation.
-- Content as ScriptableObjects (rackets, items, NPC traits, events).
+- Godot 4.7, GDScript. Stylised art distinct from Schedule I's look (bolder colours, toon/comic shading, third-person camera).
+- Shared engine (`addons/engine`, extracted from Hradov '91): procedural city, cars, people, police, weather, audio.
+  Everything generated in code, no bought asset packs.
+- Godot high-level multiplayer over ENet (pattern from Outhold's co-op); Steam lobbies later via GodotSteam.
+- **Simulation layer** in GDScript `RefCounted` classes (economy, crew, heat, territory, rival AI): runs on the host on
+  a tick, unit-testable, can fast-forward. No nodes.
+- **Presentation layer**: Godot scenes, NPCs, vehicles, UI read from the simulation.
+- Content as data in code (rackets, items, NPC traits, events), like the engine's `CarSpecs`.
 - Save = serialised simulation state (JSON), versioned from the first save.
-- Bought city/vehicle pack (e.g. Synty POLYGON City) for prototype and slice; custom style later.
 
 ## Scope cuts
 

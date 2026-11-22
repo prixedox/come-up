@@ -55,7 +55,7 @@ One run ≈ 10 real minutes: find and steal (~4 min), strip in garage (~3 min), 
 
 ## Simulation results (2026-11-22)
 
-`dotnet run --project sim/ComeUp.Balance` plays scripted normal play (back-to-back chop-shop runs,
+`godot --headless -s tools/balance.gd` plays scripted normal play (back-to-back chop-shop runs,
 garage after ~1 h, spare cash above $300 goes to the debt, haggle 0, 50 seeds) and checks the targets above.
 Assumption added: stripping in the alley yields 60% of the parts.
 

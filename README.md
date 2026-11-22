@@ -3,7 +3,7 @@
 Co-op (1–4 players) crime empire game in a modern city. Start as a nobody with a stolen car and a debt,
 end up running the city. Automation promotes the player to a new layer of play instead of replacing them.
 
-Status: pre-production. Design docs, plus the Hustler-layer simulation (plain C#) with tests and a balance report.
+Status: pre-production. Design docs, plus the Hustler-layer simulation (GDScript) with tests and a balance report.
 
 ## Docs
 
@@ -14,4 +14,10 @@ Status: pre-production. Design docs, plus the Hustler-layer simulation (plain C#
 
 ## Stack
 
-Unity 6 LTS · URP · FishNet · Steamworks.NET · .NET 8 (simulation tests)
+Godot 4.7 (standard build) · GDScript · GUT tests · shared engine in `addons/engine/` (git subtree of `../engine`)
+
+```bash
+tools/test.sh                              # unit tests
+godot --headless -s tools/balance.gd       # checks docs/ECONOMY.md targets, exit code 1 if any fail
+git subtree pull --prefix=addons/engine ../engine addon --squash   # update the engine
+```
