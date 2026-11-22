@@ -42,6 +42,18 @@ What a dev machine needs before the Unity project exists.
 - Steam Deck / Proton: Steam → game Properties → Compatibility → force Proton, to test the Windows build on Linux.
 - Steamworks.NET ships `libsteam_api.so` for Linux; make sure it is included in the Linux build.
 
+## Simulation without Unity
+
+The simulation sources live in `game/Assets/_Project/Simulation/`; `sim/` compiles them with Unity's limits
+(netstandard2.1, C# 9), so these run on any OS without the editor:
+
+```
+dotnet test sim/ComeUp.Simulation.Tests     # unit tests
+dotnet run --project sim/ComeUp.Balance     # checks docs/ECONOMY.md targets, exit code 1 if any fail
+```
+
+Tests target .NET 8 with `RollForward=Major`, so a machine with only a newer runtime also runs them.
+
 ## Repository rules
 
 - Git LFS for binary assets (textures, models, audio) — see `.gitattributes` once the project exists.

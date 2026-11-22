@@ -3,7 +3,7 @@
 Co-op (1–4 players) crime empire game in a modern city. Start as a nobody with a stolen car and a debt,
 end up running the city. Automation promotes the player to a new layer of play instead of replacing them.
 
-Status: pre-production — design docs only.
+Status: pre-production. Design docs, plus the Hustler-layer simulation (plain C#) with tests and a balance report.
 
 ## Docs
 
