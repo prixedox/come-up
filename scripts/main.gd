@@ -324,16 +324,43 @@ func _hud_text() -> String:
 
 
 func _add_environment() -> void:
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_SKY
-	env.environment.sky = Sky.new()
-	env.environment.sky.sky_material = ProceduralSkyMaterial.new()
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	add_child(env)
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("6f8fb4")
+	sky_mat.sky_horizon_color = Color("c4c8c8")
+	sky_mat.ground_horizon_color = Color("c4c8c8")
+	sky_mat.ground_bottom_color = Color("8c8a84")
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	env.sky.sky_material = sky_mat
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	# Filmic response and contact shadows: without them bodies and cars look like plastic
+	# floating over the street. Settings follow Hradov '91's, plus ambient occlusion.
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 6.0
+	env.tonemap_exposure = 0.9
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 2.5
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.1
+	env.adjustment_contrast = 1.06
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_density = 0.0025
+	env.fog_light_color = Color("c4c8c8")
+	env.fog_sky_affect = 0.3
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-50), deg_to_rad(30), 0)
+	sun.rotation_degrees = Vector3(-38, 35, 0)
+	sun.light_color = Color("fff1dc")
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
+	sun.shadow_blur = 1.5
+	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
 
 
