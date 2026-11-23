@@ -151,3 +151,30 @@ func test_a_car_driven_by_a_guest_keeps_finite_wheels_on_the_host() -> void:
 		await wait_physics_frames(1)
 	for wheel in car.find_children("*", "VehicleWheel3D", true, false):
 		assert_true((wheel as Node3D).global_transform.is_finite(), "%s has a finite transform" % wheel.name)
+
+
+func test_the_fixer_pays_when_the_job_is_done() -> void:
+	main.host_op({op = "take_job"}, 1)
+	assert_true(main.view.job_active)
+	assert_eq(main.view.job_title, Jobs.LIST[0].title)
+	var cash: int = main.view.cash
+	main.host_op({op = "steal", car = String(_junker().name)}, 1)
+	assert_eq(main.view.cash, cash + Jobs.LIST[0].pay)
+	assert_false(main.view.job_active)
+	assert_string_contains(main._message, "Fixer paid")
+
+
+func test_a_package_delivered_in_time_pays_and_a_late_one_is_lost() -> void:
+	var deliver_job := Jobs.LIST.find_custom(func(j: Dictionary) -> bool: return j.goal == "deliver")
+	main.sim.state.jobs_done = deliver_job
+	main.host_op({op = "take_job"}, 1)
+	assert_gt(main.view.package_due, main.view.minute)
+	var cash: int = main.view.cash
+	main.host_op({op = "deliver"}, 1)
+	assert_eq(main.view.cash, cash + Jobs.LIST[deliver_job].pay)
+	main.sim.state.jobs_done = deliver_job
+	main.host_op({op = "take_job"}, 1)
+	main.sim.advance(main.sim.state.package_due - main.sim.state.minute + 1)
+	await wait_physics_frames(2)
+	assert_false(main.view.job_active)
+	assert_string_contains(main._message, "too late")

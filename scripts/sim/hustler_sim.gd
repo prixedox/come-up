@@ -33,6 +33,10 @@ func advance(minutes: int) -> void:
 		return
 	for i in minutes:
 		state.minute += 1
+		if state.package_due >= 0 and state.minute > state.package_due:
+			state.job_active = false
+			state.package_due = -1
+			state.jobs_failed += 1
 		if not state.batch.is_empty() and state.minute >= state.batch.ready_at_minute:
 			state.fake_cash.append({face_value = config.print_batch_face_value, quality = state.batch.quality})
 			state.batch = {}
@@ -122,6 +126,44 @@ func sell_fake_cash() -> String:
 		state.dirty_cash += roundi(lot.face_value * percent / 100.0)
 	state.fake_cash.clear()
 	return ""
+
+
+func current_job() -> Dictionary:
+	return Jobs.LIST[mini(state.jobs_done, Jobs.LIST.size() - 1)]
+
+
+func take_job() -> String:
+	if state.job_active:
+		return "Finish the job you have first: %s." % current_job().title
+	var job := current_job()
+	if job.get("once_a_day", false) and state.job_taken_day == state.day():
+		return "Nothing more today. Come back tomorrow."
+	state.job_active = true
+	state.job_taken_day = state.day()
+	if job.goal == "deliver":
+		state.package_due = state.minute + job.minutes
+	elif job.has("done_if") and state.get(job.done_if):
+		job_event(job.goal)
+	return ""
+
+
+func deliver() -> String:
+	if not (state.job_active and current_job().goal == "deliver"):
+		return "No package to deliver."
+	return ""
+
+
+## A request named `goal` was applied: if it is what the current job asks for, the fixer pays and
+## the next job comes up. Returns what he paid, 0 when the request wasn't the job.
+func job_event(goal: String) -> int:
+	if not state.job_active or current_job().goal != goal:
+		return 0
+	var pay: int = current_job().pay
+	state.dirty_cash += pay
+	state.jobs_done += 1
+	state.job_active = false
+	state.package_due = -1
+	return pay
 
 
 func pay_debt(amount: int) -> String:

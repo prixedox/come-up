@@ -12,18 +12,28 @@ const CAR_TIERS := {
 	&"suv": HustlerConfig.CarTier.PREMIUM,
 	&"coupe": HustlerConfig.CarTier.PREMIUM,
 }
-const OPS: Array[String] = ["steal", "strip", "sell", "rent_garage", "pay_debt", "buy_printer", "print"]
+const OPS: Array[String] = [
+	"steal", "strip", "sell", "rent_garage", "pay_debt", "buy_printer", "print", "take_job", "deliver",
+]
 ## shortcut: every batch is mid quality until the print minigame (paper, drying, aging) exists;
 ## then the request carries the quality it scored.
 const PRINT_QUALITY := 0.5
 
 
 ## `car_kind` is the kind of the car the request names, looked up by the host, or &"" when
-## that car doesn't exist. Returns "" when applied, else why it was refused.
+## that car doesn't exist. Returns "" when applied, else why it was refused. An applied request
+## that is the fixer's current job also completes it.
 static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> String:
 	var name: Variant = op.get("op")
 	if not (name is String and OPS.has(name)):
 		return "unknown request %s, expected one of %s" % [str(name), OPS]
+	var err := _apply(sim, name, op, car_kind)
+	if err == "":
+		sim.job_event(name)
+	return err
+
+
+static func _apply(sim: HustlerSim, name: String, op: Dictionary, car_kind: StringName) -> String:
 	match name:
 		"steal":
 			if not CAR_TIERS.has(car_kind):
@@ -57,5 +67,9 @@ static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> Stri
 			if not sim.state.has_garage:
 				return "The printer is in the garage, and the garage isn't rented."
 			return sim.start_print_batch(PRINT_QUALITY)
+		"take_job":
+			return sim.take_job()
+		"deliver":
+			return sim.deliver()
 		_:
 			return sim.rent_garage()

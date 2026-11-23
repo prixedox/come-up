@@ -89,3 +89,19 @@ Lockpick level 2 after 5 thefts, printer $1,200. Normal play now steals junkers 
 
 Open: should the worst-quality print run pay back in ~2 h too, or is the slow payback the price of skipping the
 hand work? The check still counts it as a failure.
+
+## The fixer (2026-11-23)
+
+The fixer's jobs (`scripts/sim/jobs.gd`) teach one verb each and pay a little: steal $100, strip $100,
+sell $100, a package $200, rent the garage $150 (the first day's rent back), print a batch $200,
+$850 in all. After that he offers one package run a day at $150; a run takes ~3 real minutes, so it
+is worth ~$375 per real hour at most, a side income below junker runs (~$1,185/h).
+
+| Check | Result |
+|---|---|
+| Package runs below junker runs per hour | PASS: $375 vs $1,185 |
+| Debt, cars only (with the fixer) | PASS: median day 7.2 (was 7.9 without him) |
+| Debt, cars + printer q 0.5 (with the fixer) | PASS: median day 7.7 |
+
+Paying off by day ~7 with back-to-back runs is faster than the day-10 target; scripted play never
+idles, so the playtest (milestone 6) decides whether to tighten it.

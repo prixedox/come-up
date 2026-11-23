@@ -11,6 +11,8 @@ var steal_minutes := HustlerConfig.real_minutes(4)
 var strip_minutes := HustlerConfig.real_minutes(3)
 var sell_minutes := HustlerConfig.real_minutes(3)
 var run_minutes := steal_minutes + strip_minutes + sell_minutes
+## Fixer to the drop and back to work, in the greybox.
+var deliver_minutes := HustlerConfig.real_minutes(3)
 var config := HustlerConfig.new()
 ## Bench measurements isolate one loop: no rent, no debt.
 var bench_config := HustlerConfig.new()
@@ -24,6 +26,7 @@ func _init() -> void:
 	_income_per_hour()
 	_garage_payback()
 	_printer_payback()
+	_package_runs()
 	print("")
 	_debt_scenarios()
 	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
@@ -79,6 +82,22 @@ func _printer_payback() -> void:
 		_check("Printer at quality %.1f pays back in %.1f real h (target <= ~2 h)" % [quality, hours], hours <= 2.25)
 
 
+## The repeated package run must stay a side income: the junker run is the floor it must not beat.
+func _package_runs() -> void:
+	var run: Dictionary = Jobs.LIST[-1]
+	var runs_per_hour := minf(60.0 / (deliver_minutes / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE),
+		60.0 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE / HustlerConfig.MINUTES_PER_DAY if run.get("once_a_day", false) else INF)
+	var junker := 0
+	for seed in range(1, SEEDS + 1):
+		var sim := _bench(seed, 0)
+		sim.state.has_garage = true
+		for i in 6:
+			_chop_run(sim, Tier.JUNKER)
+		junker += sim.state.dirty_cash
+	var per_hour: float = run.pay * runs_per_hour
+	_check("Package runs pay $%d per real h, below junker runs ($%d)" % [per_hour, junker / SEEDS], per_hour < junker / SEEDS)
+
+
 func _debt_scenarios() -> void:
 	for row in [["cars only", false], ["cars + printer q 0.5", true]]:
 		var paid_days: Array[float] = []
@@ -102,15 +121,24 @@ func _play_debt(seed: int, buy_printer: bool) -> Dictionary:
 	var sim := HustlerSim.new(config, HustlerSim.new_game(config, seed))
 	var garage_at := HustlerConfig.real_minutes(60)
 	while sim.state.day() < 21:
+		# The fixer's jobs whenever he has one; package runs take the player off the cars for a while.
+		if not sim.state.job_active:
+			sim.take_job()
+		if sim.state.job_active and sim.current_job().goal == "deliver":
+			sim.advance(deliver_minutes)
+			_require(sim.deliver())
+			sim.job_event("deliver")
 		if not sim.state.has_garage and sim.state.minute >= garage_at:
-			sim.rent_garage()
+			_require(sim.rent_garage())
+			sim.job_event("rent_garage")
 		if buy_printer and not sim.state.has_printer and sim.state.has_garage \
 				and sim.state.dirty_cash >= config.printer_price + RESERVE:
 			sim.buy_printer()
 		if sim.state.has_printer and sim.state.batch.is_empty():
 			if not sim.state.fake_cash.is_empty():
 				sim.sell_fake_cash()
-			sim.start_print_batch(0.5)
+			_require(sim.start_print_batch(0.5))
+			sim.job_event("print")
 		_chop_run(sim, Tier.MID if sim.state.lockpick_level >= 2 else Tier.JUNKER)
 		var saving_for_printer := buy_printer and not sim.state.has_printer
 		var spare := mini(sim.state.dirty_cash - RESERVE, sim.state.debt_balance)
@@ -123,10 +151,13 @@ func _play_debt(seed: int, buy_printer: bool) -> Dictionary:
 
 func _chop_run(sim: HustlerSim, tier: int) -> void:
 	_require(sim.steal_car(tier))
+	sim.job_event("steal")
 	sim.advance(steal_minutes)
 	_require(sim.strip_car(tier))
+	sim.job_event("strip")
 	sim.advance(strip_minutes)
 	_require(sim.sell_parts(0.0))
+	sim.job_event("sell")
 	sim.advance(sell_minutes)
 
 

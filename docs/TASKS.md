@@ -62,9 +62,9 @@ Motel and time
 - [ ] Day/night lighting from the sim clock
 
 Fixer (tutorial)
-- [ ] One fixer NPC who gives the first jobs and teaches each verb
-- [ ] Package runs: pick up, drive, deliver, paid on arrival
-- [ ] Job list data (content as data, like CityCars)
+- [x] One fixer NPC who gives the first jobs and teaches each verb
+- [x] Package runs: the fixer hands the package, deliver to a drop before the deadline, paid on arrival; once a day after the tutorial
+- [x] Job list data (`scripts/sim/jobs.gd`)
 
 ## 3. Heat v1
 

@@ -188,3 +188,65 @@ func test_a_damaged_save_is_refused_not_half_loaded() -> void:
 	d.stolen_cars = [7]
 	assert_null(HustlerState.from_dict(d), "unknown car tier")
 	assert_push_error_count(7)
+
+
+func test_the_fixer_pays_for_each_job_in_order() -> void:
+	var sim := _sim(0)
+	assert_eq(sim.job_event("steal"), 0, "no job taken yet")
+	assert_eq(sim.take_job(), "")
+	assert_ne(sim.take_job(), "", "one job at a time")
+	assert_eq(sim.job_event("sell"), 0, "not this job's goal")
+	assert_eq(sim.job_event("steal"), Jobs.LIST[0].pay)
+	assert_eq(sim.state.dirty_cash, Jobs.LIST[0].pay)
+	assert_eq(sim.current_job(), Jobs.LIST[1])
+	assert_false(sim.state.job_active)
+
+
+func test_a_late_package_is_lost_and_counted() -> void:
+	var sim := _sim()
+	sim.state.jobs_done = Jobs.LIST.find_custom(func(j: Dictionary) -> bool: return j.goal == "deliver")
+	assert_ne(sim.deliver(), "", "no package before taking the job")
+	sim.take_job()
+	var due := sim.state.package_due
+	assert_eq(due, sim.state.minute + sim.current_job().minutes)
+	sim.advance(due - sim.state.minute)
+	assert_eq(sim.deliver(), "", "on time")
+	sim.advance(1)
+	assert_false(sim.state.job_active)
+	assert_eq(sim.state.jobs_failed, 1)
+	assert_ne(sim.deliver(), "", "the package is gone")
+	assert_eq(sim.current_job().goal, "deliver", "and the fixer offers it again")
+
+
+func test_a_job_already_met_pays_when_taken() -> void:
+	var sim := _sim()
+	sim.state.jobs_done = Jobs.LIST.find_custom(func(j: Dictionary) -> bool: return j.has("done_if"))
+	sim.state.has_garage = true
+	var cash := sim.state.dirty_cash
+	assert_eq(sim.take_job(), "")
+	assert_gt(sim.state.dirty_cash, cash)
+	assert_false(sim.state.job_active)
+
+
+func test_after_the_tutorial_the_last_job_repeats_once_a_day() -> void:
+	var sim := _sim()
+	sim.state.jobs_done = Jobs.LIST.size() + 3
+	assert_eq(sim.current_job(), Jobs.LIST[-1])
+	assert_eq(sim.take_job(), "")
+	sim.deliver()
+	sim.job_event("deliver")
+	assert_ne(sim.take_job(), "", "one run a day")
+	sim.advance(DAY)
+	assert_eq(sim.take_job(), "", "next day")
+
+
+func test_a_version_1_save_loads_with_the_fixer_from_the_start() -> void:
+	var d := _sim().state.to_dict()
+	d.version = 1
+	for key in ["jobs_done", "job_active", "package_due", "jobs_failed", "job_taken_day"]:
+		d.erase(key)
+	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
+	assert_not_null(s)
+	assert_eq(s.jobs_done, 0)
+	assert_eq(s.package_due, -1)
+	assert_eq(s.version, HustlerState.VERSION)

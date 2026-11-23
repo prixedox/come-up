@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 1
+const VERSION := 2
 
 var version := VERSION
 var minute := 0
@@ -32,6 +32,16 @@ var batch := {}
 ## {face_value: int, quality: float}, quality 0..1.
 var fake_cash: Array[Dictionary] = []
 
+## Index into Jobs.LIST of the fixer's next job (past the end: the last one, repeated).
+var jobs_done := 0
+var job_active := false
+## In-game minute a package must be delivered by, or -1 with no package.
+var package_due := -1
+## In-game day the last job was taken, for jobs offered once a day.
+var job_taken_day := -1
+## Packages delivered too late, so presentation can tell the player when one is lost.
+var jobs_failed := 0
+
 
 func day() -> int:
 	return minute / HustlerConfig.MINUTES_PER_DAY
@@ -45,23 +55,30 @@ func to_dict() -> Dictionary:
 		has_motel_room = has_motel_room, has_garage = has_garage, lockpick_level = lockpick_level, thefts = thefts,
 		has_hacking_tool = has_hacking_tool, stolen_cars = stolen_cars.duplicate(), parts_value = parts_value,
 		has_printer = has_printer, batch = batch.duplicate(), fake_cash = fake_cash.duplicate(true),
+		jobs_done = jobs_done, job_active = job_active, package_due = package_due, jobs_failed = jobs_failed,
+		job_taken_day = job_taken_day,
 	}
 
 
 ## The state a save file holds, or null (with the reason pushed as an error) when `d` is not a
 ## save this version can read. A save file is outside data: every field is checked.
 static func from_dict(d: Dictionary) -> HustlerState:
-	if d.get("version") != float(VERSION) and d.get("version") != VERSION:
-		push_error("HustlerState: save version %s, this build reads %d" % [str(d.get("version")), VERSION])
+	var version: Variant = d.get("version")
+	if not ((version is float or version is int) and int(version) in range(1, VERSION + 1)):
+		push_error("HustlerState: save version %s, this build reads 1 to %d" % [str(version), VERSION])
 		return null
+	if int(version) == 1:
+		# Version 1 had no fixer: start his jobs from the first.
+		d = d.duplicate()
+		d.merge({jobs_done = 0, job_active = false, package_due = -1, jobs_failed = 0, job_taken_day = -1})
 	var s := HustlerState.new()
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
-			"lockpick_level", "thefts", "parts_value"]:
+			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "jobs_failed", "job_taken_day"]:
 		if not (d.get(key) is float or d.get(key) is int):
 			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
 			return null
 		s.set(key, int(d[key]))
-	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer"]:
+	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer", "job_active"]:
 		if not d.get(key) is bool:
 			push_error("HustlerState: save field %s is %s, expected true/false" % [key, str(d.get(key))])
 			return null

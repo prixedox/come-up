@@ -76,3 +76,13 @@ func test_every_car_kind_has_a_tier_and_a_valid_spec() -> void:
 	for kind: StringName in Main.STREET_KINDS:
 		assert_true(HustlerOps.CAR_TIERS.has(kind), str(kind))
 	assert_eq(Main.STREET_KINDS.size(), Main.STREET_WEIGHTS.size())
+
+
+func test_a_request_that_is_the_current_job_completes_it() -> void:
+	var sim := _sim()
+	assert_eq(HustlerOps.apply(sim, {op = "take_job"}, &""), "")
+	var cash := sim.state.dirty_cash
+	assert_eq(HustlerOps.apply(sim, {op = "steal", car = "Car1"}, &"beater"), "")
+	assert_eq(sim.state.dirty_cash, cash + Jobs.LIST[0].pay)
+	assert_eq(sim.state.jobs_done, 1)
+	assert_ne(HustlerOps.apply(sim, {op = "deliver"}, &""), "", "no package")

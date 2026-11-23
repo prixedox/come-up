@@ -45,6 +45,7 @@ var _rng := RandomNumberGenerator.new()
 var _next_car := 0
 var _minute_s := 0.0
 var _saved_hour := -1
+var _jobs_failed := 0
 var _view_s := 0.0
 var _message := ""
 var _message_s := 0.0
@@ -91,6 +92,7 @@ func _ready() -> void:
 		for slot in Greybox.SLOTS.size():
 			_spawn_car(_new_car(slot))
 		_park_loaded_stolen_cars()
+		_jobs_failed = sim.state.jobs_failed
 		view = _sim_view()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -110,6 +112,10 @@ func _physics_process(delta: float) -> void:
 		if _minute_s >= 1.0:
 			sim.advance(int(_minute_s))
 			_minute_s -= int(_minute_s)
+		if sim.state.jobs_failed != _jobs_failed:
+			_jobs_failed = sim.state.jobs_failed
+			_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
+			_emit({ev = "view", view = _sim_view()})
 		if sim.state.minute / 60 != _saved_hour:
 			save()
 		_view_s -= delta
@@ -124,11 +130,18 @@ func _physics_process(delta: float) -> void:
 	hud.text = _hud_text()
 
 
-## F on foot: sell to the fence, pay the loan shark, rent the garage, strip the nearest
-## stolen car, or work the printer in the garage.
+## F on foot: sell to the fence, pay the loan shark, take a job from the fixer, drop a package,
+## rent the garage, strip the nearest stolen car, or work the printer in the garage.
 func act() -> void:
 	var at := player.global_position
-	if _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
+	if _flat(at, Greybox.FIXER_AT) <= Greybox.REACH:
+		if view.get("job_active", false):
+			_say("Fixer: %s" % view.job_brief)
+		else:
+			Net.request_op({op = "take_job"})
+	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Greybox.REACH:
+		Net.request_op({op = "deliver"})
+	elif _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
 		Net.request_op({op = "sell"})
 	elif _flat(at, Greybox.SHARK_AT) <= Greybox.REACH:
 		Net.request_op({op = "pay_debt"})
@@ -141,8 +154,13 @@ func act() -> void:
 		elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH:
 			_work_printer()
 		else:
-			_say("Nothing to do here. Steal a car (E), strip it (F), sell parts and fake cash at the fence (F), "
-				+ "pay the loan shark (F), print fake cash in the garage (F).")
+			_say("Nothing to do here. The fixer has work (F); steal a car (E), strip it (F), sell parts and "
+				+ "fake cash at the fence (F), pay the loan shark (F), print fake cash in the garage (F).")
+
+
+## Where the current package goes.
+func _drop() -> Vector3:
+	return Greybox.DROPS[int(view.get("jobs_done", 0)) % Greybox.DROPS.size()]
 
 
 func _work_printer() -> void:
@@ -169,6 +187,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if car != null and op.get("op") == "steal" and not car.has_meta("stolen"):
 		kind = car.kind
 	var cash_before := sim.state.dirty_cash
+	var job_before := sim.current_job()
+	var jobs_before := sim.state.jobs_done
 	# Stripping needs the car stolen, parked and nobody in it.
 	if car != null and op.get("op") == "strip" and car.has_meta("stolen") and car.get_parent() == cars \
 			and car != seat.car:
@@ -177,6 +197,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if err != "":
 		Net.tell(peer, {ev = "refused", reason = err, op = op})
 		return
+	var job_pay: int = job_before.pay if sim.state.jobs_done > jobs_before else 0
 	match op.op:
 		"steal":
 			_emit({ev = "stolen", car = String(car.name)})
@@ -188,16 +209,22 @@ func host_op(op: Dictionary, peer: int) -> void:
 				_emit(_new_car(slot))
 			Net.tell(peer, {ev = "done", text = "Stripped: $%d of parts." % sim.state.parts_value})
 		"sell":
-			Net.tell(peer, {ev = "done", text = "The fence paid $%d." % (sim.state.dirty_cash - cash_before)})
+			Net.tell(peer, {ev = "done", text = "The fence paid $%d." % (sim.state.dirty_cash - cash_before - job_pay)})
 		"buy_printer":
 			Net.tell(peer, {ev = "done", text = "Printer bought. F at the garage prints a batch of fake cash."})
 		"print":
 			Net.tell(peer, {ev = "done", text = "Printing: ready at %s." % _clock(sim.state.batch.ready_at_minute)})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
+		"take_job":
+			if sim.state.job_active:
+				var due := " Be there by %s." % _clock(sim.state.package_due) if sim.state.package_due >= 0 else ""
+				_emit({ev = "done", text = "Fixer: %s%s" % [job_before.brief, due]})
 		"pay_debt":
 			var left := "Debt cleared!" if sim.state.debt_balance == 0 else "$%d still owed." % sim.state.debt_balance
 			Net.tell(peer, {ev = "done", text = "Paid the shark $%d. %s" % [cash_before - sim.state.dirty_cash, left]})
+	if job_pay > 0:
+		_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [job_before.pay, job_before.title]})
 	_emit({ev = "view", view = _sim_view()})
 	save()
 
@@ -291,7 +318,9 @@ func _sim_view() -> Dictionary:
 		due = maxi(0, mini(config.weekly_installment, s.debt_balance + s.debt_paid_this_week) - s.debt_paid_this_week),
 		due_day = week_end + 1, has_printer = s.has_printer,
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
-		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0)}
+		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
+		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
+		job_title = sim.current_job().title, job_brief = sim.current_job().brief}
 
 
 # --- every player -------------------------------------------------------------------
@@ -404,8 +433,9 @@ func _nearest_stolen(at: Vector3) -> Car:
 	return best
 
 
+## Messages arriving together (a sale and the job it completed) are shown together.
 func _say(text: String) -> void:
-	_message = text
+	_message = text if _message_s <= 0.0 else _message + "\n" + text
 	_message_s = MESSAGE_S
 
 
@@ -419,6 +449,11 @@ func _hud_text() -> String:
 		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
 		"Parts $%d   Stolen cars waiting %d   Garage %s" % [view.parts, view.stolen, "yes" if view.has_garage else "no"],
 	]
+	if view.job_active:
+		var due: String = "   deliver by %s" % _clock(view.package_due) if view.package_due >= 0 else ""
+		lines.append("Job: %s%s" % [view.job_title, due])
+	else:
+		lines.append("The fixer has work for you (F at the fixer)")
 	if view.has_printer:
 		var printing: String = "printing, ready at %s" % _clock(view.printing_until) if view.printing_until >= 0 else "idle"
 		lines.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
