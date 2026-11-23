@@ -17,6 +17,9 @@ var missed_payment_penalty_percent := 20
 var motel_rent_per_day := 40
 var garage_rent_per_day := 150
 var starting_lockpick_level := 1
+## Lockpick level -> cars stolen in total to reach it. ECONOMY.md left the unlock open;
+## practice on junkers makes mid cars reachable on day 1, which the day-10 debt target needs.
+var thefts_for_lockpick := {2: 5, 3: 15}
 
 ## CarTier -> {min_part_value, max_part_value, lockpick_level, needs_hacking_tool}
 var car_tiers := {
@@ -30,7 +33,7 @@ var alley_strip_yield_percent := 60
 var fence_payout_percent := 60
 var haggle_range_percent := 15
 
-var printer_price := 2500
+var printer_price := 1200
 var print_batch_supplies_cost := 100
 var print_batch_face_value := 1000
 var print_batch_minutes := real_minutes(20)

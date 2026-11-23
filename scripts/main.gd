@@ -9,6 +9,8 @@ const STRIP_REACH := 3.5
 ## Seconds a refusal or result stays on screen.
 const MESSAGE_S := 4.0
 const CAR_YAW := PI / 2.0
+## Which parked kind stands in for each tier when a save's stolen cars are parked again.
+const KIND_OF_TIER := {HustlerConfig.CarTier.JUNKER: &"lidovka", HustlerConfig.CarTier.MID: &"hranatka"}
 ## Everyone is one of these MakeHuman people (assets/people/specs, made with the engine's
 ## tools/people/make_person.py) instead of the engine's built-in low-poly bodies.
 const PEOPLE: Array[PackedScene] = [
@@ -18,6 +20,8 @@ const PEOPLE: Array[PackedScene] = [
 ]
 
 var config := HustlerConfig.new()
+## Host and offline: the Hustler state is written here after every change and each in-game hour.
+var save_path := "user://save.json"
 ## Host and offline only; null on a guest.
 var sim: HustlerSim
 ## What the HUD shows, kept on every player: the host fills it from the simulation.
@@ -35,6 +39,7 @@ var puppets := {}
 var _rng := RandomNumberGenerator.new()
 var _next_car := 0
 var _minute_s := 0.0
+var _saved_hour := -1
 var _view_s := 0.0
 var _message := ""
 var _message_s := 0.0
@@ -76,9 +81,10 @@ func _ready() -> void:
 		InputMap.action_add_event("act", key)
 	if Net.is_host_or_offline():
 		_rng.seed = Time.get_ticks_usec()
-		sim = HustlerSim.new(config, HustlerSim.new_game(config, _rng.randi()))
+		sim = HustlerSim.new(config, _load_or_new_game())
 		for slot in Greybox.SLOTS.size():
 			_spawn_car(_new_car(slot))
+		_park_loaded_stolen_cars()
 		view = _sim_view()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -98,6 +104,8 @@ func _physics_process(delta: float) -> void:
 		if _minute_s >= 1.0:
 			sim.advance(int(_minute_s))
 			_minute_s -= int(_minute_s)
+		if sim.state.minute / 60 != _saved_hour:
+			save()
 		_view_s -= delta
 		if _view_s <= 0.0:
 			_view_s = 1.0
@@ -110,11 +118,14 @@ func _physics_process(delta: float) -> void:
 	hud.text = _hud_text()
 
 
-## F on foot: sell to the fence, rent the garage, or strip the nearest stolen car.
+## F on foot: sell to the fence, pay the loan shark, rent the garage, or strip the nearest
+## stolen car.
 func act() -> void:
 	var at := player.global_position
 	if _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
 		Net.request_op({op = "sell"})
+	elif _flat(at, Greybox.SHARK_AT) <= Greybox.REACH:
+		Net.request_op({op = "pay_debt"})
 	elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH and not view.get("has_garage", false):
 		Net.request_op({op = "rent_garage"})
 	else:
@@ -122,7 +133,7 @@ func act() -> void:
 		if car:
 			Net.request_op({op = "strip", car = String(car.name)})
 		else:
-			_say("Nothing to do here. Steal a car (E), strip it (F), sell parts at the fence (F).")
+			_say("Nothing to do here. Steal a car (E), strip it (F), sell parts at the fence (F), pay the loan shark (F).")
 
 
 func _on_entered(car: Car) -> void:
@@ -139,6 +150,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 	var kind := &""
 	if car != null and op.get("op") == "steal" and not car.has_meta("stolen"):
 		kind = car.kind
+	var cash_before := sim.state.dirty_cash
 	# Stripping needs the car stolen, parked and nobody in it.
 	if car != null and op.get("op") == "strip" and car.has_meta("stolen") and car.get_parent() == cars \
 			and car != seat.car:
@@ -153,13 +165,66 @@ func host_op(op: Dictionary, peer: int) -> void:
 		"strip":
 			var slot: int = car.get_meta("slot")
 			_emit({ev = "removed", car = String(car.name)})
-			_emit(_new_car(slot))
+			# Cars parked again from a save have no street slot to refill.
+			if slot >= 0:
+				_emit(_new_car(slot))
 			Net.tell(peer, {ev = "done", text = "Stripped: $%d of parts." % sim.state.parts_value})
 		"sell":
 			Net.tell(peer, {ev = "done", text = "Sold the parts."})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
+		"pay_debt":
+			var left := "Debt cleared!" if sim.state.debt_balance == 0 else "$%d still owed." % sim.state.debt_balance
+			Net.tell(peer, {ev = "done", text = "Paid the shark $%d. %s" % [cash_before - sim.state.dirty_cash, left]})
 	_emit({ev = "view", view = _sim_view()})
+	save()
+
+
+## Host: writes the Hustler state to save_path, through a temporary file so a crash mid-write
+## leaves the last good save.
+func save() -> void:
+	_saved_hour = sim.state.minute / 60
+	var temp := save_path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		push_error("Main: can't write the save %s: %s" % [temp, error_string(FileAccess.get_open_error())])
+		return
+	file.store_string(JSON.stringify(sim.state.to_dict(), "\t"))
+	file.close()
+	var err := DirAccess.rename_absolute(temp, save_path)
+	if err != OK:
+		push_error("Main: can't move %s over %s: %s" % [temp, save_path, error_string(err)])
+
+
+## The saved game, or a new one when there is none. A save this build can't read is moved
+## aside (never overwritten) and a new game starts, said on screen.
+func _load_or_new_game() -> HustlerState:
+	if FileAccess.file_exists(save_path):
+		var json := JSON.new()
+		var state: HustlerState = null
+		if json.parse(FileAccess.get_file_as_string(save_path)) != OK:
+			push_error("Main: the save %s is not JSON: %s at line %d" % [save_path, json.get_error_message(), json.get_error_line()])
+		elif not json.data is Dictionary:
+			push_error("Main: the save %s holds %s, not a saved game" % [save_path, type_string(typeof(json.data))])
+		else:
+			state = HustlerState.from_dict(json.data)
+		if state != null:
+			_say("Welcome back: day %d." % (state.day() + 1))
+			return state
+		var aside := "%s.unreadable-%d" % [save_path, Time.get_unix_time_from_system()]
+		push_error("Main: moved the unreadable save to %s, starting a new game." % aside)
+		DirAccess.rename_absolute(save_path, aside)
+		_say("The save couldn't be read (kept as %s). New game." % aside.get_file())
+	return HustlerSim.new_game(config, _rng.randi())
+
+
+## Cars stolen but not yet stripped when the game was saved, parked by the garage.
+func _park_loaded_stolen_cars() -> void:
+	for i in sim.state.stolen_cars.size():
+		_next_car += 1
+		var at := Greybox.LOADED_STOLEN_AT + Vector3(0, 0, Greybox.LOADED_STOLEN_GAP * i)
+		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[sim.state.stolen_cars[i]],
+			seed = _rng.randi() % 100000, slot = -1, xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true})
 
 
 ## Host: the world as it is now, for a guest who just joined.
@@ -197,8 +262,13 @@ func _new_car(slot: int) -> Dictionary:
 
 func _sim_view() -> Dictionary:
 	var s := sim.state
+	var next_level: Variant = config.thefts_for_lockpick.get(s.lockpick_level + 1)
+	var week_end := (s.day() / HustlerConfig.DAYS_PER_WEEK + 1) * HustlerConfig.DAYS_PER_WEEK
 	return {minute = s.minute, cash = s.dirty_cash, debt = s.debt_balance, parts = s.parts_value,
-		stolen = s.stolen_cars.size(), has_garage = s.has_garage, lockpick = s.lockpick_level}
+		stolen = s.stolen_cars.size(), has_garage = s.has_garage, lockpick = s.lockpick_level,
+		thefts_to_next = next_level - s.thefts if next_level != null else 0,
+		due = maxi(0, mini(config.weekly_installment, s.debt_balance + s.debt_paid_this_week) - s.debt_paid_this_week),
+		due_day = week_end + 1}
 
 
 # --- every player -------------------------------------------------------------------
@@ -320,7 +390,8 @@ func _hud_text() -> String:
 	var minute: int = view.minute
 	var lines := [
 		"Day %d  %02d:%02d" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, minute / 60 % 24, minute % 60],
-		"Dirty cash $%d   Debt $%d" % [view.cash, view.debt],
+		"Dirty cash $%d   Debt $%d   Due by day %d: $%d" % [view.cash, view.debt, view.due_day, view.due],
+		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
 		"Parts $%d   Stolen cars waiting %d   Garage %s" % [view.parts, view.stolen, "yes" if view.has_garage else "no"],
 	]
 	if Net.role != Net.Role.OFFLINE:

@@ -92,8 +92,8 @@ func test_strip_in_garage_full_value_in_alley_reduced() -> void:
 	garage.rent_garage()
 	garage.steal_car(Tier.JUNKER)
 	alley.steal_car(Tier.JUNKER)
-	garage.strip_car()
-	alley.strip_car()
+	garage.strip_car(Tier.JUNKER)
+	alley.strip_car(Tier.JUNKER)
 	assert_between(garage.state.parts_value, 250, 400)
 	assert_eq(alley.state.parts_value, garage.state.parts_value * 60 / 100)
 	assert_eq(garage.state.stolen_cars.size(), 0)
@@ -110,7 +110,7 @@ func test_sell_parts_pays_fence_rate_with_haggle() -> void:
 
 func test_print_batch_finishes_after_20_real_minutes_and_sells_by_quality() -> void:
 	for case in [[0.0, 200], [1.0, 450]]:
-		var sim := _sim(2600)
+		var sim := _sim(HustlerConfig.new().printer_price + 100)
 		sim.buy_printer()
 		sim.start_print_batch(case[0])
 		assert_eq(sim.state.dirty_cash, 0)
@@ -130,5 +130,61 @@ func _strip_twenty(seed: int) -> int:
 	var sim := _sim(200, seed)
 	for i in 20:
 		sim.steal_car(Tier.JUNKER)
-		sim.strip_car()
+		sim.strip_car(Tier.JUNKER)
 	return sim.state.parts_value
+
+
+func test_practice_on_junkers_unlocks_mid_then_premium_lockpicking() -> void:
+	var sim := _sim()
+	for i in 4:
+		assert_eq(sim.steal_car(Tier.JUNKER), "")
+	assert_eq(sim.state.lockpick_level, 1)
+	assert_ne(sim.steal_car(Tier.MID), "", "a refused theft is no practice")
+	assert_eq(sim.state.thefts, 4)
+	sim.steal_car(Tier.JUNKER)
+	assert_eq(sim.state.lockpick_level, 2, "5 thefts")
+	assert_eq(sim.steal_car(Tier.MID), "")
+	for i in 9:
+		sim.steal_car(Tier.MID)
+	assert_eq(sim.state.lockpick_level, 3, "15 thefts")
+
+
+func test_strip_takes_the_tier_of_the_car_stripped() -> void:
+	var sim := _sim()
+	sim.state.lockpick_level = 2
+	sim.steal_car(Tier.JUNKER)
+	sim.steal_car(Tier.MID)
+	assert_ne(sim.strip_car(Tier.PREMIUM), "")
+	assert_eq(sim.strip_car(Tier.MID), "")
+	assert_eq(sim.state.stolen_cars, [Tier.JUNKER] as Array[int])
+	assert_between(sim.state.parts_value, 600 * 60 / 100, 900 * 60 / 100, "mid parts, alley yield")
+
+
+func test_save_round_trip_through_json_keeps_playing_the_same() -> void:
+	var sim := _sim(3000, 9)
+	sim.buy_printer()
+	sim.start_print_batch(0.4)
+	sim.steal_car(Tier.JUNKER)
+	sim.advance(500)
+	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
+	assert_not_null(copy)
+	assert_eq(copy.to_dict(), sim.state.to_dict())
+	var other := HustlerSim.new(sim.config, copy)
+	for s: HustlerSim in [sim, other]:
+		s.strip_car(Tier.JUNKER)
+		s.advance(HustlerConfig.real_minutes(20))
+	assert_eq(other.state.to_dict(), sim.state.to_dict(), "same rolls and the batch finishes the same")
+
+
+func test_a_damaged_save_is_refused_not_half_loaded() -> void:
+	var good := _sim().state.to_dict()
+	for broken: Dictionary in [{}, {version = 99}]:
+		assert_null(HustlerState.from_dict(broken))
+	for field in ["dirty_cash", "has_garage", "rng_state", "stolen_cars"]:
+		var d := good.duplicate(true)
+		d[field] = "garbage"
+		assert_null(HustlerState.from_dict(d), field)
+	var d := good.duplicate(true)
+	d.stolen_cars = [7]
+	assert_null(HustlerState.from_dict(d), "unknown car tier")
+	assert_push_error_count(7)

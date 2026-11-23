@@ -12,7 +12,11 @@ const SLOTS: Array[Vector3] = [
 const SPAWN := Vector3(0, 0.1, -4)
 const GARAGE_AT := Vector3(-30, 0, -30)
 const FENCE_AT := Vector3(34, 0, -22)
-## How close (m) a player must stand to the garage door or the fence to use them.
+const SHARK_AT := Vector3(10, 0, -30)
+## Where cars stolen before a save are parked again on loading, one after another along z.
+const LOADED_STOLEN_AT := Vector3(-20, 0.6, -24)
+const LOADED_STOLEN_GAP := 3.5
+## How close (m) a player must stand to the garage door, the fence or the shark to use them.
 const REACH := 4.0
 
 const _ASPHALT := Color("3a3d42")
@@ -36,6 +40,10 @@ static func build() -> Node3D:
 	var fence := BodyMesh.build(7)
 	fence.position = FENCE_AT + Vector3(0, 0, -1.5)
 	root.add_child(fence)
+	_mark(root, SHARK_AT, "LOAN SHARK")
+	var shark := BodyMesh.build(3)
+	shark.position = SHARK_AT + Vector3(0, 0, -1.5)
+	root.add_child(shark)
 	return root
 
 

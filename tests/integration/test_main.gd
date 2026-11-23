@@ -3,10 +3,31 @@ extends GutTest
 var main: Main
 
 
+const SAVE := "user://test_save.json"
+
+
 func before_each() -> void:
-	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	add_child_autofree(main)
+	_remove_saves()
+	main = await _boot()
+
+
+func after_all() -> void:
+	_remove_saves()
+
+
+## A Main writing to the test save, never the player's.
+func _boot() -> Main:
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
 	await wait_physics_frames(2)
+	return m
+
+
+func _remove_saves() -> void:
+	for file in DirAccess.get_files_at("user://"):
+		if file.begins_with(SAVE.get_file()):
+			DirAccess.remove_absolute("user://" + file)
 
 
 func test_offline_player_runs_the_simulation_and_parks_a_car_per_slot() -> void:
@@ -38,9 +59,7 @@ func test_strip_refused_for_a_car_that_was_never_stolen() -> void:
 
 func test_guest_snapshot_rebuilds_the_same_cars() -> void:
 	var world := main.snapshot()
-	var other: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	add_child_autofree(other)
-	await wait_physics_frames(1)
+	var other: Main = await _boot()
 	other.load_snapshot(world)
 	await wait_physics_frames(1)
 	var names := []
@@ -71,3 +90,36 @@ func _junker() -> Car:
 	var car: Car = main.cars.get_child(0)
 	main.sim.state.lockpick_level = 3
 	return car
+
+
+func test_paying_the_shark_takes_the_cash_off_the_debt() -> void:
+	main.host_op({op = "pay_debt"}, 1)
+	assert_eq(main.view.cash, 0)
+	assert_eq(main.view.debt, 5000 - 200)
+
+
+func test_a_saved_game_comes_back_with_its_stolen_car() -> void:
+	var car := _junker()
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	main.host_op({op = "pay_debt"}, 1)
+	var saved: Dictionary = main.sim.state.to_dict()
+	var again: Main = await _boot()
+	assert_eq(again.sim.state.to_dict(), saved)
+	var stolen := again.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen"))
+	assert_eq(stolen.size(), 1, "the unstripped car is parked by the garage")
+	again.host_op({op = "strip", car = String(stolen[0].name)}, 1)
+	await wait_physics_frames(1)
+	assert_gt(again.view.parts, 0, "and can be stripped")
+	assert_eq(again.cars.get_child_count(), Greybox.SLOTS.size(), "without filling a street slot")
+
+
+func test_an_unreadable_save_is_kept_aside_and_a_new_game_starts() -> void:
+	main.free()
+	var file := FileAccess.open(SAVE, FileAccess.WRITE)
+	file.store_string("{not json")
+	file.close()
+	var fresh: Main = await _boot()
+	assert_eq(fresh.sim.state.debt_balance, 5000, "new game")
+	var aside := Array(DirAccess.get_files_at("user://")).filter(func(f: String) -> bool: return f.contains(".unreadable-"))
+	assert_eq(aside.size(), 1, "the broken save is kept, not overwritten")
+	assert_push_error_count(2)

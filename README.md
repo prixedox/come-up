@@ -3,8 +3,10 @@
 Co-op (1–4 players) crime empire game in a modern city. Start as a nobody with a stolen car and a debt,
 end up running the city. Automation promotes the player to a new layer of play instead of replacing them.
 
-Status: Phase 1 prototype. A greybox block where up to four players steal parked cars, strip them and sell
-the parts, on top of the Hustler-layer simulation (GDScript) with tests and a balance report.
+Status: Phase 1 prototype. A greybox block where up to four players steal parked cars (E), strip them and sell
+the parts (F), and pay off the loan shark (F), on top of the Hustler-layer simulation (GDScript) with tests and a
+balance report. Stealing cars trains lockpicking: 5 thefts reach the mid-tier cars. The host's game is saved to
+`user://save.json` after every change and each in-game hour, and loaded on start.
 
 ## Docs
 

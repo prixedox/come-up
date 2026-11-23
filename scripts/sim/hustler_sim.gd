@@ -47,13 +47,19 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 	if car.needs_hacking_tool and not state.has_hacking_tool:
 		return "Needs a hacking tool."
 	state.stolen_cars.append(tier)
+	state.thefts += 1
+	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
+			and state.thefts >= config.thefts_for_lockpick[state.lockpick_level + 1]:
+		state.lockpick_level += 1
 	return ""
 
 
-func strip_car() -> String:
-	if state.stolen_cars.is_empty():
-		return "No stolen car to strip."
-	var car: Dictionary = config.car_tiers[state.stolen_cars.pop_front()]
+func strip_car(tier: HustlerConfig.CarTier) -> String:
+	var at := state.stolen_cars.find(tier)
+	if at < 0:
+		return "No stolen car of that kind to strip."
+	state.stolen_cars.remove_at(at)
+	var car: Dictionary = config.car_tiers[tier]
 	var value := _roll(car.min_part_value, car.max_part_value)
 	if not state.has_garage:
 		value = value * config.alley_strip_yield_percent / 100

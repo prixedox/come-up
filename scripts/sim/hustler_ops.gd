@@ -9,7 +9,7 @@ const CAR_TIERS := {
 	&"lidovka": HustlerConfig.CarTier.JUNKER,
 	&"hranatka": HustlerConfig.CarTier.MID,
 }
-const OPS: Array[String] = ["steal", "strip", "sell", "rent_garage"]
+const OPS: Array[String] = ["steal", "strip", "sell", "rent_garage", "pay_debt"]
 
 
 ## `car_kind` is the kind of the car the request names, looked up by the host, or &"" when
@@ -24,12 +24,17 @@ static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> Stri
 				return "no car to steal by the name %s" % str(op.get("car"))
 			return sim.steal_car(CAR_TIERS[car_kind])
 		"strip":
-			if car_kind == &"":
+			if not CAR_TIERS.has(car_kind):
 				return "no stolen car to strip by the name %s" % str(op.get("car"))
-			# shortcut: the sim strips its oldest stolen tier, not this car's; fine while only junkers
-			# are stealable at lockpick 1, give strip_car a tier once mixed tiers are stolen.
-			return sim.strip_car()
+			return sim.strip_car(CAR_TIERS[car_kind])
 		"sell":
 			return sim.sell_parts(0.0)
+		"pay_debt":
+			# Everything in hand, up to what's owed: the amount is the host's to work out.
+			if sim.state.debt_balance == 0:
+				return "No debt left."
+			if sim.state.dirty_cash == 0:
+				return "No cash to pay with."
+			return sim.pay_debt(mini(sim.state.dirty_cash, sim.state.debt_balance))
 		_:
 			return sim.rent_garage()

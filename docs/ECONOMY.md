@@ -26,6 +26,7 @@ One run ≈ 10 real minutes: find and steal (~4 min), strip in garage (~3 min), 
 
 - Fence pays 60% of part value; haggling ±15%.
 - Junker run ≈ $190 → ~$1,100/h. Mid ≈ $450 → ~$2,700/h.
+- Lockpicking is learned by doing: level 2 after 5 thefts, level 3 after 15 (`thefts_for_lockpick`).
 - Before the garage, stripping happens in an alley: slower, fewer parts, more heat.
 
 ## Garage
@@ -35,7 +36,8 @@ One run ≈ 10 real minutes: find and steal (~4 min), strip in garage (~3 min), 
 
 ## Counterfeit (semi-passive)
 
-- Printer: $2,500 (dirty). Paper + ink per batch: $100.
+- Printer: $1,200 (dirty). Was $2,500: it cost ~9 in-game days of junker profit and saving for it
+  caused a missed installment. Paper + ink per batch: $100.
 - Batch: 20 real minutes, produces $1,000 face value.
 - Sells at 20–45% of face value depending on quality (paper, drying, aging done by hand) → $200–450 per batch.
 - It runs while the player steals cars: the first taste of income that doesn't need the player there.
@@ -74,3 +76,16 @@ Open design questions before rebalancing:
 - **The printer is a trap in the Hustler layer.** It costs ~9 in-game days of junker profit and pays back slower than the target.
   Options: cheaper printer (~$1,200), better fake-cash prices, or move it later.
 - Premium cars earn ~2.6× mid; check they don't become the dominant loop once heat exists.
+
+### Second pass (2026-11-23)
+
+Lockpick level 2 after 5 thefts, printer $1,200. Normal play now steals junkers until lockpicking reaches mid cars.
+
+| Check | Result |
+|---|---|
+| Printer pays back in ~2 h | PASS at quality 0.5 (2.0 h) and 1.0 (1.3 h); FAIL at 0.0 (4.0 h) |
+| Debt paid by day ~10, cars only | PASS: median day 7.9 |
+| Debt, cars + printer | PASS: median day 7.9, no missed installments |
+
+Open: should the worst-quality print run pay back in ~2 h too, or is the slow payback the price of skipping the
+hand work? The check still counts it as a failure.

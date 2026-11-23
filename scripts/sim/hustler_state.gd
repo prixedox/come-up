@@ -19,6 +19,8 @@ var has_motel_room := true
 var has_garage := false
 
 var lockpick_level := 1
+## Cars stolen so far; practice raises lockpick_level (HustlerConfig.thefts_for_lockpick).
+var thefts := 0
 var has_hacking_tool := false
 ## HustlerConfig.CarTier values, oldest first.
 var stolen_cars: Array[int] = []
@@ -33,3 +35,57 @@ var fake_cash: Array[Dictionary] = []
 
 func day() -> int:
 	return minute / HustlerConfig.MINUTES_PER_DAY
+
+
+## Plain JSON-safe data for a save file.
+func to_dict() -> Dictionary:
+	return {
+		version = version, minute = minute, rng_state = str(rng_state), dirty_cash = dirty_cash,
+		debt_balance = debt_balance, debt_paid_this_week = debt_paid_this_week, missed_payments = missed_payments,
+		has_motel_room = has_motel_room, has_garage = has_garage, lockpick_level = lockpick_level, thefts = thefts,
+		has_hacking_tool = has_hacking_tool, stolen_cars = stolen_cars.duplicate(), parts_value = parts_value,
+		has_printer = has_printer, batch = batch.duplicate(), fake_cash = fake_cash.duplicate(true),
+	}
+
+
+## The state a save file holds, or null (with the reason pushed as an error) when `d` is not a
+## save this version can read. A save file is outside data: every field is checked.
+static func from_dict(d: Dictionary) -> HustlerState:
+	if d.get("version") != float(VERSION) and d.get("version") != VERSION:
+		push_error("HustlerState: save version %s, this build reads %d" % [str(d.get("version")), VERSION])
+		return null
+	var s := HustlerState.new()
+	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
+			"lockpick_level", "thefts", "parts_value"]:
+		if not (d.get(key) is float or d.get(key) is int):
+			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
+			return null
+		s.set(key, int(d[key]))
+	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer"]:
+		if not d.get(key) is bool:
+			push_error("HustlerState: save field %s is %s, expected true/false" % [key, str(d.get(key))])
+			return null
+		s.set(key, d[key])
+	if not (d.get("rng_state") is String and (d.rng_state as String).is_valid_int()):
+		push_error("HustlerState: save field rng_state is %s, expected an integer string" % str(d.get("rng_state")))
+		return null
+	s.rng_state = (d.rng_state as String).to_int()
+	if not (d.get("stolen_cars") is Array and d.get("batch") is Dictionary and d.get("fake_cash") is Array):
+		push_error("HustlerState: save is missing stolen_cars, batch or fake_cash")
+		return null
+	for tier: Variant in d.stolen_cars:
+		if not ((tier is float or tier is int) and HustlerConfig.CarTier.values().has(int(tier))):
+			push_error("HustlerState: save has a stolen car of unknown tier %s" % str(tier))
+			return null
+		s.stolen_cars.append(int(tier))
+	if not d.batch.is_empty():
+		if not (d.batch.get("ready_at_minute") is float and d.batch.get("quality") is float):
+			push_error("HustlerState: save has a malformed print batch %s" % str(d.batch))
+			return null
+		s.batch = {ready_at_minute = int(d.batch.ready_at_minute), quality = float(d.batch.quality)}
+	for lot: Variant in d.fake_cash:
+		if not (lot is Dictionary and lot.get("face_value") is float and lot.get("quality") is float):
+			push_error("HustlerState: save has a malformed fake cash lot %s" % str(lot))
+			return null
+		s.fake_cash.append({face_value = int(lot.face_value), quality = float(lot.quality)})
+	return s

@@ -80,12 +80,11 @@ func _printer_payback() -> void:
 
 
 func _debt_scenarios() -> void:
-	for row in [["junkers only", false, 1], ["junkers + printer q 0.5", true, 1],
-			["mid cars from the start (lockpick 2)", false, 2]]:
+	for row in [["cars only", false], ["cars + printer q 0.5", true]]:
 		var paid_days: Array[float] = []
 		var missed := 0
 		for seed in range(1, SEEDS + 1):
-			var outcome := _play_debt(seed, row[1], row[2])
+			var outcome := _play_debt(seed, row[1])
 			missed += outcome.missed
 			if outcome.paid_on_day >= 0.0:
 				paid_days.append(outcome.paid_on_day)
@@ -96,12 +95,11 @@ func _debt_scenarios() -> void:
 			paid_days.size() == SEEDS and _median(paid_days) <= TARGET_DEBT_DAY + 1.0)
 
 
-## Normal play: chop-shop runs back to back, garage after ~1 real hour, pay the debt with cash
-## above a reserve. While saving for the printer, only the weekly collection touches the debt.
-func _play_debt(seed: int, buy_printer: bool, lockpick: int) -> Dictionary:
+## Normal play: chop-shop runs back to back, junkers until lockpicking reaches mid cars, garage
+## after ~1 real hour, pay the debt with cash above a reserve. While saving for the printer,
+## only the weekly collection touches the debt.
+func _play_debt(seed: int, buy_printer: bool) -> Dictionary:
 	var sim := HustlerSim.new(config, HustlerSim.new_game(config, seed))
-	sim.state.lockpick_level = lockpick
-	var tier := Tier.MID if lockpick >= 2 else Tier.JUNKER
 	var garage_at := HustlerConfig.real_minutes(60)
 	while sim.state.day() < 21:
 		if not sim.state.has_garage and sim.state.minute >= garage_at:
@@ -113,7 +111,7 @@ func _play_debt(seed: int, buy_printer: bool, lockpick: int) -> Dictionary:
 			if not sim.state.fake_cash.is_empty():
 				sim.sell_fake_cash()
 			sim.start_print_batch(0.5)
-		_chop_run(sim, tier)
+		_chop_run(sim, Tier.MID if sim.state.lockpick_level >= 2 else Tier.JUNKER)
 		var saving_for_printer := buy_printer and not sim.state.has_printer
 		var spare := mini(sim.state.dirty_cash - RESERVE, sim.state.debt_balance)
 		if spare > 0 and not saving_for_printer:
@@ -126,7 +124,7 @@ func _play_debt(seed: int, buy_printer: bool, lockpick: int) -> Dictionary:
 func _chop_run(sim: HustlerSim, tier: int) -> void:
 	_require(sim.steal_car(tier))
 	sim.advance(steal_minutes)
-	_require(sim.strip_car())
+	_require(sim.strip_car(tier))
 	sim.advance(strip_minutes)
 	_require(sim.sell_parts(0.0))
 	sim.advance(sell_minutes)

@@ -31,3 +31,15 @@ func test_strip_then_sell_turns_a_car_into_cash() -> void:
 	assert_eq(HustlerOps.apply(sim, {op = "strip", car = "Car1"}, &"dvoutaktka"), "")
 	assert_eq(HustlerOps.apply(sim, {op = "sell"}, &""), "")
 	assert_gt(sim.state.dirty_cash, cash)
+
+
+func test_paying_the_shark_hands_over_cash_up_to_the_balance() -> void:
+	var sim := _sim()
+	assert_eq(HustlerOps.apply(sim, {op = "pay_debt"}, &""), "")
+	assert_eq(sim.state.dirty_cash, 0)
+	assert_eq(sim.state.debt_balance, 5000 - 200)
+	assert_ne(HustlerOps.apply(sim, {op = "pay_debt"}, &""), "", "nothing left in hand")
+	sim.state.dirty_cash = 9000
+	assert_eq(HustlerOps.apply(sim, {op = "pay_debt"}, &""), "")
+	assert_eq(sim.state.debt_balance, 0)
+	assert_eq(sim.state.dirty_cash, 9000 - 4800)
