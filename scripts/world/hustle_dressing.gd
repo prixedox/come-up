@@ -1,0 +1,114 @@
+class_name HustleDressing
+extends RefCounted
+## What every Come Up world adds over its streets and buildings: the open-fronted garage around
+## its floor, the yellow marks where F does something, the fence, the shark and the fixer standing
+## at theirs, and the printer's model. Placed from a Places, so the greybox and the district share it.
+
+const GARAGE_COLOUR := Color("5c6b7a")
+const MARK_COLOUR := Color("e2b93b")
+const WALL := 0.4
+const GARAGE_HEIGHT := 4.0
+
+
+static func add(root: Node3D, places: Places) -> void:
+	_garage(root, places)
+	mark(root, places.garage, "GARAGE")
+	mark(root, places.fence, "FENCE")
+	mark(root, places.shark, "LOAN SHARK")
+	mark(root, places.motel, "MOTEL")
+	mark(root, places.dealer, "CAR DEALER")
+	mark(root, places.fixer, "FIXER")
+	for at in places.drops:
+		mark(root, at, "DROP")
+	for person: Array in [[places.fence, 7], [places.shark, 3], [places.fixer, 11]]:
+		var body := BodyMesh.build(person[1])
+		root.add_child(body)
+		body.position = person[0] + Vector3(0, 0, -1.5)
+
+
+## Three walls and a roof around the garage floor, open on the side facing the garage's mark.
+static func _garage(root: Node3D, places: Places) -> void:
+	var floor := places.garage_floor
+	var door := Vector2(places.garage.x, places.garage.z)
+	var centre := floor.get_center()
+	var sides := {
+		west = Vector2(floor.position.x, centre.y), east = Vector2(floor.end.x, centre.y),
+		north = Vector2(centre.x, floor.position.y), south = Vector2(centre.x, floor.end.y),
+	}
+	var open: String = sides.keys().reduce(func(best: String, side: String) -> String:
+		return side if door.distance_to(sides[side]) < door.distance_to(sides[best]) else best, "west")
+	for side: String in sides:
+		if side == open:
+			continue
+		var mid: Vector2 = sides[side]
+		var along_x := side in ["north", "south"]
+		var size := Vector3(floor.size.x + WALL, GARAGE_HEIGHT, WALL) if along_x else Vector3(WALL, GARAGE_HEIGHT, floor.size.y + WALL)
+		box(root, Vector3(mid.x, GARAGE_HEIGHT / 2.0, mid.y), size, GARAGE_COLOUR)
+	box(root, Vector3(centre.x, GARAGE_HEIGHT + WALL / 2.0, centre.y),
+		Vector3(floor.size.x + WALL, WALL, floor.size.y + WALL), GARAGE_COLOUR)
+
+
+## The printer; its lamp ("Lamp") burns while a batch prints. Main stands it at Places.printer.
+static func printer() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Printer"
+	box(root, Vector3(0, 0.55, 0), Vector3(1.6, 1.1, 0.9), Color("3d4145"))
+	box(root, Vector3(0, 1.15, 0.1), Vector3(1.3, 0.1, 0.5), Color("e8e4da"))
+	var lamp := MeshInstance3D.new()
+	lamp.name = "Lamp"
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.07
+	bulb.height = 0.14
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("4cff6a")
+	glow.emission_enabled = true
+	glow.emission = Color("4cff6a")
+	glow.emission_energy_multiplier = 3.0
+	bulb.material = glow
+	lamp.mesh = bulb
+	lamp.position = Vector3(0.6, 1.15, 0.46)
+	lamp.visible = false
+	root.add_child(lamp)
+	return root
+
+
+static func box(root: Node3D, center: Vector3, size: Vector3, colour: Color) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	body.position = center
+	var shape := CollisionShape3D.new()
+	var cube := BoxShape3D.new()
+	cube.size = size
+	shape.shape = cube
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = colour
+	box_mesh.material = mat
+	mesh.mesh = box_mesh
+	body.add_child(mesh)
+	root.add_child(body)
+
+
+static func mark(root: Node3D, at: Vector3, text: String) -> void:
+	var pad := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = Places.REACH
+	disc.bottom_radius = Places.REACH
+	disc.height = 0.02
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(MARK_COLOUR, 0.35)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc.material = mat
+	pad.mesh = disc
+	pad.position = at + Vector3(0, 0.02, 0)
+	root.add_child(pad)
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 96
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = at + Vector3(0, 5.5, 0)
+	root.add_child(label)

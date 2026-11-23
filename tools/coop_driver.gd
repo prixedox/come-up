@@ -63,7 +63,7 @@ func _host() -> void:
 		var moved := 0.0
 		while peer in multiplayer.get_peers():
 			for car: Car in main.driven.get_children():
-				moved = maxf(moved, car.global_position.distance_to(Greybox.SLOTS[car.get_meta("slot")]))
+				moved = maxf(moved, car.global_position.distance_to(main.places.slots[car.get_meta("slot")].origin))
 			await get_tree().physics_frame
 		await _frames(5)
 		if guest == 0:
@@ -81,7 +81,7 @@ func _host() -> void:
 func _guest() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
-	if not _check(main.cars.get_child_count() == Greybox.SLOTS.size(), "a car per street slot"): return
+	if not _check(main.cars.get_child_count() == main.places.slots.size(), "a car per street slot"): return
 	var car: Car = null
 	for c: Car in main.cars.get_children():
 		if HustlerOps.CAR_TIERS[c.kind] != HustlerConfig.CarTier.PREMIUM:
@@ -112,7 +112,7 @@ func _guest() -> void:
 	if not await _until(func() -> bool: return main.view.parts > 0 and main._find_car(car_name) == null, "the strip"):
 		return
 	var cash: int = main.view.cash
-	main.player.teleport(Greybox.FENCE_AT + Vector3(0, 0.1, 1))
+	main.player.teleport(main.places.fence + Vector3(0, 0.1, 1))
 	await _frames(2)
 	main.act()
 	if not await _until(func() -> bool: return main.view.offer > 0, "the fence's offer"):
@@ -126,7 +126,7 @@ func _guest() -> void:
 func _rejoin() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
-	if not _check(main.cars.get_child_count() == Greybox.SLOTS.size(), "a car per street slot"): return
+	if not _check(main.cars.get_child_count() == main.places.slots.size(), "a car per street slot"): return
 	var stolen := main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen"))
 	if not _check(stolen.is_empty(), "the stripped car isn't in the late joiner's world"): return
 	if not _check(main.view.lockpick == 2 and main.view.cash > 200, "the late joiner sees the host's money and skill"): return

@@ -32,7 +32,7 @@ func _remove_saves() -> void:
 
 func test_offline_player_runs_the_simulation_and_parks_a_car_per_slot() -> void:
 	assert_not_null(main.sim)
-	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size())
+	assert_eq(main.cars.get_child_count(), main.places.slots.size())
 
 
 ## Takes the parts off `car` one by one, as the player standing by it does; returns how many
@@ -60,7 +60,7 @@ func test_steal_strip_sell_loop_pays_and_replaces_the_car() -> void:
 	assert_false(car.wheels[0].get_node("Wheel").visible)
 	assert_eq(await _strip(main, car), main.config.strip_parts.size() - 1)
 	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the stripped car is gone")
-	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "a new car took its slot")
+	assert_eq(main.cars.get_child_count(), main.places.slots.size(), "a new car took its slot")
 	assert_gt(main.view.parts, 0)
 	var cash: int = main.view.cash
 	main.host_op({op = "offer"}, 1)
@@ -86,7 +86,7 @@ func test_guest_snapshot_rebuilds_the_same_cars() -> void:
 	var names := []
 	for car in other.cars.get_children():
 		names.append(String(car.name))
-	assert_eq(names.size(), Greybox.SLOTS.size())
+	assert_eq(names.size(), main.places.slots.size())
 	for entry: Dictionary in world.cars:
 		assert_has(names, entry.name)
 
@@ -136,7 +136,7 @@ func test_a_saved_game_comes_back_with_its_stolen_car() -> void:
 	assert_eq(stolen.size(), 1, "the unstripped car is parked by the garage")
 	await _strip(again, stolen[0])
 	assert_gt(again.view.parts, 0, "and can be stripped")
-	assert_eq(again.cars.get_child_count(), Greybox.SLOTS.size(), "without filling a street slot")
+	assert_eq(again.cars.get_child_count(), again.places.slots.size(), "without filling a street slot")
 
 
 func test_an_unreadable_save_is_kept_aside_and_a_new_game_starts() -> void:
@@ -215,7 +215,7 @@ func test_a_car_on_the_garage_floor_strips_as_in_the_garage() -> void:
 	main.sim.state.dirty_cash = 1000
 	main.host_op({op = "rent_garage"}, 1)
 	main.host_op({op = "steal", car = String(car.name)}, 1)
-	car.global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, -5)
+	car.global_position = _on_garage_floor(0.0)
 	main.host_op({op = "strip", car = String(car.name)}, 1)
 	var id: int = car.get_meta("sim_id")
 	assert_eq(main.sim.stolen_car(id).working_until - main.sim.state.minute, main.config.strip_part_minutes)
@@ -232,18 +232,18 @@ func test_the_sharks_men_take_a_stolen_car_on_the_second_miss() -> void:
 	main.sim.advance(HustlerConfig.MINUTES_PER_DAY * 7 - main.sim.state.minute)
 	await wait_physics_frames(2)
 	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the car is gone")
-	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "and its slot refilled")
+	assert_eq(main.cars.get_child_count(), main.places.slots.size(), "and its slot refilled")
 	assert_string_contains(main._message, "Missed payment 2")
 
 
 func test_sleeping_needs_every_player_at_the_motel() -> void:
 	main.sim.advance(13 * 60)
-	main.player.teleport(Greybox.MOTEL_AT + Vector3(0, 0.1, 1))
-	main.on_peer_state(2, Greybox.SPAWN, 0.0, "", Transform3D.IDENTITY)
+	main.player.teleport(main.places.motel + Vector3(0, 0.1, 1))
+	main.on_peer_state(2, main.places.spawn, 0.0, "", Transform3D.IDENTITY)
 	var minute: int = main.sim.state.minute
 	main.host_op({op = "sleep"}, 1)
 	assert_eq(main.sim.state.minute, minute, "the guest is elsewhere")
-	main.on_peer_state(2, Greybox.MOTEL_AT, 0.0, "", Transform3D.IDENTITY)
+	main.on_peer_state(2, main.places.motel, 0.0, "", Transform3D.IDENTITY)
 	main.host_op({op = "sleep"}, 1)
 	assert_eq(main.sim.state.minute % HustlerConfig.MINUTES_PER_DAY, 7 * 60)
 	await wait_physics_frames(2)
@@ -280,14 +280,14 @@ func test_revin_in_the_garage_then_sell_whole_on_the_dealers_lot() -> void:
 	main.host_op({op = "steal", car = String(car.name)}, 1)
 	main.host_op({op = "revin", car = String(car.name)}, 1)
 	assert_eq(main.sim.stolen_car(car.get_meta("sim_id")).working_until, -1, "not on the garage floor")
-	car.global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, -5)
+	car.global_position = _on_garage_floor(0.0)
 	main.host_op({op = "revin", car = String(car.name)}, 1)
 	main.sim.advance(main.config.revin_minutes)
 	await wait_physics_frames(2)
 	assert_true(car.has_meta("revinned"))
 	main.host_op({op = "sell_car", car = String(car.name)}, 1)
 	assert_true(car.is_inside_tree(), "not on the dealer's lot")
-	car.global_position = Greybox.DEALER_AT + Vector3(2, 0.6, 0)
+	car.global_position = main.places.dealer + Vector3(2, 0.6, 0)
 	var cash: int = main.sim.state.dirty_cash
 	main.host_op({op = "sell_car", car = String(car.name)}, 1)
 	await wait_physics_frames(1)
@@ -303,12 +303,12 @@ func test_the_garage_floor_holds_two_cars() -> void:
 	for car: Car in main.cars.get_children():
 		if stolen.size() < 3 and HustlerOps.CAR_TIERS[car.kind] != HustlerConfig.CarTier.PREMIUM:
 			main.host_op({op = "steal", car = String(car.name)}, 1)
-			car.global_position = Greybox.GARAGE_AT + Vector3(-2.5 + 2.5 * stolen.size(), 0.6, -5)
+			car.global_position = _on_garage_floor(-2.5 + 2.5 * stolen.size())
 			stolen.append(car)
 	main.host_op({op = "strip", car = String(stolen[2].name)}, 1)
 	assert_eq(stolen.size(), 3)
 	assert_eq(main.sim.stolen_car(stolen[2].get_meta("sim_id")).working_until, -1, "a third car is refused")
-	stolen[2].global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, 4)
+	stolen[2].global_position = main.places.garage + Vector3(0, 0.6, 4)
 	main.host_op({op = "strip", car = String(stolen[0].name)}, 1)
 	assert_gt(main.sim.stolen_car(stolen[0].get_meta("sim_id")).working_until, -1, "two are fine")
 
@@ -354,7 +354,13 @@ func test_a_raid_takes_the_stolen_cars_and_seals_the_garage() -> void:
 	await wait_physics_frames(2)
 	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the police took it")
 	assert_false(is_instance_valid(other) and other.is_inside_tree(), "and the one stolen as they came")
-	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "slots refilled")
+	assert_eq(main.cars.get_child_count(), main.places.slots.size(), "slots refilled")
 	assert_string_contains(main._message, "POLICE RAID")
 	assert_gt(main.view.sealed_until, main.view.minute)
 	assert_not_null(main.get_node_or_null("Unmarked"), "still watched after the raid (heat 50)")
+
+
+## A spot on the garage floor, `across` metres from its middle.
+func _on_garage_floor(across: float) -> Vector3:
+	var middle := main.places.garage_floor.get_center()
+	return Vector3(middle.x + across, 0.6, middle.y)

@@ -8,7 +8,6 @@ extends Node3D
 const STRIP_REACH := 3.5
 ## Seconds a refusal or result stays on screen.
 const MESSAGE_S := 4.0
-const CAR_YAW := PI / 2.0
 ## Which parked kind stands in for each tier when a save's stolen cars are parked again.
 const KIND_OF_TIER := {
 	HustlerConfig.CarTier.JUNKER: &"beater", HustlerConfig.CarTier.MID: &"sedan", HustlerConfig.CarTier.PREMIUM: &"suv",
@@ -32,6 +31,8 @@ const HACK_S := 8.0
 const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
 
 var config := HustlerConfig.new()
+## Where everything is in the world this game is played in.
+var places: Places
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
 var save_path := "user://save.json"
 ## Host and offline only; null on a guest.
@@ -72,6 +73,7 @@ func _ready() -> void:
 	BodyMesh.use_people(PEOPLE)
 	CityCars.register_all()
 	_add_environment()
+	places = Greybox.places()
 	add_child(Greybox.build())
 	cars = Node3D.new()
 	cars.name = "Cars"
@@ -84,7 +86,7 @@ func _ready() -> void:
 	player = Player.new()
 	player.camera_yaw_source = camera.yaw_pivot
 	add_child(player)
-	player.global_position = Greybox.SPAWN
+	player.global_position = places.spawn
 	camera.follow(player)
 	camera.camera.make_current()
 	seat = CarSeat.new()
@@ -113,7 +115,7 @@ func _ready() -> void:
 	if Net.is_host_or_offline():
 		_rng.seed = Time.get_ticks_usec()
 		sim = HustlerSim.new(config, _load_or_new_game())
-		for slot in Greybox.SLOTS.size():
+		for slot in places.slots.size():
 			_spawn_car(_new_car(slot))
 		_park_loaded_stolen_cars()
 		view = _sim_view()
@@ -185,31 +187,31 @@ func _physics_process(delta: float) -> void:
 ## rent the garage, strip the nearest stolen car, or work the printer in the garage.
 func act() -> void:
 	var at := player.global_position
-	if _flat(at, Greybox.FIXER_AT) <= Greybox.REACH:
+	if _flat(at, places.fixer) <= Places.REACH:
 		if view.get("job_active", false):
 			_say("Fixer: %s" % view.job_brief)
 		else:
 			Net.request_op({op = "take_job"})
-	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Greybox.REACH:
+	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
 		Net.request_op({op = "deliver"})
-	elif _flat(at, Greybox.DEALER_AT) <= Greybox.REACH:
+	elif _flat(at, places.dealer) <= Places.REACH:
 		var car := _revinned_on_lot()
 		if car == null:
 			_say("Dealer: bring me a car with a clean VIN, parked on the lot.")
 		else:
 			Net.request_op({op = "sell_car", car = String(car.name)})
-	elif _flat(at, Greybox.MOTEL_AT) <= Greybox.REACH:
+	elif _flat(at, places.motel) <= Places.REACH:
 		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
-	elif _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
+	elif _flat(at, places.fence) <= Places.REACH:
 		if view.fence_closed_until > view.minute:
 			_say("The fence won't deal with you until %s." % _clock(view.fence_closed_until))
 		elif view.offer < 0 and view.parts > 0:
 			Net.request_op({op = "offer"})
 		else:
 			Net.request_op({op = "sell"})
-	elif _flat(at, Greybox.SHARK_AT) <= Greybox.REACH:
+	elif _flat(at, places.shark) <= Places.REACH:
 		Net.request_op({op = "pay_debt"})
-	elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH and not view.get("has_garage", false):
+	elif _flat(at, places.garage) <= Places.REACH and not view.get("has_garage", false):
 		Net.request_op({op = "rent_garage"})
 	else:
 		var car := _nearest_stolen(at)
@@ -220,7 +222,7 @@ func act() -> void:
 			Net.request_op({op = "strip", car = _working_car})
 		elif _nearest_locked(at) != null:
 			_start_hack(_nearest_locked(at))
-		elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH:
+		elif _flat(at, places.garage) <= Places.REACH:
 			_work_printer()
 		else:
 			_say("Nothing to do here. The fixer has work (F). Pick a car's lock (E), strip it (F) or re-VIN it in "
@@ -231,14 +233,14 @@ func act() -> void:
 ## hacking tool.
 func second_action() -> void:
 	var at := player.global_position
-	if _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
+	if _flat(at, places.fence) <= Places.REACH:
 		if view.offer < 0:
 			_say("Ask the fence for an offer first (F).")
 		else:
 			Net.request_op({op = "push"})
-	elif _flat(at, Greybox.FIXER_AT) <= Greybox.REACH:
+	elif _flat(at, places.fixer) <= Places.REACH:
 		Net.request_op({op = "buy_tool"})
-	elif _flat(at, Greybox.SHARK_AT) <= Greybox.REACH:
+	elif _flat(at, places.shark) <= Places.REACH:
 		Net.request_op({op = "bribe"})
 	elif _nearest_stolen(at) != null:
 		var car := _nearest_stolen(at)
@@ -302,7 +304,7 @@ func _start_hack(car: Car) -> void:
 
 ## Where the current package goes.
 func _drop() -> Vector3:
-	return Greybox.DROPS[int(view.get("jobs_done", 0)) % Greybox.DROPS.size()]
+	return places.drops[int(view.get("jobs_done", 0)) % places.drops.size()]
 
 
 func _work_printer() -> void:
@@ -347,11 +349,11 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if car != null and op.get("op") in ["strip", "stop_work", "revin"] and car.get_meta("sim_id", -1) >= 0 \
 			and car.get_parent() == cars and car != seat.car:
 		target = {id = car.get_meta("sim_id"), place = _place_of(car)}
-		if op.op != "stop_work" and target.place == HustlerSim.Place.GARAGE and _cars_in_garage() > Greybox.GARAGE_CARS:
-			Net.tell(peer, {ev = "refused", reason = "The garage holds %d cars: move one out." % Greybox.GARAGE_CARS, op = op})
+		if op.op != "stop_work" and target.place == HustlerSim.Place.GARAGE and _cars_in_garage() > Places.GARAGE_CARS:
+			Net.tell(peer, {ev = "refused", reason = "The garage holds %d cars: move one out." % Places.GARAGE_CARS, op = op})
 			return
 	if car != null and op.get("op") == "sell_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
-			and car != seat.car and _flat(car.global_position, Greybox.DEALER_AT) <= Greybox.DEALER_LOT:
+			and car != seat.car and _flat(car.global_position, places.dealer) <= places.dealer_lot:
 		target = {id = car.get_meta("sim_id")}
 	if op.get("op") == "sleep" and not _everyone_at_the_motel():
 		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
@@ -502,10 +504,10 @@ func _show_sim_events() -> void:
 
 ## Host: sleeping skips everyone's time, so every player must be there.
 func _everyone_at_the_motel() -> bool:
-	if _flat(player.global_position, Greybox.MOTEL_AT) > Greybox.REACH * 2.0:
+	if _flat(player.global_position, places.motel) > Places.REACH * 2.0:
 		return false
 	for puppet: Dictionary in puppets.values():
-		if _flat((puppet.body as Node3D).global_position, Greybox.MOTEL_AT) > Greybox.REACH * 2.0:
+		if _flat((puppet.body as Node3D).global_position, places.motel) > Places.REACH * 2.0:
 			return false
 	return true
 
@@ -518,7 +520,7 @@ func _car_of_sim(id: int) -> Car:
 
 
 func _place_of(car: Car) -> HustlerSim.Place:
-	var garage := sim.state.has_garage and Greybox.in_garage(car.global_position)
+	var garage := sim.state.has_garage and places.in_garage(car.global_position)
 	return HustlerSim.Place.GARAGE if garage else HustlerSim.Place.ALLEY
 
 
@@ -567,9 +569,9 @@ func _park_loaded_stolen_cars() -> void:
 		# Work in progress stops with the game: the player has to be back at the car.
 		stolen.working_until = -1
 		_next_car += 1
-		var at := Greybox.LOADED_STOLEN_AT + Vector3(0, 0, Greybox.LOADED_STOLEN_GAP * i)
 		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[stolen.tier], seed = _rng.randi() % 100000, slot = -1,
-			xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false,
+			# shortcut: past the last spot cars stack on the first ones again; fine for the few a save holds.
+			xform = places.stolen_parking[i % places.stolen_parking.size()], stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false,
 			revinned = stolen.revinned})
 
 
@@ -603,7 +605,7 @@ func _new_car(slot: int) -> Dictionary:
 	_next_car += 1
 	return {ev = "spawn", name = "Car%d" % _next_car, kind = STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(STREET_WEIGHTS))],
 		seed = _rng.randi() % 100000, slot = slot,
-		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
+		xform = places.slots[slot], stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
 
 
 func _sim_view() -> Dictionary:
@@ -787,7 +789,7 @@ func _show_watchers() -> void:
 		unmarked.name = "Unmarked"
 		unmarked.freeze = true
 		add_child(unmarked)
-		unmarked.global_transform = Transform3D(Basis(Vector3.UP, 0.0), Greybox.GARAGE_AT + Vector3(9, 0.6, 2))
+		unmarked.global_transform = places.unmarked
 
 
 ## The printer stands in the garage once bought; its lamp burns while it prints.
@@ -798,8 +800,9 @@ func _show_printer() -> void:
 			printer.queue_free()
 		return
 	if printer == null:
-		printer = Greybox.printer()
+		printer = HustleDressing.printer()
 		add_child(printer)
+		printer.global_transform = places.printer
 	printer.get_node("Lamp").visible = view.printing_until >= 0
 
 
@@ -844,14 +847,14 @@ static func _heat_bar(heat: int) -> String:
 ## A re-VINned car parked on the dealer's lot.
 func _revinned_on_lot() -> Car:
 	for car: Car in cars.get_children():
-		if car.has_meta("revinned") and _flat(Greybox.DEALER_AT, car.global_position) <= Greybox.DEALER_LOT:
+		if car.has_meta("revinned") and _flat(places.dealer, car.global_position) <= places.dealer_lot:
 			return car
 	return null
 
 
 ## Stolen cars standing on the garage floor.
 func _cars_in_garage() -> int:
-	return cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen") and Greybox.in_garage(c.global_position)).size()
+	return cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen") and places.in_garage(c.global_position)).size()
 
 
 ## Messages arriving together (a sale and the job it completed) are shown together.
