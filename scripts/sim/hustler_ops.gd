@@ -14,7 +14,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "strip_stop", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack",
 ]
 
 
@@ -75,6 +75,15 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.take_job()
 		"rent_motel":
 			return sim.rent_motel()
+		"buy_tool":
+			return sim.buy_hacking_tool()
+		"hack":
+			# The hacked lock lives in the world, not the simulation; this only checks it may be done.
+			if CAR_TIERS.get(car.get("kind", &"")) != HustlerConfig.CarTier.PREMIUM:
+				return "no premium car to hack by the name %s" % str(op.get("car"))
+			if not sim.state.has_hacking_tool:
+				return "You need a hacking tool. The fixer sells them."
+			return ""
 		"sleep":
 			return sim.sleep()
 		"deliver":

@@ -24,9 +24,11 @@ const PEOPLE: Array[PackedScene] = [
 	preload("res://assets/people/woman_casual.gltf"), preload("res://assets/people/woman_coat.gltf"),
 ]
 
-## Come Up's own keys beside the engine's: act (F) does what the place offers, haggle (R) pushes
-## the fence for more.
-const GAME_KEYS := {&"act": KEY_F, &"haggle": KEY_R}
+## Come Up's own keys beside the engine's: act (F) does what the place offers, second (R) its
+## other offer (push the fence, buy from the fixer).
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R}
+## Seconds of fiddling with a premium car's lock before it opens.
+const HACK_S := 8.0
 
 var config := HustlerConfig.new()
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -52,6 +54,8 @@ var _saved_hour := -1
 ## The stolen car this player is stripping, part after part, or "".
 var _working_car := ""
 var _print_panel: PrintPanel
+## The premium car whose lock this player is hacking: {car: name, left: seconds}, or empty.
+var _hacking := {}
 ## Sun, sky and night lights, set from the simulation's clock.
 var day_cycle: DayCycle
 var overlay: CanvasLayer
@@ -114,8 +118,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if captured else Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("act") and seat.car == null:
 		act()
-	elif event.is_action_pressed("haggle") and seat.car == null:
-		haggle()
+	elif event.is_action_pressed("second") and seat.car == null:
+		second_action()
 
 
 func _physics_process(delta: float) -> void:
@@ -134,6 +138,16 @@ func _physics_process(delta: float) -> void:
 		if _view_s <= 0.0:
 			_view_s = 1.0
 			_emit({ev = "view", view = _sim_view()})
+	if not _hacking.is_empty():
+		var locked := _find_car(_hacking.car)
+		if locked == null or seat.car != null or _flat(player.global_position, locked.global_position) > STRIP_REACH:
+			_hacking = {}
+			_say("Stopped hacking: stay by the car.")
+		else:
+			_hacking.left -= delta
+			if _hacking.left <= 0.0:
+				Net.request_op({op = "hack", car = _hacking.car})
+				_hacking = {}
 	if _working_car != "":
 		var working := _find_car(_working_car)
 		if working == null or seat.car != null or _flat(player.global_position, working.global_position) > STRIP_REACH:
@@ -179,6 +193,8 @@ func act() -> void:
 		elif car:
 			_working_car = String(car.name)
 			Net.request_op({op = "strip", car = _working_car})
+		elif _nearest_locked(at) != null:
+			_start_hack(_nearest_locked(at))
 		elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH:
 			_work_printer()
 		else:
@@ -186,14 +202,34 @@ func act() -> void:
 				+ "fake cash at the fence (F), pay the loan shark (F), print fake cash in the garage (F).")
 
 
-## R at the fence: push his offer up, at the risk of him walking off.
-func haggle() -> void:
-	if _flat(player.global_position, Greybox.FENCE_AT) > Greybox.REACH:
+## R: at the fence push his offer up, at the risk of him walking off; at the fixer buy the
+## hacking tool.
+func second_action() -> void:
+	var at := player.global_position
+	if _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
+		if view.offer < 0:
+			_say("Ask the fence for an offer first (F).")
+		else:
+			Net.request_op({op = "push"})
+	elif _flat(at, Greybox.FIXER_AT) <= Greybox.REACH:
+		Net.request_op({op = "buy_tool"})
+
+
+## A premium car nobody has stolen or hacked yet, within reach.
+func _nearest_locked(at: Vector3) -> Car:
+	for car: Car in cars.get_children():
+		if HustlerOps.CAR_TIERS.get(car.kind) == HustlerConfig.CarTier.PREMIUM and not car.has_meta("stolen") \
+				and not car.has_meta("hacked") and _flat(at, car.global_position) <= STRIP_REACH:
+			return car
+	return null
+
+
+func _start_hack(car: Car) -> void:
+	if not view.has_hacking_tool:
+		_say("This lock needs a hacking tool. The fixer sells one (R at the fixer, after a few jobs).")
 		return
-	if view.offer < 0:
-		_say("Ask the fence for an offer first (F).")
-	else:
-		Net.request_op({op = "push"})
+	_hacking = {car = String(car.name), left = HACK_S}
+	_say("Hacking the lock: stay by the car.")
 
 
 ## Where the current package goes.
@@ -233,8 +269,12 @@ func host_op(op: Dictionary, peer: int) -> void:
 	var car_name: Variant = op.get("car", "")
 	var car: Car = _find_car(car_name) if car_name is String else null
 	var target := {}
-	if car != null and op.get("op") == "steal" and not car.has_meta("stolen"):
+	if car != null and op.get("op") in ["steal", "hack"] and not car.has_meta("stolen"):
 		target = {kind = car.kind}
+	if op.get("op") == "steal" and target.has("kind") and HustlerOps.CAR_TIERS[car.kind] == HustlerConfig.CarTier.PREMIUM \
+			and not car.has_meta("hacked"):
+		Net.tell(peer, {ev = "refused", reason = "The lock needs hacking first (F by the car).", op = op})
+		return
 	# Stripping needs the car stolen, parked and nobody in it.
 	if car != null and op.get("op") in ["strip", "strip_stop"] and car.get_meta("sim_id", -1) >= 0 \
 			and car.get_parent() == cars and car != seat.car:
@@ -273,6 +313,11 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "Printing at %d%% quality: ready at %s." % [roundi(sim.state.batch.quality * 100), _clock(sim.state.batch.ready_at_minute)]})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
+		"buy_tool":
+			Net.tell(peer, {ev = "done", text = "Fixer: here, a hacking tool. Premium cars open with it: F by one to hack the lock."})
+		"hack":
+			_emit({ev = "hacked", car = String(car.name)})
+			Net.tell(peer, {ev = "done", text = "The lock's open. Get in (E) before someone notices."})
 		"rent_motel":
 			Net.tell(peer, {ev = "done", text = "Room rented: $%d a night. Sleep here from %02d:00." % [config.motel_rent_per_day, config.sleep_from_hour]})
 		"sleep":
@@ -406,7 +451,7 @@ func _park_loaded_stolen_cars() -> void:
 		_next_car += 1
 		var at := Greybox.LOADED_STOLEN_AT + Vector3(0, 0, Greybox.LOADED_STOLEN_GAP * i)
 		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[stolen.tier], seed = _rng.randi() % 100000, slot = -1,
-			xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off})
+			xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false})
 
 
 ## Host: the world as it is now, for a guest who just joined.
@@ -415,7 +460,7 @@ func snapshot() -> Dictionary:
 	for car: Car in cars.get_children() + driven.get_children():
 		list.append({name = String(car.name), kind = car.kind, seed = car.get_meta("seed"), slot = car.get_meta("slot"),
 			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
-			parts_off = car.get_meta("parts_off")})
+			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -439,7 +484,7 @@ func _new_car(slot: int) -> Dictionary:
 	_next_car += 1
 	return {ev = "spawn", name = "Car%d" % _next_car, kind = STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(STREET_WEIGHTS))],
 		seed = _rng.randi() % 100000, slot = slot,
-		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false, sim_id = -1, parts_off = 0}
+		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false, sim_id = -1, parts_off = 0, hacked = false}
 
 
 func _sim_view() -> Dictionary:
@@ -451,6 +496,7 @@ func _sim_view() -> Dictionary:
 		thefts_to_next = next_level - s.thefts if next_level != null else 0,
 		due = sim.installment_due(),
 		due_day = week_end + 1, has_printer = s.has_printer, has_motel_room = s.has_motel_room,
+		has_hacking_tool = s.has_hacking_tool, tool_for_sale = sim.hacking_tool_for_sale(),
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
@@ -494,6 +540,10 @@ func apply_event(event: Dictionary) -> void:
 			if car != null:
 				car.set_meta("stolen", true)
 				car.set_meta("sim_id", event.id)
+		"hacked":
+			var car := _find_car(event.car)
+			if car != null:
+				car.set_meta("hacked", true)
 		"part_off":
 			var car := _find_car(event.car)
 			if car != null:
@@ -575,6 +625,8 @@ func _spawn_car(entry: Dictionary) -> void:
 	car.set_meta("parts_off", entry.parts_off)
 	if entry.stolen:
 		car.set_meta("stolen", true)
+	if entry.hacked:
+		car.set_meta("hacked", true)
 	cars.add_child(car)
 	car.global_transform = entry.xform
 	_show_parts_off(car)
@@ -646,6 +698,10 @@ func _hud_text() -> String:
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
 		lines.append("Taking the %s off: %d s" % [work.part, maxi(0, work.until - view.minute)])
+	if not _hacking.is_empty():
+		lines.append("Hacking the lock: %d s" % ceili(_hacking.left))
+	if view.tool_for_sale:
+		lines.append("The fixer sells a hacking tool: $%d (R at the fixer)" % config.hacking_tool_price)
 	if view.offer >= 0:
 		lines.append("Fence offers $%d for the parts   F: deal   R: push for more" % view.offer)
 	if view.job_active:

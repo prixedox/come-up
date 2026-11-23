@@ -150,3 +150,10 @@ A new game starts at 08:00 on day 1, so the first rent falls due after 16 hours,
 room ($40 a night) lets the players sleep from 20:00 until 05:00; they wake at 07:00 and the time
 in between runs on (rent, the shark, the printer). In co-op everyone has to be at the motel.
 A room lost to unpaid rent can be rented again. Debt with cars only: median day 8.0 (was 7.8).
+
+## Hacking tool (2026-11-23)
+
+The fixer sells the hacking tool for $2,000 once you've done three of his jobs. A premium car's lock
+then takes 8 seconds by the car to hack (F) before it can be taken (E); lockpick level 3 is still
+needed. In the balance report's normal play the tool rarely arrives before the debt is paid (median
+day 8.1 either way): premium cars are money for after the shark, as intended.

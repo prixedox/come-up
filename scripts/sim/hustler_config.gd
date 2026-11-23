@@ -52,6 +52,9 @@ var haggle_range_percent := 15
 var haggle_walk_percent: Array[int] = [15, 35, 60]
 var fence_sulk_minutes := 60
 
+## The fixer sells a hacking tool (premium cars' locks) once he knows you: after this many jobs.
+var hacking_tool_price := 2000
+var hacking_tool_after_jobs := 3
 var printer_price := 1200
 var print_batch_supplies_cost := 100
 var print_batch_face_value := 1000

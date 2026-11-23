@@ -387,3 +387,15 @@ func test_a_lost_room_can_be_rented_again() -> void:
 	assert_eq(sim.rent_motel(), "")
 	assert_eq(sim.state.dirty_cash, 60)
 	assert_ne(sim.rent_motel(), "", "already rented")
+
+
+func test_the_fixer_sells_the_hacking_tool_once_he_knows_you() -> void:
+	var sim := _sim(5000)
+	assert_false(sim.hacking_tool_for_sale())
+	assert_ne(sim.buy_hacking_tool(), "", "not after no jobs")
+	sim.state.jobs_done = 3
+	assert_true(sim.hacking_tool_for_sale())
+	assert_eq(sim.buy_hacking_tool(), "")
+	assert_eq(sim.state.dirty_cash, 3000)
+	assert_false(sim.hacking_tool_for_sale())
+	assert_ne(sim.buy_hacking_tool(), "", "one is enough")

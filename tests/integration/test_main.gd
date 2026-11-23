@@ -242,3 +242,26 @@ func test_sleeping_needs_every_player_at_the_motel() -> void:
 	assert_eq(main.sim.state.minute % HustlerConfig.MINUTES_PER_DAY, 7 * 60)
 	await wait_physics_frames(2)
 	assert_almost_eq(main.day_cycle.clock.minutes, 7 * 60.0, 2.0, "the sun follows the simulation's clock")
+
+
+func _premium() -> Car:
+	var car: Car = main.cars.get_child(0)
+	var entry := {name = "Premium1", kind = &"suv", seed = 1, slot = -1, xform = car.global_transform.translated(Vector3(0, 0, 8)),
+		stolen = false, sim_id = -1, parts_off = 0, hacked = false}
+	main._spawn_car(entry)
+	return main._find_car("Premium1")
+
+
+func test_a_premium_car_needs_the_tool_and_a_hacked_lock() -> void:
+	var car := _premium()
+	main.sim.state.lockpick_level = 3
+	main.host_op({op = "steal", car = "Premium1"}, 1)
+	assert_false(car.has_meta("stolen"), "locked")
+	main.host_op({op = "hack", car = "Premium1"}, 1)
+	assert_false(car.has_meta("hacked"), "no tool")
+	main.sim.state.has_hacking_tool = true
+	main.host_op({op = "hack", car = "Premium1"}, 1)
+	assert_true(car.has_meta("hacked"))
+	assert_true(main.snapshot().cars.any(func(e: Dictionary) -> bool: return e.name == "Premium1" and e.hacked), "joiners see it")
+	main.host_op({op = "steal", car = "Premium1"}, 1)
+	assert_true(car.has_meta("stolen"))

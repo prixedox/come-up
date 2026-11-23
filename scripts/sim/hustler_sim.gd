@@ -230,6 +230,21 @@ func sleep() -> String:
 	return ""
 
 
+func hacking_tool_for_sale() -> bool:
+	return not state.has_hacking_tool and state.jobs_done >= config.hacking_tool_after_jobs
+
+
+func buy_hacking_tool() -> String:
+	if state.has_hacking_tool:
+		return "You have a hacking tool."
+	if state.jobs_done < config.hacking_tool_after_jobs:
+		return "The fixer doesn't trust you with that yet."
+	if not _try_pay(config.hacking_tool_price):
+		return "The hacking tool is $%d." % config.hacking_tool_price
+	state.has_hacking_tool = true
+	return ""
+
+
 func buy_printer() -> String:
 	if state.has_printer:
 		return "Printer already owned."

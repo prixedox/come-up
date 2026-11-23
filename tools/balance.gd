@@ -122,11 +122,12 @@ func _per_real_hour(tier: int, garage: bool) -> int:
 
 
 func _debt_scenarios() -> void:
-	for row in [["cars only", false], ["cars + printer q 0.5", true]]:
+	for row in [["cars only", false, false], ["cars + printer q 0.5", true, false],
+			["cars + printer + hacking tool", true, true]]:
 		var paid_days: Array[float] = []
 		var missed := 0
 		for seed in range(1, SEEDS + 1):
-			var outcome := _play_debt(seed, row[1])
+			var outcome := _play_debt(seed, row[1], row[2])
 			missed += outcome.missed
 			if outcome.paid_on_day >= 0.0:
 				paid_days.append(outcome.paid_on_day)
@@ -140,8 +141,13 @@ func _debt_scenarios() -> void:
 ## Normal play: chop-shop runs back to back, junkers until lockpicking reaches mid cars, garage
 ## after ~1 real hour, pay the debt with cash above a reserve. While saving for the printer,
 ## only the weekly collection touches the debt.
-func _play_debt(seed: int, buy_printer: bool) -> Dictionary:
+## With `buy_tool`, the hacking tool is bought once lockpicking reaches premium cars, and from then on
+## a premium car is stolen when one is parked nearby: assumed half the runs (2 of the 12 street
+## weights are premium, but they're taken fast).
+func _play_debt(seed: int, buy_printer: bool, buy_tool := false) -> Dictionary:
 	var sim := HustlerSim.new(config, HustlerSim.new_game(config, seed))
+	var street := RandomNumberGenerator.new()
+	street.seed = seed
 	var garage_at := HustlerConfig.real_minutes(60)
 	while sim.state.day() < 21:
 		# The fixer's jobs whenever he has one; package runs take the player off the cars for a while.
@@ -162,7 +168,13 @@ func _play_debt(seed: int, buy_printer: bool) -> Dictionary:
 				sim.sell_fake_cash()
 			_require(sim.start_print_batch(0.5))
 			sim.job_event("print")
-		_chop_run(sim, Tier.MID if sim.state.lockpick_level >= 2 else Tier.JUNKER)
+		if buy_tool and sim.state.lockpick_level >= 3 and sim.hacking_tool_for_sale() \
+				and sim.state.dirty_cash >= config.hacking_tool_price + RESERVE:
+			_require(sim.buy_hacking_tool())
+		var tier := Tier.MID if sim.state.lockpick_level >= 2 else Tier.JUNKER
+		if sim.state.has_hacking_tool and street.randf() < 0.5:
+			tier = Tier.PREMIUM
+		_chop_run(sim, tier)
 		var saving_for_printer := buy_printer and not sim.state.has_printer
 		var spare := mini(sim.state.dirty_cash - RESERVE, sim.state.debt_balance)
 		if spare > 0 and not saving_for_printer:

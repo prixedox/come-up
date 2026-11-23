@@ -49,7 +49,7 @@ Chop shop
 - [x] Stripping takes time: five parts, 36 s each in the garage, the next starts while the player stays; walking away stops it
 - [x] Haggling at the fence: opening offer, R pushes up to 3 times, he may walk off for an hour
 - [ ] Garage holds 2 stolen cars; parking a third refused or left outside
-- [ ] Hacking tool: where to buy it, price, then premium cars become stealable
+- [x] Hacking tool: the fixer sells it ($2,000, after 3 jobs, R); premium locks take 8 s to hack (F), then E
 - [ ] Re-VIN a car to sell it whole (DESIGN.md hands-on list); needs a price and a buyer
 
 Counterfeit
