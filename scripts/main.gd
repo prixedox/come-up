@@ -426,6 +426,8 @@ func _show_sim_events() -> void:
 				if car != null:
 					_emit({ev = "part_off", car = String(car.name), parts_off = e.parts_off})
 				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
+			"layer_won":
+				_emit({ev = "layer_won", day = e.day, earned = e.earned})
 			"revinned":
 				var car := _car_of_sim(e.id)
 				if car != null:
@@ -581,7 +583,7 @@ func _sim_view() -> Dictionary:
 		thefts_to_next = next_level - s.thefts if next_level != null else 0,
 		due = sim.installment_due(),
 		due_day = week_end + 1, has_printer = s.has_printer, has_motel_room = s.has_motel_room,
-		has_hacking_tool = s.has_hacking_tool, tool_for_sale = sim.hacking_tool_for_sale(),
+		has_hacking_tool = s.has_hacking_tool, tool_for_sale = sim.hacking_tool_for_sale(), layer_won = s.layer_won,
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
@@ -626,6 +628,17 @@ func apply_event(event: Dictionary) -> void:
 			if car != null:
 				car.set_meta("stolen", true)
 				car.set_meta("sim_id", event.id)
+		"layer_won":
+			var earned: Dictionary = event.earned
+			SummaryPanel.open(overlay, "\n".join([
+				"YOU MADE IT", "",
+				"Day %d: the shark is paid off, the garage is yours, the printer runs." % event.day, "",
+				"Earned from cars:      $%d" % earned.get("cars", 0),
+				"Earned from fake cash: $%d" % earned.get("fake_cash", 0),
+				"Paid by the fixer:     $%d" % earned.get("jobs", 0), "",
+				"Next comes the Operator layer: workers do the routine, you handle what they can't.",
+				"(Not built yet: keep hustling meanwhile.)",
+			]))
 		"hacked":
 			var car := _find_car(event.car)
 			if car != null:
@@ -815,6 +828,8 @@ func _hud_text() -> String:
 		lines.append("The fixer sells a hacking tool: $%d (R at the fixer)" % config.hacking_tool_price)
 	if view.offer >= 0:
 		lines.append("Fence offers $%d for the parts   F: deal   R: push for more" % view.offer)
+	if view.layer_won:
+		lines.append("Hustler layer done. The Operator layer comes next (not built yet).")
 	if view.job_active:
 		var due: String = "   deliver by %s" % _clock(view.package_due) if view.package_due >= 0 else ""
 		lines.append("Job: %s%s" % [view.job_title, due])

@@ -14,7 +14,7 @@ var state: HustlerState
 ## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
 ## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
-## {ev: "revinned", id}. Presentation
+## {ev: "revinned", id}, {ev: "layer_won", day, earned}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -129,7 +129,7 @@ func sell_car(id: int) -> String:
 		return "No stolen car to sell."
 	if not car.revinned:
 		return "The dealer won't touch it with its old VIN."
-	state.dirty_cash += car.value * config.dealer_percent / 100
+	_earn("cars", car.value * config.dealer_percent / 100)
 	state.stolen_cars.erase(car)
 	return ""
 
@@ -232,7 +232,7 @@ func sell_parts(haggle: float) -> String:
 	if state.parts_value == 0:
 		return "No parts to sell."
 	var rate := config.fence_payout_percent / 100.0 * (1.0 + haggle * config.haggle_range_percent / 100.0)
-	state.dirty_cash += roundi(state.parts_value * rate)
+	_earn("cars", roundi(state.parts_value * rate))
 	state.parts_value = 0
 	return ""
 
@@ -244,6 +244,7 @@ func rent_garage() -> String:
 	if not _try_pay(config.garage_rent_per_day):
 		return "Garage rent is $%d." % config.garage_rent_per_day
 	state.has_garage = true
+	_check_won()
 	return ""
 
 
@@ -289,6 +290,7 @@ func buy_printer() -> String:
 	if not _try_pay(config.printer_price):
 		return "Printer costs $%d." % config.printer_price
 	state.has_printer = true
+	_check_won()
 	return ""
 
 
@@ -312,7 +314,7 @@ func sell_fake_cash() -> String:
 		return "No fake cash to sell."
 	for lot in state.fake_cash:
 		var percent := lerpf(config.fake_cash_min_price_percent, config.fake_cash_max_price_percent, lot.quality)
-		state.dirty_cash += roundi(lot.face_value * percent / 100.0)
+		_earn("fake_cash", roundi(lot.face_value * percent / 100.0))
 	state.fake_cash.clear()
 	return ""
 
@@ -349,7 +351,7 @@ func job_event(goal: String) -> int:
 		return 0
 	var pay: int = current_job().pay
 	events.append({ev = "job_paid", title = current_job().title, pay = pay})
-	state.dirty_cash += pay
+	_earn("jobs", pay)
 	state.jobs_done += 1
 	state.job_active = false
 	state.package_due = -1
@@ -368,6 +370,7 @@ func pay_debt(amount: int) -> String:
 		return "Only $%d in hand." % state.dirty_cash
 	state.debt_balance -= amount
 	state.debt_paid_this_week += amount
+	_check_won()
 	return ""
 
 
@@ -400,6 +403,7 @@ func _collect_installment() -> void:
 		return
 	if _try_pay(due):
 		state.debt_balance -= due
+		_check_won()
 		return
 	state.debt_balance += state.debt_balance * config.missed_payment_penalty_percent / 100
 	state.missed_payments += 1
@@ -419,6 +423,20 @@ func _shark_collects() -> void:
 		state.batch = {}
 		taken.printer = true
 	events.append(taken)
+
+
+## Cash in from a racket, counted for the summary when the layer is won.
+func _earn(racket: String, amount: int) -> void:
+	state.dirty_cash += amount
+	state.earned[racket] = state.earned.get(racket, 0) + amount
+
+
+## The Hustler layer is won the first time the debt is paid with the garage rented and a printer
+## owned (DESIGN.md: pay off the debt, rent a first garage).
+func _check_won() -> void:
+	if not state.layer_won and state.debt_balance == 0 and state.has_garage and state.has_printer:
+		state.layer_won = true
+		events.append({ev = "layer_won", day = state.day() + 1, earned = state.earned.duplicate()})
 
 
 func _try_pay(amount: int) -> bool:

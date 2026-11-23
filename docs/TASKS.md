@@ -42,7 +42,7 @@ Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
 Debt and shark
 - [x] Shark escalation on missed payments: cash taken, then a stolen car, then the printer; no game over (decided 2026-11-23)
 - [x] Shark reminder a day before each installment (message; phone in milestone 7)
-- [ ] Win state for the layer: debt cleared, garage rented, printer running; show it
+- [x] Win state for the layer: debt cleared, garage rented, printer owned; a summary panel with earnings by racket
 
 Chop shop
 - [x] Alley stripping: twice as slow as the garage, 60% value (heat comes with milestone 3)

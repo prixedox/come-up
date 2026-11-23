@@ -322,3 +322,13 @@ func test_e_at_a_locked_car_picks_the_lock_before_the_seat_takes_it() -> void:
 			break
 	assert_true(car.has_meta("unlocked"))
 	assert_false(main.seat.e_claimed.call(), "open: E gets in")
+
+
+func test_winning_the_layer_shows_the_summary() -> void:
+	main.sim.state.dirty_cash = 10000
+	main.host_op({op = "rent_garage"}, 1)
+	main.host_op({op = "buy_printer"}, 1)
+	main.host_op({op = "pay_debt"}, 1)
+	assert_true(main.view.layer_won)
+	var panels := main.overlay.get_children().filter(func(n: Node) -> bool: return n is SummaryPanel)
+	assert_eq(panels.size(), 1)

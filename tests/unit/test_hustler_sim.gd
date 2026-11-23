@@ -428,3 +428,25 @@ func test_a_half_stripped_car_cant_get_a_new_vin() -> void:
 	sim.strip_part(id, HustlerSim.Place.GARAGE)
 	sim.advance(sim.config.strip_part_minutes)
 	assert_ne(sim.start_revin(id, HustlerSim.Place.GARAGE), "")
+
+
+func test_the_layer_is_won_once_with_debt_paid_garage_and_printer() -> void:
+	var sim := _sim(20000)
+	sim.state.parts_value = 1000
+	sim.state.haggle_pushes = 0
+	sim.sell_to_fence()
+	assert_eq(sim.state.earned.cars, 510)
+	sim.pay_debt(5000)
+	sim.rent_garage()
+	assert_false(sim.state.layer_won, "no printer yet")
+	sim.buy_printer()
+	assert_true(sim.state.layer_won)
+	var won := sim.events.filter(func(e: Dictionary) -> bool: return e.ev == "layer_won")
+	assert_eq(won.size(), 1)
+	assert_eq(won[0].earned, {cars = 510})
+	sim.state.has_garage = false
+	sim.rent_garage()
+	assert_eq(sim.events.filter(func(e: Dictionary) -> bool: return e.ev == "layer_won").size(), 1, "only once")
+	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
+	assert_true(copy.layer_won)
+	assert_eq(copy.earned, {cars = 510})

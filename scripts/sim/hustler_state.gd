@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 5
+const VERSION := 6
 
 var version := VERSION
 var minute := 0
@@ -50,6 +50,10 @@ var package_due := -1
 ## In-game day the last job was taken, for jobs offered once a day.
 var job_taken_day := -1
 
+## Cash earned by racket ("cars", "fake_cash", "jobs"), for the summary when the layer is won.
+var earned := {}
+var layer_won := false
+
 
 func day() -> int:
 	return minute / HustlerConfig.MINUTES_PER_DAY
@@ -65,6 +69,7 @@ func to_dict() -> Dictionary:
 		parts_value = parts_value, haggle_pushes = haggle_pushes, fence_closed_until = fence_closed_until,
 		has_printer = has_printer, batch = batch.duplicate(), fake_cash = fake_cash.duplicate(true),
 		jobs_done = jobs_done, job_active = job_active, package_due = package_due, job_taken_day = job_taken_day,
+		earned = earned.duplicate(), layer_won = layer_won,
 	}
 
 
@@ -82,6 +87,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 3:
 		# Versions 1-3 had no haggling.
 		d.merge({haggle_pushes = -1, fence_closed_until = 0})
+	if int(version) <= 5:
+		# Versions 1-5 didn't count earnings or the layer won.
+		d.merge({earned = {}, layer_won = false})
 	if int(version) <= 4 and d.get("stolen_cars") is Array:
 		# Versions 1-4 had no re-VIN.
 		for car: Variant in d.stolen_cars:
@@ -108,7 +116,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
 			return null
 		s.set(key, int(d[key]))
-	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer", "job_active"]:
+	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer", "job_active", "layer_won"]:
 		if not d.get(key) is bool:
 			push_error("HustlerState: save field %s is %s, expected true/false" % [key, str(d.get(key))])
 			return null
@@ -135,6 +143,14 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has a malformed print batch %s" % str(d.batch))
 			return null
 		s.batch = {ready_at_minute = int(d.batch.ready_at_minute), quality = float(d.batch.quality)}
+	if not d.get("earned") is Dictionary:
+		push_error("HustlerState: save field earned is %s, expected a dictionary" % str(d.get("earned")))
+		return null
+	for racket: Variant in d.earned:
+		if not (racket in ["cars", "fake_cash", "jobs"] and (d.earned[racket] is float or d.earned[racket] is int)):
+			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
+			return null
+		s.earned[racket] = int(d.earned[racket])
 	for lot: Variant in d.fake_cash:
 		if not (lot is Dictionary and lot.get("face_value") is float and lot.get("quality") is float):
 			push_error("HustlerState: save has a malformed fake cash lot %s" % str(lot))
