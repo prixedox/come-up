@@ -7,15 +7,16 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 
 | # | Milestone | Goal | State |
 |---|---|---|---|
-| 1 | Finish the prototype | Greybox loop playable by 2 people over the network, felt by hand | Nearly done |
-| 2 | Hustler, playable start to end | 0–5 h: from the debt to a paid-off shark, garage and printer | Started |
-| 3 | Heat v1 | The city reacts to theft: police notice, chase, raid | Not started |
-| 4 | First district | Replace the greybox with one procedural district | Not started |
-| 5 | Early Operator | First workers and a front business: the bridge to running things | Not started |
-| 6 | Vertical slice playtest | "Is it fun for 3 h?" with real players | Not started |
-| 7 | Look and feel | Toon shading, audio, UI that isn't a debug label | Not started |
-| 8 | Engine requests | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
+| 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Nearly done |
+| 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | Started |
+| 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Not started |
+| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Not started |
+| 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Not started |
+| 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Not started |
+| 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
+| 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
 
+Each milestone has a detailed plan in `docs/plans/` (goal, done-when, tasks, order, risks).
 Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
 
 ---

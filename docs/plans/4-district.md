@@ -1,0 +1,68 @@
+# 4. First district
+
+**Goal:** replace the greybox with one procedural district of a modern city: streets with parked cars,
+pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real addresses.
+
+**Done when**
+- The game starts in the district; every Hustler activity works there; the greybox is only used by tests.
+- Frame time stays under 16 ms on the dev machine with 4 players.
+- Saves remember where stolen cars were left.
+
+**Size:** 6–10 weeks (most of it is buildings that don't exist yet).
+
+## What the engine gives
+- `EstateLayout` (a district as data: roads, blocks, buildings, props), validated; `WorldBuilder.build_streamed`
+  with `WorldStreamer` cells; `GroundBuilder`, `LaneGraph`, `WalkGraph`, `Population` (pedestrians, cars),
+  `CarSleeper`, `DayCycle`/`GameClock`, weather.
+- All of it is shaped by Hradov '91: 1980s panel blocks, an industrial estate, a tram. No modern buildings.
+
+## Tasks
+
+### 4.1 Decide the district
+- One district, ~400 × 400 m, mixed: a main road with shops, side streets of flats, a light-industry edge
+  (garages, the fence's yard), a parking lot. Sketch it on paper first, then as an `EstateLayout`.
+- `[?]` Where: a generic modern European city to match the engine, or US-style grid. Ask Martin.
+
+### 4.2 Modern buildings (engine request)
+- Needed: mid-rise flats with balconies (modern, not panel), shop fronts on the ground floor, a motel,
+  a car wash, a small workshop with a roller door (the garage), a scrapyard (the fence).
+- Ask the engine session for builder kinds, or write them in Come Up via a registry like CarSpecs.
+  Prefer the engine: Hradov and voidheim might reuse them.
+
+### 4.3 Layout and places
+- `scripts/world/district.gd` builds the `EstateLayout`; `scripts/world/places.gd` names the addresses
+  (fence, shark, garage, motel, fixer, dealer) as data, replacing the `Greybox` constants.
+- `Main` reads places, not `Greybox.*_AT`. Keep `Greybox` for fast tests.
+
+### 4.4 Parked cars by neighbourhood
+- Parking spots from the layout (kerbside, lots). Mix by area: flats → beaters and estates, main road →
+  sedans and vans, a nicer street → SUVs and coupes. Replaces `STREET_WEIGHTS`.
+- Cars far away sleep (`CarSleeper`); a stolen and abandoned car stays where it was left.
+
+### 4.5 Pedestrians
+- `Population.spawn(layout, walk, lanes, seed, cars, player, crime_log)` with Come Up's MakeHuman people.
+- They hear crimes (`hear`) and witness thefts (milestone 3.2).
+
+### 4.6 Save
+- Stolen cars: save `{tier, kind, seed, xform}` per car; reload parks them where they were.
+- VERSION bump and migration from the "parked by the garage" save.
+
+### 4.7 Co-op and streaming
+- Each player streams cells around themselves; the host must keep cells loaded near every player
+  (cars there are simulated by the host). Test with 2 players at opposite ends.
+
+### 4.8 Performance pass
+- Profile with 4 players, rain, night. Watch body animation (see the gait-clip cache bug, 2026-11-23),
+  car count, shadow casters.
+
+### 4.9 `[?]` AI traffic
+- DESIGN.md cut it from the prototype. The engine has `TrafficDriver`/`LaneGraph`. Traffic makes chases
+  (milestone 3) and stealing from a running car possible. Recommend: light traffic in the slice.
+
+## Order
+4.1 → 4.2 (start early, it's the long pole) → 4.3 → 4.4 → 4.6 → 4.5 → 4.7 → 4.8 → 4.9.
+
+## Risks
+- Modern buildings are new art in code: the biggest unknown in the slice.
+- Host simulating cells near 4 spread-out players may cost too much; fallback: players' cells only, cars
+  outside them frozen.
