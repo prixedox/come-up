@@ -98,6 +98,10 @@ const BACKPEDAL_ENTER := 2.0
 const BACKPEDAL_LEAVE := 1.83
 ## Slower than this (m/s) the way it moves is noise, and the hips settle straight.
 const TWIST_MIN_SPEED := 0.4
+## On uneven ground each sole reaches up or down to what is under it, at most this far (m); the
+## pelvis sinks to the lower one. Eased at GROUND_EASE (1/s) so a kerb's edge does not pop.
+const FOOT_REACH := 0.4
+const GROUND_EASE := 15.0
 ## Scale of a hidden head: zero would make the skin's matrices singular.
 const HIDDEN_HEAD_SCALE := 0.001
 ## Seconds from `fall` until the body lies still, and from `get_up` until it stands.
@@ -140,11 +144,25 @@ var look_at_point := Vector3.ZERO
 var looking := false
 var skeleton: Skeleton3D
 ## Collapses the head and everything on it (hair, cap) for a first-person view from inside it.
-## Shortcut: its shadow goes too; a shadow-only head copy would bring it back if it is missed.
+## A plain shadow-only ellipsoid stands in for it, so the shadow keeps a head (not its hair).
 var head_hidden := false:
 	set(v):
 		head_hidden = v
 		skeleton.set_bone_pose_scale(B.HEAD, Vector3.ONE * (HIDDEN_HEAD_SCALE if v else 1.0))
+		if v and _head_shadow == null:
+			_head_shadow = MeshInstance3D.new()
+			_head_shadow.name = "HeadShadow"
+			var ball := SphereMesh.new()
+			ball.radius = 1.0
+			ball.height = 2.0
+			_head_shadow.mesh = ball
+			_head_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			skeleton.add_child(_head_shadow)
+		if _head_shadow:
+			_head_shadow.visible = v
+## Physics layers the feet stand on. 0 (the default, for crowds) keeps both soles on the flat floor at
+## the body's origin; set, two rays a physics frame plant each foot on the ground under it.
+var ground_mask := 0
 ## Footsteps play this much louder (or quieter) than the usual; townspeople tread softly.
 var step_db := -6.0
 
@@ -166,6 +184,13 @@ var _vel := Vector3.ZERO
 var _lean_accel := Vector2.ZERO
 var _phase := 0.0
 var _hip_twist := 0.0
+var _head_shadow: MeshInstance3D
+## Per foot (left, right): ground height relative to the body's origin and its normal, as last probed
+## and as eased toward.
+var _ground_goal: Array[float] = [0.0, 0.0]
+var _ground_normal_goal: Array[Vector3] = [Vector3.UP, Vector3.UP]
+var _foot_ground: Array[float] = [0.0, 0.0]
+var _foot_normal: Array[Vector3] = [Vector3.UP, Vector3.UP]
 var _backpedal := false
 var _gait_a: GaitClip
 var _gait_b: GaitClip
@@ -495,6 +520,14 @@ func eye_position() -> Vector3:
 	return skeleton.get_global_transform_interpolated() * (head.origin + head.basis.orthonormalized() * from_head)
 
 
+## Where the hidden head would be, in the skeleton's space, shaped like it.
+func _place_head_shadow() -> void:
+	var head := skeleton.get_bone_global_pose(B.HEAD)
+	var basis := head.basis.orthonormalized()
+	var centre := head.origin + basis * (BodyParts.HEAD_CENTRE - skeleton.get_bone_global_rest(B.HEAD).origin)
+	_head_shadow.transform = Transform3D(basis.scaled_local(HeadShape.RADII), centre)
+
+
 ## The habit shown while standing; a smoker gets a lit cigarette in the right hand.
 func set_idle(style: Idle) -> void:
 	_idle = style
@@ -629,6 +662,8 @@ func _start_down(clip: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if _fallen:
 		_animate_down(delta)
+		if head_hidden:
+			_place_head_shadow()
 		return
 	_time += delta
 	_shown_speed = lerpf(_shown_speed, _speed, 1.0 - exp(-SPEED_EASE * delta))
@@ -668,6 +703,8 @@ func _process(delta: float) -> void:
 	for bone in _rot.size():
 		skeleton.set_bone_pose_rotation(bone, Quaternion.from_euler(_rot[bone]))
 	_steady_head(HEAD_STEADY * moving * (1.0 - _aim_w) * (1.0 - _air_w))
+	if head_hidden:
+		_place_head_shadow()
 	# Once landed the soles are on the floor, even while the air pose is still fading out.
 	_ground(1.0 - _air_w if airborne else 1.0, delta)
 
@@ -675,6 +712,8 @@ func _process(delta: float) -> void:
 ## Measures this body's own velocity and acceleration, so whoever moves it (a player, a
 ## pedestrian, a network puppet) gets the lean without telling it anything.
 func _physics_process(delta: float) -> void:
+	if ground_mask != 0 and not _fallen:
+		_probe_ground()
 	var p := global_position
 	var raw := (p - _last_pos) / delta if _last_pos.is_finite() else Vector3.ZERO
 	_last_pos = p
@@ -1154,4 +1193,71 @@ func _ground(w: float, delta: float) -> void:
 	# Gravity alone drops the body slower than a walker's heel-to-toe roll does, which left a
 	# walk floating; so a walk keeps the plain contact height.
 	skeleton.set_bone_pose_position(B.PELVIS, rest + Vector3(0, lerpf(needed, _lift, flight), 0))
+	if ground_mask != 0:
+		_plant_feet(w, delta)
+
+
+## Rays down past each ankle for the ground under it. Physics frames only, where the space may be queried.
+func _probe_ground() -> void:
+	var space := get_world_3d().direct_space_state
+	var floor_y := global_position.y
+	for i in FEET.size():
+		var ankle := skeleton.global_transform * skeleton.get_bone_global_pose(FEET[i]).origin
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(ankle.x, floor_y + FOOT_REACH, ankle.z),
+			Vector3(ankle.x, floor_y - FOOT_REACH, ankle.z), ground_mask)
+		var hit := space.intersect_ray(ray)
+		# Nothing within reach (a foot over a drop): that foot stays level with the other's floor.
+		_ground_goal[i] = hit.position.y - floor_y if hit else 0.0
+		_ground_normal_goal[i] = hit.normal if hit else Vector3.UP
+
+
+## Sinks the pelvis to the lower foot's ground, then bends each leg so its sole reaches its own,
+## the foot tipped to the slope. `w` fades it all out into the air.
+func _plant_feet(w: float, delta: float) -> void:
+	var k := 1.0 - exp(-GROUND_EASE * delta)
+	for i in FEET.size():
+		_foot_ground[i] = lerpf(_foot_ground[i], _ground_goal[i], k)
+		_foot_normal[i] = _foot_normal[i].lerp(_ground_normal_goal[i], k).normalized()
+	var drop := minf(minf(_foot_ground[0], _foot_ground[1]), 0.0) * w
+	var scale := skeleton.scale.y
+	skeleton.set_bone_pose_position(B.PELVIS, skeleton.get_bone_pose_position(B.PELVIS) + Vector3(0, drop / scale, 0))
+	var to_skeleton := skeleton.global_basis.orthonormalized().inverse()
+	for i in FEET.size():
+		var normal: Vector3 = to_skeleton * _foot_normal[i]
+		_reach(LEGS[i], (_foot_ground[i] * w - drop) / scale, Vector3.UP.slerp(normal, w))
+
+
+## Two-bone IK: moves the ankle of `leg` (thigh, shin, foot) `up` in skeleton space, the knee bending
+## in the plane it already bends in, and turns the sole to face `normal`.
+func _reach(leg: Array, up: float, normal: Vector3) -> void:
+	var thigh: int = leg[0]
+	var shin: int = leg[1]
+	var foot: int = leg[2]
+	var foot_turn := skeleton.get_bone_global_pose(foot).basis.get_rotation_quaternion()
+	var hip := skeleton.get_bone_global_pose(thigh).origin
+	var knee := skeleton.get_bone_global_pose(shin).origin
+	var ankle := skeleton.get_bone_global_pose(foot).origin
+	var upper := hip.distance_to(knee)
+	var lower := knee.distance_to(ankle)
+	var to := ankle + Vector3(0, up, 0) - hip
+	var reach := clampf(to.length(), absf(upper - lower) + 0.001, upper + lower - 0.001)
+	var dir := to.normalized()
+	var bend := (knee - hip) - dir * (knee - hip).dot(dir)
+	# A straight leg has no bend plane of its own: knees go forward (-Z).
+	bend = bend.normalized() if bend.length_squared() > 1e-8 else (Vector3.FORWARD - dir * dir.z).normalized()
+	var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)
+	var new_knee := hip + dir * (cos_hip * upper) + bend * (sqrt(1.0 - cos_hip * cos_hip) * upper)
+	_turn_bone(thigh, knee - hip, new_knee - hip)
+	knee = skeleton.get_bone_global_pose(shin).origin
+	_turn_bone(shin, skeleton.get_bone_global_pose(foot).origin - knee, hip + dir * reach - knee)
+	var shin_turn := skeleton.get_bone_global_pose(shin).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(foot, shin_turn.inverse() * Quaternion(Vector3.UP, normal) * foot_turn)
+
+
+## Turns `bone` in skeleton space by the rotation taking `from` to `to`.
+func _turn_bone(bone: int, from: Vector3, to: Vector3) -> void:
+	var parent := skeleton.get_bone_parent(bone)
+	var parent_turn := skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion()
+	var turn := Quaternion(from.normalized(), to.normalized()) * skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(bone, parent_turn.inverse() * turn)
 
