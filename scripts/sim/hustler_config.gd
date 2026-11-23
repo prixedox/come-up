@@ -30,6 +30,15 @@ var car_tiers := {
 
 ## Assumption: ECONOMY.md says "fewer parts" in the alley but gives no number.
 var alley_strip_yield_percent := 60
+## What a car is stripped of, in order, and each part's percent of the car's part value.
+var strip_parts: Array[Dictionary] = [
+	{name = "wheels", share = 25}, {name = "doors", share = 20}, {name = "lights and trim", share = 15},
+	{name = "seats", share = 10}, {name = "engine", share = 30},
+]
+## One part in the garage; five make the ~3 real minutes ECONOMY.md gives a strip.
+var strip_part_minutes := 36
+## The alley has no lift or tools: each part takes this much longer.
+var alley_strip_time_percent := 200
 var fence_payout_percent := 60
 var haggle_range_percent := 15
 

@@ -45,8 +45,8 @@ Debt and shark
 - [ ] Win state for the layer: debt cleared, garage rented, printer running; show it
 
 Chop shop
-- [ ] Alley stripping before the garage: slower and more heat, not only less value
-- [ ] Stripping takes time (~3 real min) with the player at the car, not one key press
+- [x] Alley stripping: twice as slow as the garage, 60% value (heat comes with milestone 3)
+- [x] Stripping takes time: five parts, 36 s each in the garage, the next starts while the player stays; walking away stops it
 - [ ] Haggling minigame at the fence (sim already takes -1..1)
 - [ ] Garage holds 2 stolen cars; parking a third refused or left outside
 - [ ] Hacking tool: where to buy it, price, then premium cars become stealable

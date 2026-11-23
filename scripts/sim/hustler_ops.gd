@@ -13,36 +13,41 @@ const CAR_TIERS := {
 	&"coupe": HustlerConfig.CarTier.PREMIUM,
 }
 const OPS: Array[String] = [
-	"steal", "strip", "sell", "rent_garage", "pay_debt", "buy_printer", "print", "take_job", "deliver",
+	"steal", "strip", "strip_stop", "sell", "rent_garage", "pay_debt", "buy_printer", "print", "take_job", "deliver",
 ]
 ## shortcut: every batch is mid quality until the print minigame (paper, drying, aging) exists;
 ## then the request carries the quality it scored.
 const PRINT_QUALITY := 0.5
 
 
-## `car_kind` is the kind of the car the request names, looked up by the host, or &"" when
-## that car doesn't exist. Returns "" when applied, else why it was refused. An applied request
-## that is the fixer's current job also completes it.
-static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> String:
+## `car` is what the host found about the car the request names: {kind: StringName} for a car
+## that can be stolen, {id: int, place: HustlerSim.Place} for a stolen car that can be worked on,
+## or {} when there is no such car. Returns "" when applied, else why it was refused. An applied
+## request that is the fixer's current job also completes it.
+static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 	var name: Variant = op.get("op")
 	if not (name is String and OPS.has(name)):
 		return "unknown request %s, expected one of %s" % [str(name), OPS]
-	var err := _apply(sim, name, op, car_kind)
+	var err := _apply(sim, name, op, car)
 	if err == "":
 		sim.job_event(name)
 	return err
 
 
-static func _apply(sim: HustlerSim, name: String, op: Dictionary, car_kind: StringName) -> String:
+static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionary) -> String:
 	match name:
 		"steal":
-			if not CAR_TIERS.has(car_kind):
+			if not CAR_TIERS.has(car.get("kind", &"")):
 				return "no car to steal by the name %s" % str(op.get("car"))
-			return sim.steal_car(CAR_TIERS[car_kind])
+			return sim.steal_car(CAR_TIERS[car.kind])
 		"strip":
-			if not CAR_TIERS.has(car_kind):
+			if not car.has("id"):
 				return "no stolen car to strip by the name %s" % str(op.get("car"))
-			return sim.strip_car(CAR_TIERS[car_kind])
+			return sim.strip_part(car.id, car.place)
+		"strip_stop":
+			if not car.has("id"):
+				return "no stolen car by the name %s" % str(op.get("car"))
+			return sim.stop_strip(car.id)
 		"sell":
 			# The fence takes whatever is in hand: parts and fake cash alike.
 			if sim.state.parts_value == 0 and sim.state.fake_cash.is_empty():

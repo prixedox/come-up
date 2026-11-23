@@ -105,3 +105,17 @@ is worth ~$375 per real hour at most, a side income below junker runs (~$1,185/h
 
 Paying off by day ~7 with back-to-back runs is faster than the day-10 target; scripted play never
 idles, so the playtest (milestone 6) decides whether to tighten it.
+
+## Stripping part by part (2026-11-23)
+
+A car comes apart in five parts, in order: wheels 25%, doors 20%, lights and trim 15%, seats 10%,
+engine 30% of its part value (rolled when it's stolen). In the rented garage, with the car on its
+floor, each part takes 36 real seconds (3 minutes a car) at full value; anywhere else (the alley)
+each takes twice as long and pays 60%. Walking away stops the part being worked; parts already off
+stay paid.
+
+| Check | Result |
+|---|---|
+| Junker, alley / garage per real hour | $538 / $1,178 (alley was $709 when it was as fast) |
+| Garage pays for itself in a day | PASS: +$254/day vs $150 rent |
+| Debt, cars only | PASS: median day 7.8 |

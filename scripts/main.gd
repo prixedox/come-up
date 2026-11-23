@@ -45,7 +45,8 @@ var _rng := RandomNumberGenerator.new()
 var _next_car := 0
 var _minute_s := 0.0
 var _saved_hour := -1
-var _jobs_failed := 0
+## The stolen car this player is stripping, part after part, or "".
+var _working_car := ""
 var _view_s := 0.0
 var _message := ""
 var _message_s := 0.0
@@ -92,7 +93,6 @@ func _ready() -> void:
 		for slot in Greybox.SLOTS.size():
 			_spawn_car(_new_car(slot))
 		_park_loaded_stolen_cars()
-		_jobs_failed = sim.state.jobs_failed
 		view = _sim_view()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -112,16 +112,22 @@ func _physics_process(delta: float) -> void:
 		if _minute_s >= 1.0:
 			sim.advance(int(_minute_s))
 			_minute_s -= int(_minute_s)
-		if sim.state.jobs_failed != _jobs_failed:
-			_jobs_failed = sim.state.jobs_failed
-			_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
+		if not sim.events.is_empty():
+			_show_sim_events()
 			_emit({ev = "view", view = _sim_view()})
+			save()
 		if sim.state.minute / 60 != _saved_hour:
 			save()
 		_view_s -= delta
 		if _view_s <= 0.0:
 			_view_s = 1.0
 			_emit({ev = "view", view = _sim_view()})
+	if _working_car != "":
+		var working := _find_car(_working_car)
+		if working == null or seat.car != null or _flat(player.global_position, working.global_position) > STRIP_REACH:
+			Net.request_op({op = "strip_stop", car = _working_car})
+			_working_car = ""
+			_say("Stopped stripping: stay by the car to keep working.")
 	var driving := seat.car
 	var facing := player.facing()
 	Net.send_state(delta, player.global_position, atan2(-facing.x, -facing.z),
@@ -149,8 +155,11 @@ func act() -> void:
 		Net.request_op({op = "rent_garage"})
 	else:
 		var car := _nearest_stolen(at)
-		if car:
-			Net.request_op({op = "strip", car = String(car.name)})
+		if car and view.get("working", {}).has(String(car.name)):
+			_say("Someone is already working on that car.")
+		elif car:
+			_working_car = String(car.name)
+			Net.request_op({op = "strip", car = _working_car})
 		elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH:
 			_work_printer()
 		else:
@@ -183,31 +192,30 @@ func _on_entered(car: Car) -> void:
 func host_op(op: Dictionary, peer: int) -> void:
 	var car_name: Variant = op.get("car", "")
 	var car: Car = _find_car(car_name) if car_name is String else null
-	var kind := &""
+	var target := {}
 	if car != null and op.get("op") == "steal" and not car.has_meta("stolen"):
-		kind = car.kind
+		target = {kind = car.kind}
+	# Stripping needs the car stolen, parked and nobody in it.
+	if car != null and op.get("op") in ["strip", "strip_stop"] and car.get_meta("sim_id", -1) >= 0 \
+			and car.get_parent() == cars and car != seat.car:
+		target = {id = car.get_meta("sim_id"), place = _place_of(car)}
 	var cash_before := sim.state.dirty_cash
 	var job_before := sim.current_job()
-	var jobs_before := sim.state.jobs_done
-	# Stripping needs the car stolen, parked and nobody in it.
-	if car != null and op.get("op") == "strip" and car.has_meta("stolen") and car.get_parent() == cars \
-			and car != seat.car:
-		kind = car.kind
-	var err := HustlerOps.apply(sim, op, kind)
+	var err := HustlerOps.apply(sim, op, target)
 	if err != "":
 		Net.tell(peer, {ev = "refused", reason = err, op = op})
 		return
-	var job_pay: int = job_before.pay if sim.state.jobs_done > jobs_before else 0
+	var job_pay := 0
+	for e in sim.events:
+		if e.ev == "job_paid":
+			job_pay += e.pay
 	match op.op:
 		"steal":
-			_emit({ev = "stolen", car = String(car.name)})
+			_emit({ev = "stolen", car = String(car.name), id = sim.state.stolen_cars[-1].id})
 		"strip":
-			var slot: int = car.get_meta("slot")
-			_emit({ev = "removed", car = String(car.name)})
-			# Cars parked again from a save have no street slot to refill.
-			if slot >= 0:
-				_emit(_new_car(slot))
-			Net.tell(peer, {ev = "done", text = "Stripped: $%d of parts." % sim.state.parts_value})
+			var stolen := sim.stolen_car(target.id)
+			var where := "in the garage" if target.place == HustlerSim.Place.GARAGE else "in the alley: slow, and parts get damaged"
+			Net.tell(peer, {ev = "done", text = "Taking the %s off %s." % [config.strip_parts[stolen.parts_off].name, where]})
 		"sell":
 			Net.tell(peer, {ev = "done", text = "The fence paid $%d." % (sim.state.dirty_cash - cash_before - job_pay)})
 		"buy_printer":
@@ -223,10 +231,49 @@ func host_op(op: Dictionary, peer: int) -> void:
 		"pay_debt":
 			var left := "Debt cleared!" if sim.state.debt_balance == 0 else "$%d still owed." % sim.state.debt_balance
 			Net.tell(peer, {ev = "done", text = "Paid the shark $%d. %s" % [cash_before - sim.state.dirty_cash, left]})
-	if job_pay > 0:
-		_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [job_before.pay, job_before.title]})
+	_show_sim_events()
 	_emit({ev = "view", view = _sim_view()})
 	save()
+
+
+## Host: what the simulation did on its own (a part off, a car stripped, a job paid or lost),
+## shown to every player.
+func _show_sim_events() -> void:
+	# Copied first: showing a part off can start the next part on the host, which shows events too.
+	var batch := sim.events.duplicate()
+	sim.events.clear()
+	for e in batch:
+		match e.ev:
+			"part_off":
+				var car := _car_of_sim(e.id)
+				if car != null:
+					_emit({ev = "part_off", car = String(car.name), parts_off = e.parts_off})
+				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
+			"stripped":
+				var car := _car_of_sim(e.id)
+				if car != null:
+					var slot: int = car.get_meta("slot")
+					_emit({ev = "removed", car = String(car.name)})
+					# Cars parked again from a save have no street slot to refill.
+					if slot >= 0:
+						_emit(_new_car(slot))
+				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
+			"job_paid":
+				_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [e.pay, e.title]})
+			"job_failed":
+				_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
+
+
+func _car_of_sim(id: int) -> Car:
+	for car: Car in cars.get_children() + driven.get_children():
+		if car.get_meta("sim_id", -1) == id:
+			return car
+	return null
+
+
+func _place_of(car: Car) -> HustlerSim.Place:
+	var garage := sim.state.has_garage and Greybox.in_garage(car.global_position)
+	return HustlerSim.Place.GARAGE if garage else HustlerSim.Place.ALLEY
 
 
 ## Host: writes the Hustler state to save_path, through a temporary file so a crash mid-write
@@ -270,10 +317,13 @@ func _load_or_new_game() -> HustlerState:
 ## Cars stolen but not yet stripped when the game was saved, parked by the garage.
 func _park_loaded_stolen_cars() -> void:
 	for i in sim.state.stolen_cars.size():
+		var stolen: Dictionary = sim.state.stolen_cars[i]
+		# Work in progress stops with the game: the player has to be back at the car.
+		stolen.working_until = -1
 		_next_car += 1
 		var at := Greybox.LOADED_STOLEN_AT + Vector3(0, 0, Greybox.LOADED_STOLEN_GAP * i)
-		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[sim.state.stolen_cars[i]],
-			seed = _rng.randi() % 100000, slot = -1, xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true})
+		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[stolen.tier], seed = _rng.randi() % 100000, slot = -1,
+			xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off})
 
 
 ## Host: the world as it is now, for a guest who just joined.
@@ -281,7 +331,8 @@ func snapshot() -> Dictionary:
 	var list := []
 	for car: Car in cars.get_children() + driven.get_children():
 		list.append({name = String(car.name), kind = car.kind, seed = car.get_meta("seed"), slot = car.get_meta("slot"),
-			xform = car.global_transform, stolen = car.has_meta("stolen")})
+			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
+			parts_off = car.get_meta("parts_off")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -305,7 +356,7 @@ func _new_car(slot: int) -> Dictionary:
 	_next_car += 1
 	return {ev = "spawn", name = "Car%d" % _next_car, kind = STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(STREET_WEIGHTS))],
 		seed = _rng.randi() % 100000, slot = slot,
-		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false}
+		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false, sim_id = -1, parts_off = 0}
 
 
 func _sim_view() -> Dictionary:
@@ -320,7 +371,17 @@ func _sim_view() -> Dictionary:
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
-		job_title = sim.current_job().title, job_brief = sim.current_job().brief}
+		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view()}
+
+
+## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
+func _working_view() -> Dictionary:
+	var out := {}
+	for stolen in sim.state.stolen_cars:
+		var car := _car_of_sim(stolen.id)
+		if stolen.working_until >= 0 and car != null:
+			out[String(car.name)] = {part = config.strip_parts[stolen.parts_off].name, until = stolen.working_until}
+	return out
 
 
 # --- every player -------------------------------------------------------------------
@@ -346,6 +407,15 @@ func apply_event(event: Dictionary) -> void:
 			var car := _find_car(event.car)
 			if car != null:
 				car.set_meta("stolen", true)
+				car.set_meta("sim_id", event.id)
+		"part_off":
+			var car := _find_car(event.car)
+			if car != null:
+				car.set_meta("parts_off", event.parts_off)
+				_show_parts_off(car)
+			# Keep going while we're still at the car: the next part starts on its own.
+			if event.car == _working_car and event.parts_off < config.strip_parts.size():
+				Net.request_op({op = "strip", car = _working_car})
 		"removed":
 			var car := _find_car(event.car)
 			if car == null:
@@ -354,10 +424,14 @@ func apply_event(event: Dictionary) -> void:
 				seat.force_exit(car.door_point(Car.LEFT))
 			car.get_parent().remove_child(car)
 			car.queue_free()
+			if event.car == _working_car:
+				_working_car = ""
 		"view":
 			view = event.view
 		"refused":
 			_say("Can't: %s" % event.reason)
+			if event.op.get("op") == "strip" and event.op.get("car") == _working_car:
+				_working_car = ""
 			if event.op.get("op") == "steal" and seat.car != null and seat.car.name == event.op.get("car"):
 				seat.force_exit(seat.car.door_point(Car.LEFT))
 		"done":
@@ -409,10 +483,28 @@ func _spawn_car(entry: Dictionary) -> void:
 	car.name = entry.name
 	car.set_meta("seed", entry.seed)
 	car.set_meta("slot", entry.slot)
+	car.set_meta("sim_id", entry.sim_id)
+	car.set_meta("parts_off", entry.parts_off)
 	if entry.stolen:
 		car.set_meta("stolen", true)
 	cars.add_child(car)
 	car.global_transform = entry.xform
+	_show_parts_off(car)
+
+
+## Hides what has been stripped off `car`; parts without a mesh of their own (seats, engine) show
+## only in the money.
+func _show_parts_off(car: Car) -> void:
+	for i in mini(car.get_meta("parts_off"), config.strip_parts.size()):
+		match config.strip_parts[i].name:
+			"wheels":
+				for wheel in car.wheels:
+					wheel.get_node("Wheel").visible = false
+			"doors":
+				for door in car.doors:
+					door.visible = false
+			"lights and trim":
+				car.get_node("Trim").visible = false
 
 
 func _find_car(car_name: String) -> Car:
@@ -449,6 +541,9 @@ func _hud_text() -> String:
 		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
 		"Parts $%d   Stolen cars waiting %d   Garage %s" % [view.parts, view.stolen, "yes" if view.has_garage else "no"],
 	]
+	if _working_car != "" and view.get("working", {}).has(_working_car):
+		var work: Dictionary = view.working[_working_car]
+		lines.append("Taking the %s off: %d s" % [work.part, maxi(0, work.until - view.minute)])
 	if view.job_active:
 		var due: String = "   deliver by %s" % _clock(view.package_due) if view.package_due >= 0 else ""
 		lines.append("Job: %s%s" % [view.job_title, due])

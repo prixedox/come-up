@@ -86,17 +86,50 @@ func test_steal_car_needs_lockpick_and_hacking_tool() -> void:
 	assert_eq(sim.steal_car(Tier.PREMIUM), "")
 
 
-func test_strip_in_garage_full_value_in_alley_reduced() -> void:
+## Takes every part off the oldest stolen car; returns the in-game minutes it took.
+func _strip_whole(sim: HustlerSim, place: HustlerSim.Place) -> int:
+	var id: int = sim.state.stolen_cars[0].id
+	var start := sim.state.minute
+	while not sim.stolen_car(id).is_empty():
+		assert_eq(sim.strip_part(id, place), "")
+		sim.advance(sim.stolen_car(id).working_until - sim.state.minute)
+	return sim.state.minute - start
+
+
+func test_strip_in_garage_full_value_and_faster_in_alley_reduced() -> void:
 	var garage := _sim(1000, 7)
 	var alley := _sim(1000, 7)
 	garage.rent_garage()
 	garage.steal_car(Tier.JUNKER)
 	alley.steal_car(Tier.JUNKER)
-	garage.strip_car(Tier.JUNKER)
-	alley.strip_car(Tier.JUNKER)
-	assert_between(garage.state.parts_value, 250, 400)
-	assert_eq(alley.state.parts_value, garage.state.parts_value * 60 / 100)
+	var value: int = garage.state.stolen_cars[0].value
+	assert_between(value, 250, 400)
+	assert_eq(_strip_whole(garage, HustlerSim.Place.GARAGE), HustlerConfig.real_minutes(3))
+	assert_eq(_strip_whole(alley, HustlerSim.Place.ALLEY), HustlerConfig.real_minutes(6))
+	var shares := 0
+	for part in garage.config.strip_parts:
+		shares += value * part.share / 100
+	assert_eq(garage.state.parts_value, shares, "each part pays its share")
+	assert_almost_eq(float(alley.state.parts_value), garage.state.parts_value * 0.6, 3.0)
 	assert_eq(garage.state.stolen_cars.size(), 0)
+
+
+func test_each_part_comes_off_in_order_and_stopping_keeps_it_on() -> void:
+	var sim := _sim()
+	sim.steal_car(Tier.JUNKER)
+	var id: int = sim.state.stolen_cars[0].id
+	assert_ne(sim.strip_part(id, HustlerSim.Place.GARAGE), "", "no garage rented")
+	assert_eq(sim.strip_part(id, HustlerSim.Place.ALLEY), "")
+	sim.advance(10)
+	assert_eq(sim.stop_strip(id), "")
+	sim.advance(200)
+	assert_eq(sim.stolen_car(id).parts_off, 0, "stopped half way: nothing came off")
+	assert_eq(sim.state.parts_value, 0)
+	assert_ne(sim.stop_strip(id), "", "nobody working")
+	sim.strip_part(id, HustlerSim.Place.ALLEY)
+	sim.advance(sim.stolen_car(id).working_until - sim.state.minute)
+	assert_eq(sim.stolen_car(id).parts_off, 1)
+	assert_eq(sim.events[-1].part, "wheels")
 
 
 func test_sell_parts_pays_fence_rate_with_haggle() -> void:
@@ -130,8 +163,7 @@ func _strip_twenty(seed: int) -> int:
 	var sim := _sim(200, seed)
 	for i in 20:
 		sim.steal_car(Tier.JUNKER)
-		sim.strip_car(Tier.JUNKER)
-	return sim.state.parts_value
+	return sim.state.stolen_cars.reduce(func(sum: int, car: Dictionary) -> int: return sum + car.value, 0)
 
 
 func test_practice_on_junkers_unlocks_mid_then_premium_lockpicking() -> void:
@@ -149,15 +181,16 @@ func test_practice_on_junkers_unlocks_mid_then_premium_lockpicking() -> void:
 	assert_eq(sim.state.lockpick_level, 3, "15 thefts")
 
 
-func test_strip_takes_the_tier_of_the_car_stripped() -> void:
+func test_each_stolen_car_keeps_its_tier_and_value() -> void:
 	var sim := _sim()
 	sim.state.lockpick_level = 2
 	sim.steal_car(Tier.JUNKER)
 	sim.steal_car(Tier.MID)
-	assert_ne(sim.strip_car(Tier.PREMIUM), "")
-	assert_eq(sim.strip_car(Tier.MID), "")
-	assert_eq(sim.state.stolen_cars, [Tier.JUNKER] as Array[int])
-	assert_between(sim.state.parts_value, 600 * 60 / 100, 900 * 60 / 100, "mid parts, alley yield")
+	assert_ne(sim.strip_part(99, HustlerSim.Place.ALLEY), "", "no such car")
+	var mid: Dictionary = sim.state.stolen_cars[1]
+	assert_eq(mid.tier, Tier.MID)
+	assert_between(mid.value, 600, 900)
+	assert_ne(mid.id, sim.state.stolen_cars[0].id)
 
 
 func test_save_round_trip_through_json_keeps_playing_the_same() -> void:
@@ -171,7 +204,7 @@ func test_save_round_trip_through_json_keeps_playing_the_same() -> void:
 	assert_eq(copy.to_dict(), sim.state.to_dict())
 	var other := HustlerSim.new(sim.config, copy)
 	for s: HustlerSim in [sim, other]:
-		s.strip_car(Tier.JUNKER)
+		s.strip_part(s.state.stolen_cars[0].id, HustlerSim.Place.ALLEY)
 		s.advance(HustlerConfig.real_minutes(20))
 	assert_eq(other.state.to_dict(), sim.state.to_dict(), "same rolls and the batch finishes the same")
 
@@ -185,7 +218,7 @@ func test_a_damaged_save_is_refused_not_half_loaded() -> void:
 		d[field] = "garbage"
 		assert_null(HustlerState.from_dict(d), field)
 	var d := good.duplicate(true)
-	d.stolen_cars = [7]
+	d.stolen_cars = [{id = 1, tier = 7, value = 300, parts_off = 0, working_until = -1, place = 0}]
 	assert_null(HustlerState.from_dict(d), "unknown car tier")
 	assert_push_error_count(7)
 
@@ -213,7 +246,7 @@ func test_a_late_package_is_lost_and_counted() -> void:
 	assert_eq(sim.deliver(), "", "on time")
 	sim.advance(1)
 	assert_false(sim.state.job_active)
-	assert_eq(sim.state.jobs_failed, 1)
+	assert_eq(sim.events[-1].ev, "job_failed")
 	assert_ne(sim.deliver(), "", "the package is gone")
 	assert_eq(sim.current_job().goal, "deliver", "and the fixer offers it again")
 
@@ -243,10 +276,14 @@ func test_after_the_tutorial_the_last_job_repeats_once_a_day() -> void:
 func test_a_version_1_save_loads_with_the_fixer_from_the_start() -> void:
 	var d := _sim().state.to_dict()
 	d.version = 1
-	for key in ["jobs_done", "job_active", "package_due", "jobs_failed", "job_taken_day"]:
+	for key in ["jobs_done", "job_active", "package_due", "job_taken_day", "next_car_id"]:
 		d.erase(key)
+	d.stolen_cars = [Tier.MID]
 	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
 	assert_not_null(s)
 	assert_eq(s.jobs_done, 0)
 	assert_eq(s.package_due, -1)
 	assert_eq(s.version, HustlerState.VERSION)
+	assert_eq(s.stolen_cars[0].tier, Tier.MID, "old stolen cars keep their tier")
+	assert_eq(s.stolen_cars[0].value, 750, "and are worth the middle of it")
+	assert_eq(s.next_car_id, 2)

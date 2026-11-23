@@ -53,6 +53,8 @@ func _run() -> void:
 func _host() -> void:
 	_remove_save()
 	main.sim.state.lockpick_level = 2
+	# Parts come off in seconds, not the game's minutes: the check is about the network, not the pace.
+	main.config.strip_part_minutes = 2
 	var start_cash: int = main.sim.state.dirty_cash
 	for guest in 2:
 		if not await _until(func() -> bool: return multiplayer.get_peers().size() == 1, "guest %d to join" % (guest + 1)):
@@ -104,6 +106,7 @@ func _guest() -> void:
 	await _frames(2)
 	var car_name := String(car.name)
 	main.act()
+	# The player stays by the car; parts come off one after another in host time.
 	if not await _until(func() -> bool: return main.view.parts > 0 and main._find_car(car_name) == null, "the strip"):
 		return
 	var cash: int = main.view.cash

@@ -8,9 +8,8 @@ const RESERVE := 300
 const Tier := HustlerConfig.CarTier
 
 var steal_minutes := HustlerConfig.real_minutes(4)
-var strip_minutes := HustlerConfig.real_minutes(3)
+
 var sell_minutes := HustlerConfig.real_minutes(3)
-var run_minutes := steal_minutes + strip_minutes + sell_minutes
 ## Fixer to the drop and back to work, in the greybox.
 var deliver_minutes := HustlerConfig.real_minutes(3)
 var config := HustlerConfig.new()
@@ -37,16 +36,7 @@ func _income_per_hour() -> void:
 	print("Income per real hour (dirty cash, before rent):")
 	for row in [["Junker, alley", Tier.JUNKER, false], ["Junker, garage", Tier.JUNKER, true],
 			["Mid, garage", Tier.MID, true], ["Premium, garage", Tier.PREMIUM, true]]:
-		var total := 0
-		for seed in range(1, SEEDS + 1):
-			var sim := _bench(seed, 0)
-			sim.state.has_garage = row[2]
-			sim.state.lockpick_level = 3
-			sim.state.has_hacking_tool = true
-			for i in 6:
-				_chop_run(sim, row[1])
-			total += sim.state.dirty_cash
-		print("  %-18s %8d" % [row[0], total / SEEDS])
+		print("  %-18s %8d" % [row[0], _per_real_hour(row[1], row[2])])
 	for quality in [0.0, 0.5, 1.0]:
 		var price := lerpf(config.fake_cash_min_price_percent, config.fake_cash_max_price_percent, quality)
 		var net := config.print_batch_face_value * price / 100.0 - config.print_batch_supplies_cost
@@ -55,7 +45,7 @@ func _income_per_hour() -> void:
 
 func _garage_payback() -> void:
 	const RUNS := 10
-	var gain := 0
+	var gain := 0.0
 	for seed in range(1, SEEDS + 1):
 		var alley := _bench(seed, 0)
 		var garage := _bench(seed, 0)
@@ -63,8 +53,9 @@ func _garage_payback() -> void:
 		for i in RUNS:
 			_chop_run(alley, Tier.JUNKER)
 			_chop_run(garage, Tier.JUNKER)
-		gain += garage.state.dirty_cash - alley.state.dirty_cash
-	var per_day := float(gain) / SEEDS / RUNS * HustlerConfig.MINUTES_PER_DAY / run_minutes
+		# Per minute: an alley strip is slower as well as poorer.
+		gain += float(garage.state.dirty_cash) / garage.state.minute - float(alley.state.dirty_cash) / alley.state.minute
+	var per_day := gain / SEEDS * HustlerConfig.MINUTES_PER_DAY
 	_check("Garage pays for itself in 1 in-game day (extra $%d/day vs rent $%d)" % [per_day, config.garage_rent_per_day],
 		per_day >= config.garage_rent_per_day)
 
@@ -87,15 +78,23 @@ func _package_runs() -> void:
 	var run: Dictionary = Jobs.LIST[-1]
 	var runs_per_hour := minf(60.0 / (deliver_minutes / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE),
 		60.0 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE / HustlerConfig.MINUTES_PER_DAY if run.get("once_a_day", false) else INF)
-	var junker := 0
+	var junker := _per_real_hour(Tier.JUNKER, true)
+	var per_hour: float = run.pay * runs_per_hour
+	_check("Package runs pay $%d per real h, below junker runs ($%d)" % [per_hour, junker], per_hour < junker)
+
+
+## Dirty cash per real hour of back-to-back chop-shop runs on `tier`, before rent.
+func _per_real_hour(tier: int, garage: bool) -> int:
+	var total := 0.0
 	for seed in range(1, SEEDS + 1):
 		var sim := _bench(seed, 0)
-		sim.state.has_garage = true
+		sim.state.has_garage = garage
+		sim.state.lockpick_level = 3
+		sim.state.has_hacking_tool = true
 		for i in 6:
-			_chop_run(sim, Tier.JUNKER)
-		junker += sim.state.dirty_cash
-	var per_hour: float = run.pay * runs_per_hour
-	_check("Package runs pay $%d per real h, below junker runs ($%d)" % [per_hour, junker / SEEDS], per_hour < junker / SEEDS)
+			_chop_run(sim, tier)
+		total += sim.state.dirty_cash / (float(sim.state.minute) / HustlerConfig.real_minutes(60))
+	return roundi(total / SEEDS)
 
 
 func _debt_scenarios() -> void:
@@ -153,9 +152,11 @@ func _chop_run(sim: HustlerSim, tier: int) -> void:
 	_require(sim.steal_car(tier))
 	sim.job_event("steal")
 	sim.advance(steal_minutes)
-	_require(sim.strip_car(tier))
-	sim.job_event("strip")
-	sim.advance(strip_minutes)
+	var id: int = sim.state.stolen_cars[-1].id
+	var place := HustlerSim.Place.GARAGE if sim.state.has_garage else HustlerSim.Place.ALLEY
+	while not sim.stolen_car(id).is_empty():
+		_require(sim.strip_part(id, place))
+		sim.advance(sim.stolen_car(id).working_until - sim.state.minute)
 	_require(sim.sell_parts(0.0))
 	sim.job_event("sell")
 	sim.advance(sell_minutes)

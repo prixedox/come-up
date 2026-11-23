@@ -35,12 +35,30 @@ func test_offline_player_runs_the_simulation_and_parks_a_car_per_slot() -> void:
 	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size())
 
 
+## Takes the parts off `car` one by one, as the player standing by it does; returns how many
+## came off before the car was gone.
+func _strip(m: Main, car: Car) -> int:
+	var parts := 0
+	var car_name := String(car.name)
+	while m._find_car(car_name) != null and parts < 10:
+		m.host_op({op = "strip", car = car_name}, 1)
+		var id: int = car.get_meta("sim_id")
+		m.sim.advance(m.sim.stolen_car(id).working_until - m.sim.state.minute)
+		await wait_physics_frames(2)
+		parts += 1
+	return parts
+
+
 func test_steal_strip_sell_loop_pays_and_replaces_the_car() -> void:
 	var car := _junker()
 	main.host_op({op = "steal", car = String(car.name)}, 1)
 	assert_true(car.has_meta("stolen"))
 	main.host_op({op = "strip", car = String(car.name)}, 1)
-	await wait_physics_frames(1)
+	main.sim.advance(main.config.strip_part_minutes * 2)
+	await wait_physics_frames(2)
+	assert_eq(car.get_meta("parts_off"), 1, "the wheels came off")
+	assert_false(car.wheels[0].get_node("Wheel").visible)
+	assert_eq(await _strip(main, car), main.config.strip_parts.size() - 1)
 	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the stripped car is gone")
 	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "a new car took its slot")
 	assert_gt(main.view.parts, 0)
@@ -107,8 +125,7 @@ func test_a_saved_game_comes_back_with_its_stolen_car() -> void:
 	assert_eq(again.sim.state.to_dict(), saved)
 	var stolen := again.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen"))
 	assert_eq(stolen.size(), 1, "the unstripped car is parked by the garage")
-	again.host_op({op = "strip", car = String(stolen[0].name)}, 1)
-	await wait_physics_frames(1)
+	await _strip(again, stolen[0])
 	assert_gt(again.view.parts, 0, "and can be stripped")
 	assert_eq(again.cars.get_child_count(), Greybox.SLOTS.size(), "without filling a street slot")
 
@@ -178,3 +195,17 @@ func test_a_package_delivered_in_time_pays_and_a_late_one_is_lost() -> void:
 	await wait_physics_frames(2)
 	assert_false(main.view.job_active)
 	assert_string_contains(main._message, "too late")
+
+
+func test_a_car_on_the_garage_floor_strips_as_in_the_garage() -> void:
+	var car := _junker()
+	main.sim.state.dirty_cash = 1000
+	main.host_op({op = "rent_garage"}, 1)
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	car.global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, -5)
+	main.host_op({op = "strip", car = String(car.name)}, 1)
+	var id: int = car.get_meta("sim_id")
+	assert_eq(main.sim.stolen_car(id).working_until - main.sim.state.minute, main.config.strip_part_minutes)
+	assert_eq(main.view.working[String(car.name)].part, "wheels")
+	main.host_op({op = "strip_stop", car = String(car.name)}, 1)
+	assert_eq(main.sim.stolen_car(id).working_until, -1)

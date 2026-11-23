@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 2
+const VERSION := 3
 
 var version := VERSION
 var minute := 0
@@ -22,8 +22,13 @@ var lockpick_level := 1
 ## Cars stolen so far; practice raises lockpick_level (HustlerConfig.thefts_for_lockpick).
 var thefts := 0
 var has_hacking_tool := false
-## HustlerConfig.CarTier values, oldest first.
-var stolen_cars: Array[int] = []
+## Stolen cars not yet stripped to the shell, oldest first: {id: int, tier: HustlerConfig.CarTier,
+## value: int (all its parts, rolled at the theft), parts_off: int, working_until: int (in-game
+## minute the part being taken off comes free, -1 when nobody works on it), place:
+## HustlerSim.Place (where the current or last part was worked)}.
+var stolen_cars: Array[Dictionary] = []
+## The id the next stolen car gets.
+var next_car_id := 1
 var parts_value := 0
 
 var has_printer := false
@@ -39,8 +44,6 @@ var job_active := false
 var package_due := -1
 ## In-game day the last job was taken, for jobs offered once a day.
 var job_taken_day := -1
-## Packages delivered too late, so presentation can tell the player when one is lost.
-var jobs_failed := 0
 
 
 func day() -> int:
@@ -53,10 +56,10 @@ func to_dict() -> Dictionary:
 		version = version, minute = minute, rng_state = str(rng_state), dirty_cash = dirty_cash,
 		debt_balance = debt_balance, debt_paid_this_week = debt_paid_this_week, missed_payments = missed_payments,
 		has_motel_room = has_motel_room, has_garage = has_garage, lockpick_level = lockpick_level, thefts = thefts,
-		has_hacking_tool = has_hacking_tool, stolen_cars = stolen_cars.duplicate(), parts_value = parts_value,
+		has_hacking_tool = has_hacking_tool, stolen_cars = stolen_cars.duplicate(true), next_car_id = next_car_id,
+		parts_value = parts_value,
 		has_printer = has_printer, batch = batch.duplicate(), fake_cash = fake_cash.duplicate(true),
-		jobs_done = jobs_done, job_active = job_active, package_due = package_due, jobs_failed = jobs_failed,
-		job_taken_day = job_taken_day,
+		jobs_done = jobs_done, job_active = job_active, package_due = package_due, job_taken_day = job_taken_day,
 	}
 
 
@@ -67,13 +70,26 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if not ((version is float or version is int) and int(version) in range(1, VERSION + 1)):
 		push_error("HustlerState: save version %s, this build reads 1 to %d" % [str(version), VERSION])
 		return null
+	d = d.duplicate(true)
 	if int(version) == 1:
 		# Version 1 had no fixer: start his jobs from the first.
-		d = d.duplicate()
-		d.merge({jobs_done = 0, job_active = false, package_due = -1, jobs_failed = 0, job_taken_day = -1})
+		d.merge({jobs_done = 0, job_active = false, package_due = -1, job_taken_day = -1})
+	if int(version) <= 2 and d.get("stolen_cars") is Array:
+		# Versions 1-2 kept only each stolen car's tier: give each an id and the middle of its tier's value.
+		var tiers: Dictionary = HustlerConfig.new().car_tiers
+		var cars := []
+		for tier: Variant in d.stolen_cars:
+			if not ((tier is float or tier is int) and tiers.has(int(tier))):
+				push_error("HustlerState: save has a stolen car of unknown tier %s" % str(tier))
+				return null
+			var car: Dictionary = tiers[int(tier)]
+			cars.append({id = float(cars.size() + 1), tier = float(tier), value = float((car.min_part_value + car.max_part_value) / 2),
+				parts_off = 0.0, working_until = -1.0, place = 0.0})
+		d.stolen_cars = cars
+		d.next_car_id = float(cars.size() + 1)
 	var s := HustlerState.new()
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
-			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "jobs_failed", "job_taken_day"]:
+			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id"]:
 		if not (d.get(key) is float or d.get(key) is int):
 			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
 			return null
@@ -90,11 +106,14 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if not (d.get("stolen_cars") is Array and d.get("batch") is Dictionary and d.get("fake_cash") is Array):
 		push_error("HustlerState: save is missing stolen_cars, batch or fake_cash")
 		return null
-	for tier: Variant in d.stolen_cars:
-		if not ((tier is float or tier is int) and HustlerConfig.CarTier.values().has(int(tier))):
-			push_error("HustlerState: save has a stolen car of unknown tier %s" % str(tier))
+	for car: Variant in d.stolen_cars:
+		if not (car is Dictionary and _numbers(car, ["id", "tier", "value", "parts_off", "working_until", "place"])
+				and HustlerConfig.CarTier.values().has(int(car.tier)) and HustlerSim.Place.values().has(int(car.place))
+				and int(car.parts_off) >= 0 and int(car.parts_off) < HustlerConfig.new().strip_parts.size()):
+			push_error("HustlerState: save has a malformed stolen car %s" % str(car))
 			return null
-		s.stolen_cars.append(int(tier))
+		s.stolen_cars.append({id = int(car.id), tier = int(car.tier), value = int(car.value),
+			parts_off = int(car.parts_off), working_until = int(car.working_until), place = int(car.place)})
 	if not d.batch.is_empty():
 		if not (d.batch.get("ready_at_minute") is float and d.batch.get("quality") is float):
 			push_error("HustlerState: save has a malformed print batch %s" % str(d.batch))
@@ -106,3 +125,10 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			return null
 		s.fake_cash.append({face_value = int(lot.face_value), quality = float(lot.quality)})
 	return s
+
+
+static func _numbers(d: Dictionary, keys: Array[String]) -> bool:
+	for key in keys:
+		if not (d.get(key) is float or d.get(key) is int):
+			return false
+	return true

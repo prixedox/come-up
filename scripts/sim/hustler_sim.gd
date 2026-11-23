@@ -5,8 +5,15 @@ extends RefCounted
 ## a refused command is normal gameplay. A caller passing an impossible value is a bug and
 ## also pushes an error.
 
+## Where a car is stripped: the rented garage keeps every part and works faster.
+enum Place { ALLEY, GARAGE }
+
 var config: HustlerConfig
 var state: HustlerState
+## What happened since presentation last looked: {ev: "part_off", id, part, value},
+## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title}. Presentation
+## empties it; not saved.
+var events: Array[Dictionary] = []
 
 var _rng := RandomNumberGenerator.new()
 
@@ -36,7 +43,10 @@ func advance(minutes: int) -> void:
 		if state.package_due >= 0 and state.minute > state.package_due:
 			state.job_active = false
 			state.package_due = -1
-			state.jobs_failed += 1
+			events.append({ev = "job_failed", title = current_job().title})
+		for car in state.stolen_cars.duplicate():
+			if car.working_until >= 0 and state.minute >= car.working_until:
+				_part_off(car)
 		if not state.batch.is_empty() and state.minute >= state.batch.ready_at_minute:
 			state.fake_cash.append({face_value = config.print_batch_face_value, quality = state.batch.quality})
 			state.batch = {}
@@ -50,7 +60,9 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 		return "Needs lockpick level %d." % car.lockpick_level
 	if car.needs_hacking_tool and not state.has_hacking_tool:
 		return "Needs a hacking tool."
-	state.stolen_cars.append(tier)
+	state.stolen_cars.append({id = state.next_car_id, tier = tier, value = _roll(car.min_part_value, car.max_part_value),
+		parts_off = 0, working_until = -1, place = Place.ALLEY})
+	state.next_car_id += 1
 	state.thefts += 1
 	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
 			and state.thefts >= config.thefts_for_lockpick[state.lockpick_level + 1]:
@@ -58,17 +70,61 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 	return ""
 
 
-func strip_car(tier: HustlerConfig.CarTier) -> String:
-	var at := state.stolen_cars.find(tier)
-	if at < 0:
-		return "No stolen car of that kind to strip."
-	state.stolen_cars.remove_at(at)
-	var car: Dictionary = config.car_tiers[tier]
-	var value := _roll(car.min_part_value, car.max_part_value)
-	if not state.has_garage:
+func stolen_car(id: int) -> Dictionary:
+	for car in state.stolen_cars:
+		if car.id == id:
+			return car
+	return {}
+
+
+## Starts taking the next part off stolen car `id`; it comes off when advance() reaches
+## working_until. Stripping in the garage needs it rented.
+func strip_part(id: int, place: Place) -> String:
+	var car := stolen_car(id)
+	if car.is_empty():
+		return "No stolen car to strip."
+	if car.working_until >= 0:
+		return "Someone is already taking the %s off." % config.strip_parts[car.parts_off].name
+	if place == Place.GARAGE and not state.has_garage:
+		return "The garage isn't rented."
+	car.working_until = state.minute + _part_minutes(place)
+	car.place = place
+	return ""
+
+
+## Stops work on car `id`; the part half off stays on.
+func stop_strip(id: int) -> String:
+	var car := stolen_car(id)
+	if car.is_empty() or car.working_until < 0:
+		return "Nobody is working on that car."
+	car.working_until = -1
+	return ""
+
+
+## A whole car, part after part.
+func strip_minutes(place: Place) -> int:
+	return _part_minutes(place) * config.strip_parts.size()
+
+
+func _part_minutes(place: Place) -> int:
+	if place == Place.ALLEY:
+		return config.strip_part_minutes * config.alley_strip_time_percent / 100
+	return config.strip_part_minutes
+
+
+func _part_off(car: Dictionary) -> void:
+	var part: Dictionary = config.strip_parts[car.parts_off]
+	var value: int = car.value * part.share / 100
+	if car.place == Place.ALLEY:
 		value = value * config.alley_strip_yield_percent / 100
 	state.parts_value += value
-	return ""
+	car.parts_off += 1
+	car.working_until = -1
+	events.append({ev = "part_off", id = car.id, part = part.name, value = value, parts_off = car.parts_off})
+	if car.parts_off == config.strip_parts.size():
+		state.stolen_cars.erase(car)
+		events.append({ev = "stripped", id = car.id})
+		job_event("stripped")
 
 
 ## `haggle`: -1 (lost the haggle) .. 1 (won it), from the haggling minigame.
@@ -159,6 +215,7 @@ func job_event(goal: String) -> int:
 	if not state.job_active or current_job().goal != goal:
 		return 0
 	var pay: int = current_job().pay
+	events.append({ev = "job_paid", title = current_job().title, pay = pay})
 	state.dirty_cash += pay
 	state.jobs_done += 1
 	state.job_active = false

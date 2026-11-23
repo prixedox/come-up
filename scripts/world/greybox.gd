@@ -19,6 +19,8 @@ const DROPS: Array[Vector3] = [Vector3(66, 0, -62), Vector3(-68, 0, 60), Vector3
 ## Where cars stolen before a save are parked again on loading, one after another along z.
 const LOADED_STOLEN_AT := Vector3(-20, 0.6, -24)
 const LOADED_STOLEN_GAP := 3.5
+## The garage's floor: a car parked on it is stripped as in the garage.
+const GARAGE_FLOOR := Rect2(GARAGE_AT.x - 4, GARAGE_AT.z - 10, 8, 10)
 ## How close (m) a player must stand to the garage door, the fence or the shark to use them.
 const REACH := 4.0
 
@@ -54,6 +56,10 @@ static func build() -> Node3D:
 	for at in DROPS:
 		_mark(root, at, "DROP")
 	return root
+
+
+static func in_garage(at: Vector3) -> bool:
+	return GARAGE_FLOOR.has_point(Vector2(at.x, at.z))
 
 
 ## Three walls and a roof, open towards the street.
