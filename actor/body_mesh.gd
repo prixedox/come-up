@@ -105,6 +105,14 @@ const GROUND_EASE := 15.0
 ## Dodges and patching ease into their pose this fast (s) and out over the last OUT_S of it.
 const MOVE_IN_S := 0.08
 const MOVE_OUT_S := 0.15
+## How fast the guard comes up, and the heavy blow's tool is drawn up behind the head.
+const GUARD_EASE := 14.0
+const HEAVY_EASE := 8.0
+const GUARD_BREAK_S := 0.8
+const STAGGER_S := 1.0
+## Dazed sways a second: side to side about this often, this far.
+const STAGGER_HZ := 1.3
+const STAGGER_SWAY := 0.14
 ## A hand's curl (0 open, 1 a closed fist) when it holds nothing, and how fast a hand closes or opens.
 const GRIP_RELAXED := 0.25
 const GRIP_RATE := 12.0
@@ -169,6 +177,9 @@ var head_hidden := false:
 ## Physics layers the feet stand on. 0 (the default, for crowds) keeps both soles on the flat floor at
 ## the body's origin; set, two rays a physics frame plant each foot on the ground under it.
 var ground_mask := 0
+## Pose at most this often, in seconds, catching up the time in one step; 0 poses every frame.
+## Someone far off needs fewer poses than the player: Population sets it by distance.
+var pose_every_s := 0.0
 ## Footsteps play this much louder (or quieter) than the usual; townspeople tread softly.
 var step_db := -6.0
 
@@ -241,6 +252,13 @@ var _land_depth := 0.0
 var _clip: Dictionary = {}
 var _clip_t := 0.0
 var _jab_next := true
+var _pose_wait_s := 0.0
+var _guard := false
+var _guard_w := 0.0
+var _heavy_hold := false
+var _heavy_w := 0.0
+var _broken_t := GUARD_BREAK_S
+var _stagger_t := STAGGER_S
 var _shot_t := INF
 var _flinch_t := FLINCH_S
 var _flinch_from := Vector2.ZERO
@@ -567,8 +585,14 @@ func set_speed(m_s: float) -> void:
 	_speed = m_s
 
 
-## A one-shot attack move: alternating jab and cross for &"fists", a swing for &"bat".
-func strike(weapon: StringName) -> void:
+## A one-shot attack move: alternating jab and cross for &"fists"; for a &"bat" or &"crowbar",
+## combo `step` 0 (the swing from the right shoulder), 1 (the back-swing returning across the body)
+## or 2 (the overhead chop). Other weapons have only step 0.
+func strike(weapon: StringName, step := 0) -> void:
+	var steps := BodyClips.TOOL_COMBO.size() if weapon in [&"bat", &"crowbar"] else 1
+	if step < 0 or step >= steps:
+		push_error("BodyMesh.strike: '%s' has no combo step %d, expected 0 to %d" % [weapon, step, steps - 1])
+		return
 	match weapon:
 		&"fists":
 			_clip = BodyClips.JAB if _jab_next else BodyClips.CROSS
@@ -580,7 +604,7 @@ func strike(weapon: StringName) -> void:
 		&"molotov", &"grenade":
 			_clip = BodyClips.CROSS
 		&"bat", &"crowbar":
-			_clip = BodyClips.BAT_SWING
+			_clip = BodyClips.TOOL_COMBO[step]
 		_:
 			push_error("BodyMesh.strike: no strike move for '%s', expected fists, a blade, a bat or a throwable" % weapon)
 			return
@@ -615,9 +639,80 @@ func is_patching() -> bool:
 	return _patch_t < _patch_len
 
 
-## True from `strike` until the move has blended back out.
+## True from `strike` (or `release_heavy`) until the move has blended back out.
 func is_striking() -> bool:
 	return not _clip.is_empty() and _clip.get("strike", true)
+
+
+## Seconds from the start of the strike playing now to the moment it lands: when to deal the hit.
+func strike_contact_s() -> float:
+	if not is_striking():
+		push_error("BodyMesh.strike_contact_s: no strike is playing; call it after strike or release_heavy")
+		return 0.0
+	return _clip.contact
+
+
+## Draws the tool up behind the head in both hands and holds it there until `release_heavy`.
+func hold_heavy() -> void:
+	_heavy_hold = true
+	_clip = {}
+
+
+## Lets the held heavy blow go: a two-handed chop straight down. Does nothing unless holding.
+func release_heavy() -> void:
+	if not _heavy_hold:
+		return
+	_heavy_hold = false
+	_clip = BodyClips.HEAVY_CHOP
+	_clip_t = 0.0
+
+
+## Lowers a held heavy blow without striking: the arms ease back to what the body was doing.
+func cancel_heavy() -> void:
+	_heavy_hold = false
+
+
+func is_holding_heavy() -> bool:
+	return _heavy_hold
+
+
+## Holds the tool across the body to block while `on`.
+func set_guard(on: bool) -> void:
+	_guard = on
+
+
+func is_guarding() -> bool:
+	return _guard
+
+
+## A parry: the guard snaps out into the blow and back. Raises the guard if it was down.
+func deflect() -> void:
+	_guard = true
+	_clip = BodyClips.DEFLECT
+	_clip_t = 0.0
+
+
+## The guard is beaten: it drops and the body stumbles back for GUARD_BREAK_S; the game moves it.
+func guard_break() -> void:
+	_guard = false
+	_interrupt()
+	_broken_t = 0.0
+
+
+## A heavy hit taken: dazed, swaying on soft knees for STAGGER_S, whatever it was doing cut short.
+func stagger() -> void:
+	_interrupt()
+	_stagger_t = 0.0
+
+
+## True through a guard break's stumble or a stagger.
+func is_staggered() -> bool:
+	return _broken_t < GUARD_BREAK_S or _stagger_t < STAGGER_S
+
+
+func _interrupt() -> void:
+	_clip = {}
+	_heavy_hold = false
 
 
 ## Reloads `weapon` (a gun) by hand; a strike cuts it short.
@@ -637,7 +732,7 @@ func reload(weapon: StringName) -> void:
 
 ## True while a reload plays.
 func is_reloading() -> bool:
-	return not _clip.is_empty() and not _clip.get("strike", true)
+	return _clip.get("reload", false)
 
 
 ## A gunshot: the gun arm comes up (if it was not already aiming) and kicks.
@@ -699,9 +794,19 @@ func _start_down(clip: Dictionary) -> void:
 	_clip = {}
 	_flinch_t = FLINCH_S
 	_shot_t = INF
+	_guard = false
+	_heavy_hold = false
+	_broken_t = GUARD_BREAK_S
+	_stagger_t = STAGGER_S
 
 
 func _process(delta: float) -> void:
+	if pose_every_s > 0.0:
+		_pose_wait_s += delta
+		if _pose_wait_s < pose_every_s:
+			return
+		delta = _pose_wait_s
+		_pose_wait_s = 0.0
 	if _fallen:
 		_animate_down(delta)
 		if head_hidden:
@@ -739,9 +844,13 @@ func _process(delta: float) -> void:
 	_swing_arms(delta)
 	_add_look(delta)
 	_add_aim(delta)
+	_add_guard(delta)
+	_add_heavy_hold(delta)
 	_add_strike(delta)
 	_add_dodge(delta)
 	_add_patch(delta)
+	_add_stumble(delta)
+	_add_stagger(delta)
 	_add_recoil(delta)
 	_add_flinch(delta)
 	for bone in _rot.size():
@@ -864,7 +973,10 @@ func _add_gait(w: float) -> void:
 	# A running arm bends and pumps higher, so it needs more room than a walking one.
 	var spread := lerpf(ARM_SPREAD_WALK, ARM_SPREAD_RUN, smoothstep(GAIT_WALK_SPEED, GAIT_RUN_SPEED, _gait_speed))
 	for bone in B.size():
-		var q := _gait_a.sample(bone, cycle).slerp(_gait_b.sample(bone, cycle), _gait_t)
+		var q := _gait_a.sample(bone, cycle)
+		# Strolling and steady running sit on one clip; sampling the other for nothing doubled the cost.
+		if _gait_t > 0.0:
+			q = q.slerp(_gait_b.sample(bone, cycle), _gait_t)
 		var e := _hinge_euler(q) if HINGES.has(bone) else q.get_euler()
 		_rot[bone] += _clear_of_body(bone, e, spread) * w
 
@@ -1129,6 +1241,41 @@ func _add_strike(delta: float) -> void:
 		_clip = {}
 		return
 	BodyClips.blend_overlay(_clip, _clip_t, _rot)
+
+
+func _add_guard(delta: float) -> void:
+	_guard_w = _ease(_guard_w, 1.0 if _guard else 0.0, GUARD_EASE, delta)
+	if _guard_w > 0.01:
+		_blend_upper(BodyClips.TOOL_GUARD, _guard_w)
+
+
+func _add_heavy_hold(delta: float) -> void:
+	_heavy_w = _ease(_heavy_w, 1.0 if _heavy_hold else 0.0, HEAVY_EASE if _heavy_hold else GUARD_EASE, delta)
+	if _heavy_w > 0.01:
+		_blend_upper(BodyClips.HEAVY_WIND, _heavy_w)
+
+
+func _add_stumble(delta: float) -> void:
+	if _broken_t >= GUARD_BREAK_S:
+		return
+	_broken_t += delta
+	var w := _move_weight(_broken_t, GUARD_BREAK_S)
+	for bone: int in BodyClips.STUMBLE:
+		_rot[bone] = _rot[bone].lerp(BodyClips.STUMBLE[bone], w)
+
+
+func _add_stagger(delta: float) -> void:
+	if _stagger_t >= STAGGER_S:
+		return
+	_stagger_t += delta
+	var w := _move_weight(_stagger_t, STAGGER_S)
+	for bone: int in BodyClips.DAZED:
+		_rot[bone] = _rot[bone].lerp(BodyClips.DAZED[bone], w)
+	var sway := sin(_stagger_t * TAU * STAGGER_HZ) * STAGGER_SWAY * w
+	# The body sways one way, the head lolls a beat behind the other.
+	_rot[B.SPINE] += Vector3(0, 0, sway)
+	_rot[B.CHEST] += Vector3(0, 0, sway * 0.5)
+	_rot[B.HEAD] -= Vector3(0, 0, sin((_stagger_t - 0.15) * TAU * STAGGER_HZ) * STAGGER_SWAY * w)
 
 
 ## How much of a move lasting `length` shows at `t`: eased in, held, eased out.
