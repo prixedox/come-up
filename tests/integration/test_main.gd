@@ -349,8 +349,7 @@ func test_a_raid_takes_the_stolen_cars_and_seals_the_garage() -> void:
 	main.host_op({op = "bribe"}, 1)
 	assert_eq(main.sim.state.heat, 60, "bribed down")
 	main.sim.state.heat = 99
-	var other: Car = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("stolen") \
-		and HustlerOps.CAR_TIERS[c.kind] == HustlerConfig.CarTier.JUNKER)[0]
+	var other := _junker()
 	main.host_op({op = "steal", car = String(other.name)}, 1)
 	await wait_physics_frames(2)
 	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the police took it")
