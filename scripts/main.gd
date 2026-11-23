@@ -56,6 +56,9 @@ var _working_car := ""
 var _print_panel: PrintPanel
 ## The premium car whose lock this player is hacking: {car: name, left: seconds}, or empty.
 var _hacking := {}
+## The lock this player is picking, and the car's name, or null.
+var _picking: LockPick
+var _picking_car := ""
 ## Sun, sky and night lights, set from the simulation's clock.
 var day_cycle: DayCycle
 var overlay: CanvasLayer
@@ -87,12 +90,18 @@ func _ready() -> void:
 	add_child(seat)
 	seat.setup(player, camera, cars)
 	seat.entered.connect(_on_entered)
+	# E at a locked car picks the lock first; the seat only takes E once it's open.
+	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Label.new()
 	hud.position = Vector2(24, 20)
-	hud.add_theme_font_size_override("font_size", 22)
+	hud.add_theme_font_size_override("font_size", 20)
+	# Monospace, so the lockpick bar's cells line up.
+	var mono := SystemFont.new()
+	mono.font_names = PackedStringArray(["monospace"])
+	hud.add_theme_font_override("font", mono)
 	overlay.add_child(hud)
 	for action: StringName in GAME_KEYS:
 		if not InputMap.has_action(action):
@@ -120,6 +129,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		act()
 	elif event.is_action_pressed("second") and seat.car == null:
 		second_action()
+	elif event.is_action_pressed("use") and seat.car == null and _locked_car_at_door() != null:
+		_pick(_locked_car_at_door())
 
 
 func _physics_process(delta: float) -> void:
@@ -138,6 +149,13 @@ func _physics_process(delta: float) -> void:
 		if _view_s <= 0.0:
 			_view_s = 1.0
 			_emit({ev = "view", view = _sim_view()})
+	if _picking != null:
+		var picked := _find_car(_picking_car)
+		if picked == null or _flat(player.global_position, picked.global_position) > STRIP_REACH:
+			_picking = null
+			_say("Stopped picking the lock.")
+		else:
+			_picking.tick(delta)
 	if not _hacking.is_empty():
 		var locked := _find_car(_hacking.car)
 		if locked == null or seat.car != null or _flat(player.global_position, locked.global_position) > STRIP_REACH:
@@ -226,6 +244,40 @@ func second_action() -> void:
 		else:
 			_working_car = String(car.name)
 			Net.request_op({op = "revin", car = _working_car})
+
+
+## The car whose door the player stands at, when it is still locked to them: not stolen, not yet
+## picked by this player, and (premium) not hacked. null when E can just open a door.
+func _locked_car_at_door() -> Car:
+	for car: Car in cars.get_children():
+		if car.has_meta("stolen") or car.has_meta("unlocked"):
+			continue
+		for side: int in [Car.LEFT, Car.RIGHT]:
+			if _flat(player.global_position, car.door_point(side)) <= CarSeat.ENTER_REACH:
+				var premium: bool = HustlerOps.CAR_TIERS.get(car.kind) == HustlerConfig.CarTier.PREMIUM
+				return null if premium and car.has_meta("hacked") else car
+	return null
+
+
+## E at a locked car: start picking, set the next pin, or say why this lock is beyond you.
+func _pick(car: Car) -> void:
+	var tier: int = HustlerOps.CAR_TIERS.get(car.kind, -1)
+	if tier == HustlerConfig.CarTier.PREMIUM:
+		_say("A lock like this needs hacking, not picking (F by the car, with a hacking tool).")
+		return
+	var level: int = config.car_tiers[tier].lockpick_level
+	if view.lockpick < level:
+		_say("This lock needs lockpick level %d. Practise on beaters and estates." % level)
+		return
+	if _picking == null or _picking_car != String(car.name):
+		_picking = LockPick.new(tier, view.lockpick, _rng.randi())
+		_picking_car = String(car.name)
+		return
+	_picking.press()
+	if _picking.done():
+		car.set_meta("unlocked", true)
+		_picking = null
+		_say("Click. It's open: E to get in.")
 
 
 ## A premium car nobody has stolen or hacked yet, within reach.
@@ -754,6 +806,9 @@ func _hud_text() -> String:
 		var work: Dictionary = view.working[_working_car]
 		var left := maxi(0, work.until - view.minute)
 		lines.append("New VIN: %d s" % left if work.part == "new VIN" else "Taking the %s off: %d s" % [work.part, left])
+	if _picking != null:
+		lines.append("Picking the lock: pin %d/%d  %s  E when the marker is in the window" % [_picking.pins_set + 1,
+			_picking.pins, PrintPanel.bar(_picking.marker, Vector2(_picking.window_start, _picking.window_start + _picking.window))])
 	if not _hacking.is_empty():
 		lines.append("Hacking the lock: %d s" % ceili(_hacking.left))
 	if view.tool_for_sale:

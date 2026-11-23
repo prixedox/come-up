@@ -69,15 +69,15 @@ func text() -> String:
 				lines.append("  %d: %s" % [i + 1, PrintMinigame.PAPERS[game.paper_order[i]].name])
 		PrintMinigame.Step.DRYING:
 			lines.append("2/3 Drying. F to take the sheets off when the marker is in the zone.")
-			lines.append(_bar(game.marker, Vector2(game.zone_start, game.zone_start + PrintMinigame.ZONE)))
+			lines.append(bar(game.marker, Vector2(game.zone_start, game.zone_start + PrintMinigame.ZONE)))
 		PrintMinigame.Step.AGING:
 			lines.append("3/3 Aging. R to rub the bills, F when they look handled but not worn out.")
-			lines.append(_bar(game.wear, PrintMinigame.WEAR_BAND))
+			lines.append(bar(game.wear, PrintMinigame.WEAR_BAND))
 	return "\n".join(lines)
 
 
 ## [....====|====....]: the band as '=', the marker as '|'.
-static func _bar(at: float, band: Vector2) -> String:
+static func bar(at: float, band: Vector2) -> String:
 	var cells := ""
 	var mark := clampi(roundi(at * (BAR_CELLS - 1)), 0, BAR_CELLS - 1)
 	for i in BAR_CELLS:

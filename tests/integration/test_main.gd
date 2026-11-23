@@ -305,3 +305,20 @@ func test_the_garage_floor_holds_two_cars() -> void:
 	stolen[2].global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, 4)
 	main.host_op({op = "strip", car = String(stolen[0].name)}, 1)
 	assert_gt(main.sim.stolen_car(stolen[0].get_meta("sim_id")).working_until, -1, "two are fine")
+
+
+func test_e_at_a_locked_car_picks_the_lock_before_the_seat_takes_it() -> void:
+	var car := _junker()
+	main.player.teleport(car.door_point(Car.LEFT) + Vector3.UP * 0.1)
+	await wait_physics_frames(2)
+	assert_eq(main._locked_car_at_door(), car)
+	assert_true(main.seat.e_claimed.call(), "E is the lock's, not the seat's")
+	main._pick(car)
+	assert_not_null(main._picking)
+	while not main._picking.done():
+		main._picking.marker = main._picking.window_start + main._picking.window / 2.0
+		main._pick(car)
+		if main._picking == null:
+			break
+	assert_true(car.has_meta("unlocked"))
+	assert_false(main.seat.e_claimed.call(), "open: E gets in")

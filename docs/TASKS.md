@@ -47,6 +47,7 @@ Debt and shark
 Chop shop
 - [x] Alley stripping: twice as slow as the garage, 60% value (heat comes with milestone 3)
 - [x] Stripping takes time: five parts, 36 s each in the garage, the next starts while the player stays; walking away stops it
+- [x] Lockpicking by hand: E sets pins in a sweeping window (3 pins junker, 4 mid); skill widens it
 - [x] Haggling at the fence: opening offer, R pushes up to 3 times, he may walk off for an hour
 - [x] Garage floor holds 2 stolen cars; work on a third there is refused
 - [x] Hacking tool: the fixer sells it ($2,000, after 3 jobs, R); premium locks take 8 s to hack (F), then E

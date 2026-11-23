@@ -89,6 +89,8 @@ func _guest() -> void:
 	if not _check(car != null, "a car the host's lockpick level can open"): return
 	main.player.teleport(car.door_point(Car.LEFT) + Vector3.UP * 0.1)
 	await _frames(2)
+	# The lockpick minigame is the player's hands; the check is about what follows over the network.
+	car.set_meta("unlocked", true)
 	main.seat.use()
 	if not await _until(func() -> bool: return car.has_meta("stolen") and main.seat.car == car, "the host to accept the theft"):
 		return
