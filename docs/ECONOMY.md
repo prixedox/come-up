@@ -119,3 +119,11 @@ stay paid.
 | Junker, alley / garage per real hour | $538 / $1,178 (alley was $709 when it was as fast) |
 | Garage pays for itself in a day | PASS: +$254/day vs $150 rent |
 | Debt, cars only | PASS: median day 7.8 |
+
+## Haggling (2026-11-23)
+
+The fence opens at the bottom of the haggle range (60% less 15%). Each push (R) raises it a third of
+the way to the top (+15%), but he may walk off instead: 15%, 35%, then 60%. A walk-off loses the
+offer and he won't deal for an in-game hour. Expected price as a share of the fair 60%, by pushes:
+0: 0.850, 1: 0.935, 2: 0.961, 3: 0.916. Two pushes is best on average; pushing to the top is a
+gamble that loses on average. The balance report still assumes the middle (haggle 0).

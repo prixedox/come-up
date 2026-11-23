@@ -287,3 +287,35 @@ func test_a_version_1_save_loads_with_the_fixer_from_the_start() -> void:
 	assert_eq(s.stolen_cars[0].tier, Tier.MID, "old stolen cars keep their tier")
 	assert_eq(s.stolen_cars[0].value, 750, "and are worth the middle of it")
 	assert_eq(s.next_car_id, 2)
+
+
+func test_haggling_pushes_the_offer_up_a_step_at_a_time() -> void:
+	var sim := _sim(0)
+	sim.config.haggle_walk_percent = [0, 0, 0] as Array[int]
+	assert_ne(sim.fence_offer(), "", "no parts")
+	sim.state.parts_value = 1000
+	assert_ne(sim.push_fence(), "", "no offer yet")
+	assert_eq(sim.fence_offer(), "")
+	assert_eq(sim.offer(), 510, "opens at the bottom of the haggle range")
+	for i in 3:
+		assert_eq(sim.push_fence(), "")
+	assert_eq(sim.offer(), 690, "pushed all the way")
+	assert_ne(sim.push_fence(), "", "no higher")
+	assert_eq(sim.sell_to_fence(), "")
+	assert_eq(sim.state.dirty_cash, 690)
+	assert_eq(sim.state.haggle_pushes, -1)
+
+
+func test_a_fence_who_walks_off_wont_deal_for_an_hour() -> void:
+	var sim := _sim(0)
+	sim.config.haggle_walk_percent = [100, 100, 100] as Array[int]
+	sim.state.parts_value = 1000
+	sim.fence_offer()
+	assert_eq(sim.push_fence(), "")
+	assert_eq(sim.state.haggle_pushes, -1, "the offer is gone")
+	assert_eq(sim.events[-1].ev, "fence_walked")
+	assert_ne(sim.fence_offer(), "")
+	assert_ne(sim.sell_to_fence(), "")
+	sim.advance(sim.config.fence_sulk_minutes)
+	assert_eq(sim.fence_offer(), "", "back after his hour")
+	assert_eq(sim.state.parts_value, 1000, "the parts were never sold")

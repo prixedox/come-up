@@ -24,6 +24,10 @@ const PEOPLE: Array[PackedScene] = [
 	preload("res://assets/people/woman_casual.gltf"), preload("res://assets/people/woman_coat.gltf"),
 ]
 
+## Come Up's own keys beside the engine's: act (F) does what the place offers, haggle (R) pushes
+## the fence for more.
+const GAME_KEYS := {&"act": KEY_F, &"haggle": KEY_R}
+
 var config := HustlerConfig.new()
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
 var save_path := "user://save.json"
@@ -82,11 +86,12 @@ func _ready() -> void:
 	hud.position = Vector2(24, 20)
 	hud.add_theme_font_size_override("font_size", 22)
 	overlay.add_child(hud)
-	if not InputMap.has_action("act"):
-		InputMap.add_action("act")
-		var key := InputEventKey.new()
-		key.physical_keycode = KEY_F
-		InputMap.action_add_event("act", key)
+	for action: StringName in GAME_KEYS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+			var key := InputEventKey.new()
+			key.physical_keycode = GAME_KEYS[action]
+			InputMap.action_add_event(action, key)
 	if Net.is_host_or_offline():
 		_rng.seed = Time.get_ticks_usec()
 		sim = HustlerSim.new(config, _load_or_new_game())
@@ -104,6 +109,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if captured else Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("act") and seat.car == null:
 		act()
+	elif event.is_action_pressed("haggle") and seat.car == null:
+		haggle()
 
 
 func _physics_process(delta: float) -> void:
@@ -148,7 +155,12 @@ func act() -> void:
 	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Greybox.REACH:
 		Net.request_op({op = "deliver"})
 	elif _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
-		Net.request_op({op = "sell"})
+		if view.fence_closed_until > view.minute:
+			_say("The fence won't deal with you until %s." % _clock(view.fence_closed_until))
+		elif view.offer < 0 and view.parts > 0:
+			Net.request_op({op = "offer"})
+		else:
+			Net.request_op({op = "sell"})
 	elif _flat(at, Greybox.SHARK_AT) <= Greybox.REACH:
 		Net.request_op({op = "pay_debt"})
 	elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH and not view.get("has_garage", false):
@@ -165,6 +177,16 @@ func act() -> void:
 		else:
 			_say("Nothing to do here. The fixer has work (F); steal a car (E), strip it (F), sell parts and "
 				+ "fake cash at the fence (F), pay the loan shark (F), print fake cash in the garage (F).")
+
+
+## R at the fence: push his offer up, at the risk of him walking off.
+func haggle() -> void:
+	if _flat(player.global_position, Greybox.FENCE_AT) > Greybox.REACH:
+		return
+	if view.offer < 0:
+		_say("Ask the fence for an offer first (F).")
+	else:
+		Net.request_op({op = "push"})
 
 
 ## Where the current package goes.
@@ -216,6 +238,12 @@ func host_op(op: Dictionary, peer: int) -> void:
 			var stolen := sim.stolen_car(target.id)
 			var where := "in the garage" if target.place == HustlerSim.Place.GARAGE else "in the alley: slow, and parts get damaged"
 			Net.tell(peer, {ev = "done", text = "Taking the %s off %s." % [config.strip_parts[stolen.parts_off].name, where]})
+		"offer":
+			Net.tell(peer, {ev = "done", text = "Fence: $%d for the lot. F: deal. R: push for more, if you dare." % sim.offer()})
+		"push":
+			if sim.state.haggle_pushes > 0:
+				var more := "R: push again." if sim.state.haggle_pushes < config.haggle_walk_percent.size() else "That's his last word."
+				Net.tell(peer, {ev = "done", text = "Fence: fine, $%d. F: deal. %s" % [sim.offer(), more]})
 		"sell":
 			Net.tell(peer, {ev = "done", text = "The fence paid $%d." % (sim.state.dirty_cash - cash_before - job_pay)})
 		"buy_printer":
@@ -260,6 +288,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
 			"job_paid":
 				_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [e.pay, e.title]})
+			"fence_walked":
+				_emit({ev = "done", text = "The fence has had enough of you and walks off. He deals again at %s." % _clock(e.until)})
 			"job_failed":
 				_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
 
@@ -371,7 +401,8 @@ func _sim_view() -> Dictionary:
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
-		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view()}
+		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
+		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -544,6 +575,8 @@ func _hud_text() -> String:
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
 		lines.append("Taking the %s off: %d s" % [work.part, maxi(0, work.until - view.minute)])
+	if view.offer >= 0:
+		lines.append("Fence offers $%d for the parts   F: deal   R: push for more" % view.offer)
 	if view.job_active:
 		var due: String = "   deliver by %s" % _clock(view.package_due) if view.package_due >= 0 else ""
 		lines.append("Job: %s%s" % [view.job_title, due])

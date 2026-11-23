@@ -113,6 +113,9 @@ func _guest() -> void:
 	main.player.teleport(Greybox.FENCE_AT + Vector3(0, 0.1, 1))
 	await _frames(2)
 	main.act()
+	if not await _until(func() -> bool: return main.view.offer > 0, "the fence's offer"):
+		return
+	main.act()
 	if not await _until(func() -> bool: return main.view.parts == 0 and main.view.cash > cash, "the sale"):
 		return
 	_pass()

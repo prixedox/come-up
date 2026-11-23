@@ -35,6 +35,8 @@ func test_strip_then_sell_turns_a_car_into_cash() -> void:
 		assert_ne(HustlerOps.apply(sim, {op = "strip", car = "Car1"}, car), "", "one part at a time")
 		sim.advance(sim.strip_minutes(HustlerSim.Place.ALLEY) / sim.config.strip_parts.size())
 	assert_true(sim.state.stolen_cars.is_empty(), "stripped to the shell")
+	assert_ne(HustlerOps.apply(sim, {op = "sell"}, {}), "", "ask for an offer first")
+	assert_eq(HustlerOps.apply(sim, {op = "offer"}, {}), "")
 	assert_eq(HustlerOps.apply(sim, {op = "sell"}, {}), "")
 	assert_gt(sim.state.dirty_cash, cash)
 
@@ -69,8 +71,9 @@ func test_the_fence_buys_parts_and_fake_cash_together() -> void:
 	sim.state.parts_value = 100
 	sim.state.fake_cash.append({face_value = 1000, quality = 1.0})
 	var cash := sim.state.dirty_cash
+	assert_eq(HustlerOps.apply(sim, {op = "offer"}, {}), "")
 	assert_eq(HustlerOps.apply(sim, {op = "sell"}, {}), "")
-	assert_eq(sim.state.dirty_cash, cash + 60 + 450)
+	assert_eq(sim.state.dirty_cash, cash + 51 + 450, "his opening offer: 60% less 15%")
 	assert_eq(sim.state.parts_value, 0)
 	assert_true(sim.state.fake_cash.is_empty())
 

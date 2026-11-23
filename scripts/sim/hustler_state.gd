@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 3
+const VERSION := 4
 
 var version := VERSION
 var minute := 0
@@ -30,6 +30,10 @@ var stolen_cars: Array[Dictionary] = []
 ## The id the next stolen car gets.
 var next_car_id := 1
 var parts_value := 0
+## Pushes made on the fence's open offer for the parts, or -1 with no offer open.
+var haggle_pushes := -1
+## In-game minute the fence deals again after walking off a haggle.
+var fence_closed_until := 0
 
 var has_printer := false
 ## {ready_at_minute: int, quality: float} while a batch prints, else empty.
@@ -57,7 +61,7 @@ func to_dict() -> Dictionary:
 		debt_balance = debt_balance, debt_paid_this_week = debt_paid_this_week, missed_payments = missed_payments,
 		has_motel_room = has_motel_room, has_garage = has_garage, lockpick_level = lockpick_level, thefts = thefts,
 		has_hacking_tool = has_hacking_tool, stolen_cars = stolen_cars.duplicate(true), next_car_id = next_car_id,
-		parts_value = parts_value,
+		parts_value = parts_value, haggle_pushes = haggle_pushes, fence_closed_until = fence_closed_until,
 		has_printer = has_printer, batch = batch.duplicate(), fake_cash = fake_cash.duplicate(true),
 		jobs_done = jobs_done, job_active = job_active, package_due = package_due, job_taken_day = job_taken_day,
 	}
@@ -74,6 +78,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) == 1:
 		# Version 1 had no fixer: start his jobs from the first.
 		d.merge({jobs_done = 0, job_active = false, package_due = -1, job_taken_day = -1})
+	if int(version) <= 3:
+		# Versions 1-3 had no haggling.
+		d.merge({haggle_pushes = -1, fence_closed_until = 0})
 	if int(version) <= 2 and d.get("stolen_cars") is Array:
 		# Versions 1-2 kept only each stolen car's tier: give each an id and the middle of its tier's value.
 		var tiers: Dictionary = HustlerConfig.new().car_tiers
@@ -89,7 +96,8 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		d.next_car_id = float(cars.size() + 1)
 	var s := HustlerState.new()
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
-			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id"]:
+			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id", "haggle_pushes",
+			"fence_closed_until"]:
 		if not (d.get(key) is float or d.get(key) is int):
 			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
 			return null

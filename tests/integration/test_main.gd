@@ -63,9 +63,12 @@ func test_steal_strip_sell_loop_pays_and_replaces_the_car() -> void:
 	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "a new car took its slot")
 	assert_gt(main.view.parts, 0)
 	var cash: int = main.view.cash
+	main.host_op({op = "offer"}, 1)
+	assert_gt(main.view.offer, 0)
 	main.host_op({op = "sell"}, 1)
 	assert_gt(main.view.cash, cash)
 	assert_eq(main.view.parts, 0)
+	assert_eq(main.view.offer, -1)
 
 
 func test_strip_refused_for_a_car_that_was_never_stolen() -> void:

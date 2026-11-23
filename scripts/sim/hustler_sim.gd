@@ -11,7 +11,8 @@ enum Place { ALLEY, GARAGE }
 var config: HustlerConfig
 var state: HustlerState
 ## What happened since presentation last looked: {ev: "part_off", id, part, value},
-## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title}. Presentation
+## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
+## {ev: "fence_walked", until}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -127,7 +128,62 @@ func _part_off(car: Dictionary) -> void:
 		job_event("stripped")
 
 
-## `haggle`: -1 (lost the haggle) .. 1 (won it), from the haggling minigame.
+## The fence names a low price for the parts in hand; push_fence() haggles it up, sell_to_fence()
+## takes it.
+func fence_offer() -> String:
+	if state.minute < state.fence_closed_until:
+		return "The fence won't talk to you yet."
+	if state.parts_value == 0:
+		return "No parts to sell."
+	if state.haggle_pushes >= 0:
+		return "He's already made you an offer."
+	state.haggle_pushes = 0
+	return ""
+
+
+## Asks for more: the offer goes up a step, or the fence walks off and the offer is gone.
+func push_fence() -> String:
+	if state.haggle_pushes < 0:
+		return "No offer to push."
+	if state.haggle_pushes == config.haggle_walk_percent.size():
+		return "He won't go any higher."
+	_rng.state = state.rng_state
+	var walks := _rng.randi_range(1, 100) <= config.haggle_walk_percent[state.haggle_pushes]
+	state.rng_state = _rng.state
+	if walks:
+		state.haggle_pushes = -1
+		state.fence_closed_until = state.minute + config.fence_sulk_minutes
+		events.append({ev = "fence_walked", until = state.fence_closed_until})
+	else:
+		state.haggle_pushes += 1
+	return ""
+
+
+## -1 (his opening price) .. 1 (pushed all the way) for the open offer.
+func haggle() -> float:
+	return -1.0 + 2.0 * state.haggle_pushes / config.haggle_walk_percent.size()
+
+
+## What the open offer pays for the parts in hand.
+func offer() -> int:
+	return roundi(state.parts_value * config.fence_payout_percent / 100.0 * (1.0 + haggle() * config.haggle_range_percent / 100.0))
+
+
+## Takes the open offer for the parts, and sells any fake cash with them.
+func sell_to_fence() -> String:
+	if state.minute < state.fence_closed_until:
+		return "The fence won't talk to you yet."
+	if state.haggle_pushes < 0 and state.fake_cash.is_empty():
+		return "Ask the fence for an offer first." if state.parts_value > 0 else "Nothing to sell."
+	if state.haggle_pushes >= 0:
+		sell_parts(haggle())
+		state.haggle_pushes = -1
+	if not state.fake_cash.is_empty():
+		sell_fake_cash()
+	return ""
+
+
+## `haggle`: -1 (lost the haggle) .. 1 (won it).
 func sell_parts(haggle: float) -> String:
 	if haggle < -1.0 or haggle > 1.0:
 		push_error("HustlerSim.sell_parts: haggle %s is outside -1..1." % haggle)

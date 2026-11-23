@@ -41,6 +41,10 @@ var strip_part_minutes := 36
 var alley_strip_time_percent := 200
 var fence_payout_percent := 60
 var haggle_range_percent := 15
+## Haggling at the fence: he opens at haggle -1 and each push moves it up an equal step to +1.
+## Chance (percent) he walks off instead, by push; then he won't deal for fence_sulk_minutes.
+var haggle_walk_percent: Array[int] = [15, 35, 60]
+var fence_sulk_minutes := 60
 
 var printer_price := 1200
 var print_batch_supplies_cost := 100

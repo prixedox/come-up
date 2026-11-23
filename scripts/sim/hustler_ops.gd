@@ -13,7 +13,8 @@ const CAR_TIERS := {
 	&"coupe": HustlerConfig.CarTier.PREMIUM,
 }
 const OPS: Array[String] = [
-	"steal", "strip", "strip_stop", "sell", "rent_garage", "pay_debt", "buy_printer", "print", "take_job", "deliver",
+	"steal", "strip", "strip_stop", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
+	"take_job", "deliver",
 ]
 ## shortcut: every batch is mid quality until the print minigame (paper, drying, aging) exists;
 ## then the request carries the quality it scored.
@@ -48,15 +49,12 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			if not car.has("id"):
 				return "no stolen car by the name %s" % str(op.get("car"))
 			return sim.stop_strip(car.id)
+		"offer":
+			return sim.fence_offer()
+		"push":
+			return sim.push_fence()
 		"sell":
-			# The fence takes whatever is in hand: parts and fake cash alike.
-			if sim.state.parts_value == 0 and sim.state.fake_cash.is_empty():
-				return "Nothing to sell."
-			if sim.state.parts_value > 0:
-				sim.sell_parts(0.0)
-			if not sim.state.fake_cash.is_empty():
-				sim.sell_fake_cash()
-			return ""
+			return sim.sell_to_fence()
 		"pay_debt":
 			# Everything in hand, up to what's owed: the amount is the host's to work out.
 			if sim.state.debt_balance == 0:

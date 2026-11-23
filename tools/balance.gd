@@ -26,6 +26,7 @@ func _init() -> void:
 	_garage_payback()
 	_printer_payback()
 	_package_runs()
+	_haggling()
 	print("")
 	_debt_scenarios()
 	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
@@ -71,6 +72,25 @@ func _printer_payback() -> void:
 			_require(sim.sell_fake_cash())
 		var hours := sim.state.minute / 60.0 / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE
 		_check("Printer at quality %.1f pays back in %.1f real h (target <= ~2 h)" % [quality, hours], hours <= 2.25)
+
+
+## Expected price for the parts by how many times the player pushes, if a walk-off means coming
+## back later and taking his opening offer. The best choice must not be "always push to the top".
+func _haggling() -> void:
+	var walk := config.haggle_walk_percent
+	var opening := 1.0 - config.haggle_range_percent / 100.0
+	var best := 0
+	var values: Array[float] = []
+	for pushes in walk.size() + 1:
+		var stays := 1.0
+		for i in pushes:
+			stays *= 1.0 - walk[i] / 100.0
+		var top := 1.0 + (-1.0 + 2.0 * pushes / walk.size()) * config.haggle_range_percent / 100.0
+		values.append(stays * top + (1.0 - stays) * opening)
+		if values[pushes] > values[best]:
+			best = pushes
+	print("  Haggling, share of the fair price by pushes 0..%d: %s" % [walk.size(), ", ".join(values.map(func(v: float) -> String: return "%.3f" % v))])
+	_check("Haggling: the best is %d push(es), not pushing to the top" % best, best > 0 and best < walk.size())
 
 
 ## The repeated package run must stay a side income: the junker run is the floor it must not beat.
