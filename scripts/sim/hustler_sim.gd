@@ -13,7 +13,8 @@ var state: HustlerState
 ## What happened since presentation last looked: {ev: "part_off", id, part, value},
 ## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
 ## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
-## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer}. Presentation
+## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
+## {ev: "revinned", id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -49,7 +50,12 @@ func advance(minutes: int) -> void:
 			events.append({ev = "job_failed", title = current_job().title})
 		for car in state.stolen_cars.duplicate():
 			if car.working_until >= 0 and state.minute >= car.working_until:
-				_part_off(car)
+				if car.work == "revin":
+					car.working_until = -1
+					car.revinned = true
+					events.append({ev = "revinned", id = car.id})
+				else:
+					_part_off(car)
 		if not state.batch.is_empty() and state.minute >= state.batch.ready_at_minute:
 			state.fake_cash.append({face_value = config.print_batch_face_value, quality = state.batch.quality})
 			events.append({ev = "batch_done", face_value = config.print_batch_face_value, quality = state.batch.quality})
@@ -65,7 +71,7 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 	if car.needs_hacking_tool and not state.has_hacking_tool:
 		return "Needs a hacking tool."
 	state.stolen_cars.append({id = state.next_car_id, tier = tier, value = _roll(car.min_part_value, car.max_part_value),
-		parts_off = 0, working_until = -1, place = Place.ALLEY})
+		parts_off = 0, working_until = -1, place = Place.ALLEY, work = "strip", revinned = false})
 	state.next_car_id += 1
 	state.thefts += 1
 	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
@@ -93,11 +99,43 @@ func strip_part(id: int, place: Place) -> String:
 		return "The garage isn't rented."
 	car.working_until = state.minute + _part_minutes(place)
 	car.place = place
+	car.work = "strip"
 	return ""
 
 
-## Stops work on car `id`; the part half off stays on.
-func stop_strip(id: int) -> String:
+## Starts giving stolen car `id` a new VIN, so a dealer will buy it whole. Only in the garage, and
+## only on a car with every part still on.
+func start_revin(id: int, place: Place) -> String:
+	var car := stolen_car(id)
+	if car.is_empty():
+		return "No stolen car to re-VIN."
+	if car.working_until >= 0:
+		return "Someone is already working on that car."
+	if car.revinned:
+		return "It has a new VIN already: take it to the dealer."
+	if car.parts_off > 0:
+		return "Too late: it's half stripped."
+	if place != Place.GARAGE or not state.has_garage:
+		return "A new VIN needs the garage's tools: park it on the garage floor."
+	car.working_until = state.minute + config.revin_minutes
+	car.work = "revin"
+	return ""
+
+
+## Sells re-VINned car `id` whole to the dealer.
+func sell_car(id: int) -> String:
+	var car := stolen_car(id)
+	if car.is_empty():
+		return "No stolen car to sell."
+	if not car.revinned:
+		return "The dealer won't touch it with its old VIN."
+	state.dirty_cash += car.value * config.dealer_percent / 100
+	state.stolen_cars.erase(car)
+	return ""
+
+
+## Stops work on car `id`: the part half off stays on, a half-done VIN has to start over.
+func stop_work(id: int) -> String:
 	var car := stolen_car(id)
 	if car.is_empty() or car.working_until < 0:
 		return "Nobody is working on that car."

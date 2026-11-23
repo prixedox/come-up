@@ -48,9 +48,9 @@ Chop shop
 - [x] Alley stripping: twice as slow as the garage, 60% value (heat comes with milestone 3)
 - [x] Stripping takes time: five parts, 36 s each in the garage, the next starts while the player stays; walking away stops it
 - [x] Haggling at the fence: opening offer, R pushes up to 3 times, he may walk off for an hour
-- [ ] Garage holds 2 stolen cars; parking a third refused or left outside
+- [x] Garage floor holds 2 stolen cars; work on a third there is refused
 - [x] Hacking tool: the fixer sells it ($2,000, after 3 jobs, R); premium locks take 8 s to hack (F), then E
-- [ ] Re-VIN a car to sell it whole (DESIGN.md hands-on list); needs a price and a buyer
+- [x] Re-VIN a car (8 min in the garage, R) and sell it whole at the dealer for 80% of its value
 
 Counterfeit
 - [x] Print minigame: paper, drying, aging set the quality (floor 0.3)

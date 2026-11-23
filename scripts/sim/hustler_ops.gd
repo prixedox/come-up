@@ -13,8 +13,8 @@ const CAR_TIERS := {
 	&"coupe": HustlerConfig.CarTier.PREMIUM,
 }
 const OPS: Array[String] = [
-	"steal", "strip", "strip_stop", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack",
+	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car",
 ]
 
 
@@ -42,10 +42,18 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			if not car.has("id"):
 				return "no stolen car to strip by the name %s" % str(op.get("car"))
 			return sim.strip_part(car.id, car.place)
-		"strip_stop":
+		"stop_work":
 			if not car.has("id"):
 				return "no stolen car by the name %s" % str(op.get("car"))
-			return sim.stop_strip(car.id)
+			return sim.stop_work(car.id)
+		"revin":
+			if not car.has("id"):
+				return "no stolen car to re-VIN by the name %s" % str(op.get("car"))
+			return sim.start_revin(car.id, car.place)
+		"sell_car":
+			if not car.has("id"):
+				return "no stolen car at the dealer by the name %s" % str(op.get("car"))
+			return sim.sell_car(car.id)
 		"offer":
 			return sim.fence_offer()
 		"push":

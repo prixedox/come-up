@@ -214,7 +214,7 @@ func test_a_car_on_the_garage_floor_strips_as_in_the_garage() -> void:
 	var id: int = car.get_meta("sim_id")
 	assert_eq(main.sim.stolen_car(id).working_until - main.sim.state.minute, main.config.strip_part_minutes)
 	assert_eq(main.view.working[String(car.name)].part, "wheels")
-	main.host_op({op = "strip_stop", car = String(car.name)}, 1)
+	main.host_op({op = "stop_work", car = String(car.name)}, 1)
 	assert_eq(main.sim.stolen_car(id).working_until, -1)
 
 
@@ -247,7 +247,7 @@ func test_sleeping_needs_every_player_at_the_motel() -> void:
 func _premium() -> Car:
 	var car: Car = main.cars.get_child(0)
 	var entry := {name = "Premium1", kind = &"suv", seed = 1, slot = -1, xform = car.global_transform.translated(Vector3(0, 0, 8)),
-		stolen = false, sim_id = -1, parts_off = 0, hacked = false}
+		stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
 	main._spawn_car(entry)
 	return main._find_car("Premium1")
 
@@ -265,3 +265,43 @@ func test_a_premium_car_needs_the_tool_and_a_hacked_lock() -> void:
 	assert_true(main.snapshot().cars.any(func(e: Dictionary) -> bool: return e.name == "Premium1" and e.hacked), "joiners see it")
 	main.host_op({op = "steal", car = "Premium1"}, 1)
 	assert_true(car.has_meta("stolen"))
+
+
+func test_revin_in_the_garage_then_sell_whole_on_the_dealers_lot() -> void:
+	var car := _junker()
+	main.sim.state.dirty_cash = 1000
+	main.host_op({op = "rent_garage"}, 1)
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	main.host_op({op = "revin", car = String(car.name)}, 1)
+	assert_eq(main.sim.stolen_car(car.get_meta("sim_id")).working_until, -1, "not on the garage floor")
+	car.global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, -5)
+	main.host_op({op = "revin", car = String(car.name)}, 1)
+	main.sim.advance(main.config.revin_minutes)
+	await wait_physics_frames(2)
+	assert_true(car.has_meta("revinned"))
+	main.host_op({op = "sell_car", car = String(car.name)}, 1)
+	assert_true(car.is_inside_tree(), "not on the dealer's lot")
+	car.global_position = Greybox.DEALER_AT + Vector3(2, 0.6, 0)
+	var cash: int = main.sim.state.dirty_cash
+	main.host_op({op = "sell_car", car = String(car.name)}, 1)
+	await wait_physics_frames(1)
+	assert_gt(main.sim.state.dirty_cash, cash)
+	assert_false(is_instance_valid(car) and car.is_inside_tree())
+
+
+func test_the_garage_floor_holds_two_cars() -> void:
+	main.sim.state.dirty_cash = 1000
+	main.sim.state.lockpick_level = 3
+	main.host_op({op = "rent_garage"}, 1)
+	var stolen: Array[Car] = []
+	for car: Car in main.cars.get_children():
+		if stolen.size() < 3 and HustlerOps.CAR_TIERS[car.kind] != HustlerConfig.CarTier.PREMIUM:
+			main.host_op({op = "steal", car = String(car.name)}, 1)
+			car.global_position = Greybox.GARAGE_AT + Vector3(-2.5 + 2.5 * stolen.size(), 0.6, -5)
+			stolen.append(car)
+	main.host_op({op = "strip", car = String(stolen[2].name)}, 1)
+	assert_eq(stolen.size(), 3)
+	assert_eq(main.sim.stolen_car(stolen[2].get_meta("sim_id")).working_until, -1, "a third car is refused")
+	stolen[2].global_position = Greybox.GARAGE_AT + Vector3(0, 0.6, 4)
+	main.host_op({op = "strip", car = String(stolen[0].name)}, 1)
+	assert_gt(main.sim.stolen_car(stolen[0].get_meta("sim_id")).working_until, -1, "two are fine")

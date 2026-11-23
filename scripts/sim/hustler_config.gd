@@ -45,6 +45,10 @@ var strip_parts: Array[Dictionary] = [
 var strip_part_minutes := 36
 ## The alley has no lift or tools: each part takes this much longer.
 var alley_strip_time_percent := 200
+## A new VIN on an untouched car, in the garage; then a dealer buys it whole for this share of its
+## part value. First pass: about the same per hour as stripping (ECONOMY.md).
+var revin_minutes := 8 * GAME_MINUTES_PER_REAL_MINUTE
+var dealer_percent := 80
 var fence_payout_percent := 60
 var haggle_range_percent := 15
 ## Haggling at the fence: he opens at haggle -1 and each push moves it up an equal step to +1.

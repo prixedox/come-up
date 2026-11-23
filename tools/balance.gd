@@ -27,6 +27,7 @@ func _init() -> void:
 	_printer_payback()
 	_package_runs()
 	_haggling()
+	_revin()
 	print("")
 	_debt_scenarios()
 	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
@@ -55,7 +56,8 @@ func _garage_payback() -> void:
 			_chop_run(alley, Tier.JUNKER)
 			_chop_run(garage, Tier.JUNKER)
 		# Per minute: an alley strip is slower as well as poorer.
-		gain += float(garage.state.dirty_cash) / garage.state.minute - float(alley.state.dirty_cash) / alley.state.minute
+		gain += float(garage.state.dirty_cash) / (garage.state.minute - config.start_minute) \
+			- float(alley.state.dirty_cash) / (alley.state.minute - config.start_minute)
 	var per_day := gain / SEEDS * HustlerConfig.MINUTES_PER_DAY
 	_check("Garage pays for itself in 1 in-game day (extra $%d/day vs rent $%d)" % [per_day, config.garage_rent_per_day],
 		per_day >= config.garage_rent_per_day)
@@ -70,7 +72,7 @@ func _printer_payback() -> void:
 			_require(sim.start_print_batch(quality))
 			sim.advance(config.print_batch_minutes)
 			_require(sim.sell_fake_cash())
-		var hours := sim.state.minute / 60.0 / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE
+		var hours := (sim.state.minute - config.start_minute) / 60.0 / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE
 		if quality == PrintMinigame.FLOOR:
 			# Accepted on 2026-11-23: the worst print pays back slower; it's the price of a botched minigame.
 			print("  [INFO] Printer at the minigame's floor (quality %.1f) pays back in %.1f real h, accepted" % [quality, hours])
@@ -97,6 +99,28 @@ func _haggling() -> void:
 	_check("Haggling: the best is %d push(es), not pushing to the top" % best, best > 0 and best < walk.size())
 
 
+## Re-VIN and sell whole vs strip and sell parts, junkers in the garage: a different way to earn,
+## not a better or a useless one.
+func _revin() -> void:
+	var drive_to_dealer := HustlerConfig.real_minutes(2)
+	var total := 0.0
+	for seed in range(1, SEEDS + 1):
+		var sim := _bench(seed, 0)
+		sim.state.has_garage = true
+		for i in 6:
+			_require(sim.steal_car(Tier.JUNKER))
+			sim.advance(steal_minutes)
+			var id: int = sim.state.stolen_cars[-1].id
+			_require(sim.start_revin(id, HustlerSim.Place.GARAGE))
+			sim.advance(config.revin_minutes + drive_to_dealer)
+			_require(sim.sell_car(id))
+		total += sim.state.dirty_cash / (float(sim.state.minute - config.start_minute) / HustlerConfig.real_minutes(60))
+	var revin := roundi(total / SEEDS)
+	var strip := _per_real_hour(Tier.JUNKER, true)
+	_check("Re-VIN junkers pay $%d per real h vs stripping $%d (within 25%%)" % [revin, strip],
+		absf(revin - strip) <= strip * 0.25)
+
+
 ## The repeated package run must stay a side income: the junker run is the floor it must not beat.
 func _package_runs() -> void:
 	var run: Dictionary = Jobs.LIST[-1]
@@ -117,7 +141,7 @@ func _per_real_hour(tier: int, garage: bool) -> int:
 		sim.state.has_hacking_tool = true
 		for i in 6:
 			_chop_run(sim, tier)
-		total += sim.state.dirty_cash / (float(sim.state.minute) / HustlerConfig.real_minutes(60))
+		total += sim.state.dirty_cash / (float(sim.state.minute - config.start_minute) / HustlerConfig.real_minutes(60))
 	return roundi(total / SEEDS)
 
 
@@ -148,7 +172,7 @@ func _play_debt(seed: int, buy_printer: bool, buy_tool := false) -> Dictionary:
 	var sim := HustlerSim.new(config, HustlerSim.new_game(config, seed))
 	var street := RandomNumberGenerator.new()
 	street.seed = seed
-	var garage_at := HustlerConfig.real_minutes(60)
+	var garage_at := config.start_minute + HustlerConfig.real_minutes(60)
 	while sim.state.day() < 21:
 		# The fixer's jobs whenever he has one; package runs take the player off the cars for a while.
 		if not sim.state.job_active:

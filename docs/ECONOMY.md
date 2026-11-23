@@ -149,7 +149,7 @@ Normal play in the balance report never misses a payment.
 A new game starts at 08:00 on day 1, so the first rent falls due after 16 hours, not 24. The motel
 room ($40 a night) lets the players sleep from 20:00 until 05:00; they wake at 07:00 and the time
 in between runs on (rent, the shark, the printer). In co-op everyone has to be at the motel.
-A room lost to unpaid rent can be rented again. Debt with cars only: median day 8.0 (was 7.8).
+A room lost to unpaid rent can be rented again. Debt with cars only: median day 7.8, unchanged.
 
 ## Hacking tool (2026-11-23)
 
@@ -157,3 +157,14 @@ The fixer sells the hacking tool for $2,000 once you've done three of his jobs. 
 then takes 8 seconds by the car to hack (F) before it can be taken (E); lockpick level 3 is still
 needed. In the balance report's normal play the tool rarely arrives before the debt is paid (median
 day 8.1 either way): premium cars are money for after the shark, as intended.
+
+## Re-VIN and the dealer (2026-11-23)
+
+First-pass numbers, as ECONOMY.md had none: an untouched stolen car on the rented garage's floor gets a
+new VIN in 8 real minutes (R by the car); the dealer then buys it whole for 80% of its part value.
+Junkers: $1,128 per real hour that way vs $1,178 stripping, a different way to earn rather than a
+better one; heat (milestone 3) is meant to set them apart (a whole car is easier to trace). The
+garage floor holds two stolen cars for stripping or a new VIN.
+
+The balance report measured time from minute 0 while games now start at 08:00; it now measures from
+the start, which put junker stripping back at $1,178/h.

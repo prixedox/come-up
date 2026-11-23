@@ -15,6 +15,11 @@ const FENCE_AT := Vector3(34, 0, -22)
 const SHARK_AT := Vector3(10, 0, -30)
 const FIXER_AT := Vector3(-8, 0, -38)
 const MOTEL_AT := Vector3(-60, 0, -13)
+## Buys re-VINned cars whole; the car has to be parked within DEALER_LOT of the mark.
+const DEALER_AT := Vector3(22, 0, 30)
+const DEALER_LOT := 9.0
+## Stolen cars the garage floor holds for stripping or a new VIN.
+const GARAGE_CARS := 2
 ## Package drops, taken in turn: the n-th job delivers to DROPS[n % DROPS.size()].
 const DROPS: Array[Vector3] = [Vector3(66, 0, -62), Vector3(-68, 0, 60), Vector3(64, 0, 58)]
 ## Where cars stolen before a save are parked again on loading, one after another along z.
@@ -51,6 +56,7 @@ static func build() -> Node3D:
 	shark.position = SHARK_AT + Vector3(0, 0, -1.5)
 	root.add_child(shark)
 	_mark(root, MOTEL_AT, "MOTEL")
+	_mark(root, DEALER_AT, "CAR DEALER")
 	_mark(root, FIXER_AT, "FIXER")
 	var fixer := BodyMesh.build(11)
 	fixer.position = FIXER_AT + Vector3(0, 0, -1.5)

@@ -151,7 +151,7 @@ func _physics_process(delta: float) -> void:
 	if _working_car != "":
 		var working := _find_car(_working_car)
 		if working == null or seat.car != null or _flat(player.global_position, working.global_position) > STRIP_REACH:
-			Net.request_op({op = "strip_stop", car = _working_car})
+			Net.request_op({op = "stop_work", car = _working_car})
 			_working_car = ""
 			_say("Stopped stripping: stay by the car to keep working.")
 	var driving := seat.car
@@ -173,6 +173,12 @@ func act() -> void:
 			Net.request_op({op = "take_job"})
 	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Greybox.REACH:
 		Net.request_op({op = "deliver"})
+	elif _flat(at, Greybox.DEALER_AT) <= Greybox.REACH:
+		var car := _revinned_on_lot()
+		if car == null:
+			_say("Dealer: bring me a car with a clean VIN, parked on the lot.")
+		else:
+			Net.request_op({op = "sell_car", car = String(car.name)})
 	elif _flat(at, Greybox.MOTEL_AT) <= Greybox.REACH:
 		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
 	elif _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
@@ -213,6 +219,13 @@ func second_action() -> void:
 			Net.request_op({op = "push"})
 	elif _flat(at, Greybox.FIXER_AT) <= Greybox.REACH:
 		Net.request_op({op = "buy_tool"})
+	elif _nearest_stolen(at) != null:
+		var car := _nearest_stolen(at)
+		if view.get("working", {}).has(String(car.name)):
+			_say("Someone is already working on that car.")
+		else:
+			_working_car = String(car.name)
+			Net.request_op({op = "revin", car = _working_car})
 
 
 ## A premium car nobody has stolen or hacked yet, within reach.
@@ -276,9 +289,15 @@ func host_op(op: Dictionary, peer: int) -> void:
 		Net.tell(peer, {ev = "refused", reason = "The lock needs hacking first (F by the car).", op = op})
 		return
 	# Stripping needs the car stolen, parked and nobody in it.
-	if car != null and op.get("op") in ["strip", "strip_stop"] and car.get_meta("sim_id", -1) >= 0 \
+	if car != null and op.get("op") in ["strip", "stop_work", "revin"] and car.get_meta("sim_id", -1) >= 0 \
 			and car.get_parent() == cars and car != seat.car:
 		target = {id = car.get_meta("sim_id"), place = _place_of(car)}
+		if op.op != "stop_work" and target.place == HustlerSim.Place.GARAGE and _cars_in_garage() > Greybox.GARAGE_CARS:
+			Net.tell(peer, {ev = "refused", reason = "The garage holds %d cars: move one out." % Greybox.GARAGE_CARS, op = op})
+			return
+	if car != null and op.get("op") == "sell_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
+			and car != seat.car and _flat(car.global_position, Greybox.DEALER_AT) <= Greybox.DEALER_LOT:
+		target = {id = car.get_meta("sim_id")}
 	if op.get("op") == "sleep" and not _everyone_at_the_motel():
 		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
 		return
@@ -313,6 +332,14 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "Printing at %d%% quality: ready at %s." % [roundi(sim.state.batch.quality * 100), _clock(sim.state.batch.ready_at_minute)]})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
+		"revin":
+			Net.tell(peer, {ev = "done", text = "Grinding off the old VIN and stamping a new one: %d s. Stay with it." % config.revin_minutes})
+		"sell_car":
+			var slot: int = car.get_meta("slot")
+			_emit({ev = "removed", car = String(car.name)})
+			if slot >= 0:
+				_emit(_new_car(slot))
+			Net.tell(peer, {ev = "done", text = "The dealer paid $%d for the car, no questions asked." % (sim.state.dirty_cash - cash_before)})
 		"buy_tool":
 			Net.tell(peer, {ev = "done", text = "Fixer: here, a hacking tool. Premium cars open with it: F by one to hack the lock."})
 		"hack":
@@ -347,6 +374,11 @@ func _show_sim_events() -> void:
 				if car != null:
 					_emit({ev = "part_off", car = String(car.name), parts_off = e.parts_off})
 				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
+			"revinned":
+				var car := _car_of_sim(e.id)
+				if car != null:
+					_emit({ev = "revinned", car = String(car.name)})
+				_emit({ev = "done", text = "New VIN done. The dealer will buy it whole: park it on his lot."})
 			"stripped":
 				var car := _car_of_sim(e.id)
 				if car != null:
@@ -451,7 +483,8 @@ func _park_loaded_stolen_cars() -> void:
 		_next_car += 1
 		var at := Greybox.LOADED_STOLEN_AT + Vector3(0, 0, Greybox.LOADED_STOLEN_GAP * i)
 		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[stolen.tier], seed = _rng.randi() % 100000, slot = -1,
-			xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false})
+			xform = Transform3D(Basis(Vector3.UP, CAR_YAW), at), stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false,
+			revinned = stolen.revinned})
 
 
 ## Host: the world as it is now, for a guest who just joined.
@@ -460,7 +493,7 @@ func snapshot() -> Dictionary:
 	for car: Car in cars.get_children() + driven.get_children():
 		list.append({name = String(car.name), kind = car.kind, seed = car.get_meta("seed"), slot = car.get_meta("slot"),
 			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
-			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked")})
+			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -484,7 +517,7 @@ func _new_car(slot: int) -> Dictionary:
 	_next_car += 1
 	return {ev = "spawn", name = "Car%d" % _next_car, kind = STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(STREET_WEIGHTS))],
 		seed = _rng.randi() % 100000, slot = slot,
-		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false, sim_id = -1, parts_off = 0, hacked = false}
+		xform = Transform3D(Basis(Vector3.UP, CAR_YAW), Greybox.SLOTS[slot]), stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
 
 
 func _sim_view() -> Dictionary:
@@ -510,7 +543,8 @@ func _working_view() -> Dictionary:
 	for stolen in sim.state.stolen_cars:
 		var car := _car_of_sim(stolen.id)
 		if stolen.working_until >= 0 and car != null:
-			out[String(car.name)] = {part = config.strip_parts[stolen.parts_off].name, until = stolen.working_until}
+			var what: String = "new VIN" if stolen.work == "revin" else config.strip_parts[stolen.parts_off].name
+			out[String(car.name)] = {part = what, until = stolen.working_until}
 	return out
 
 
@@ -544,6 +578,12 @@ func apply_event(event: Dictionary) -> void:
 			var car := _find_car(event.car)
 			if car != null:
 				car.set_meta("hacked", true)
+		"revinned":
+			var car := _find_car(event.car)
+			if car != null:
+				car.set_meta("revinned", true)
+			if event.car == _working_car:
+				_working_car = ""
 		"part_off":
 			var car := _find_car(event.car)
 			if car != null:
@@ -627,6 +667,8 @@ func _spawn_car(entry: Dictionary) -> void:
 		car.set_meta("stolen", true)
 	if entry.hacked:
 		car.set_meta("hacked", true)
+	if entry.revinned:
+		car.set_meta("revinned", true)
 	cars.add_child(car)
 	car.global_transform = entry.xform
 	_show_parts_off(car)
@@ -678,6 +720,19 @@ func _nearest_stolen(at: Vector3) -> Car:
 	return best
 
 
+## A re-VINned car parked on the dealer's lot.
+func _revinned_on_lot() -> Car:
+	for car: Car in cars.get_children():
+		if car.has_meta("revinned") and _flat(Greybox.DEALER_AT, car.global_position) <= Greybox.DEALER_LOT:
+			return car
+	return null
+
+
+## Stolen cars standing on the garage floor.
+func _cars_in_garage() -> int:
+	return cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen") and Greybox.in_garage(c.global_position)).size()
+
+
 ## Messages arriving together (a sale and the job it completed) are shown together.
 func _say(text: String) -> void:
 	_message = text if _message_s <= 0.0 else _message + "\n" + text
@@ -697,7 +752,8 @@ func _hud_text() -> String:
 	]
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
-		lines.append("Taking the %s off: %d s" % [work.part, maxi(0, work.until - view.minute)])
+		var left := maxi(0, work.until - view.minute)
+		lines.append("New VIN: %d s" % left if work.part == "new VIN" else "Taking the %s off: %d s" % [work.part, left])
 	if not _hacking.is_empty():
 		lines.append("Hacking the lock: %d s" % ceili(_hacking.left))
 	if view.tool_for_sale:

@@ -121,11 +121,11 @@ func test_each_part_comes_off_in_order_and_stopping_keeps_it_on() -> void:
 	assert_ne(sim.strip_part(id, HustlerSim.Place.GARAGE), "", "no garage rented")
 	assert_eq(sim.strip_part(id, HustlerSim.Place.ALLEY), "")
 	sim.advance(10)
-	assert_eq(sim.stop_strip(id), "")
+	assert_eq(sim.stop_work(id), "")
 	sim.advance(200)
 	assert_eq(sim.stolen_car(id).parts_off, 0, "stopped half way: nothing came off")
 	assert_eq(sim.state.parts_value, 0)
-	assert_ne(sim.stop_strip(id), "", "nobody working")
+	assert_ne(sim.stop_work(id), "", "nobody working")
 	sim.strip_part(id, HustlerSim.Place.ALLEY)
 	sim.advance(sim.stolen_car(id).working_until - sim.state.minute)
 	assert_eq(sim.stolen_car(id).parts_off, 1)
@@ -399,3 +399,32 @@ func test_the_fixer_sells_the_hacking_tool_once_he_knows_you() -> void:
 	assert_eq(sim.state.dirty_cash, 3000)
 	assert_false(sim.hacking_tool_for_sale())
 	assert_ne(sim.buy_hacking_tool(), "", "one is enough")
+
+
+func test_a_revinned_car_sells_whole_at_the_dealer() -> void:
+	var sim := _sim(1000)
+	sim.steal_car(Tier.JUNKER)
+	var id: int = sim.state.stolen_cars[0].id
+	var value: int = sim.state.stolen_cars[0].value
+	assert_ne(sim.sell_car(id), "", "old VIN")
+	assert_ne(sim.start_revin(id, HustlerSim.Place.ALLEY), "", "needs the garage")
+	sim.rent_garage()
+	assert_eq(sim.start_revin(id, HustlerSim.Place.GARAGE), "")
+	assert_ne(sim.strip_part(id, HustlerSim.Place.GARAGE), "", "busy")
+	sim.advance(sim.config.revin_minutes)
+	assert_true(sim.stolen_car(id).revinned)
+	assert_eq(sim.events[-1], {ev = "revinned", id = id})
+	var cash := sim.state.dirty_cash
+	assert_eq(sim.sell_car(id), "")
+	assert_eq(sim.state.dirty_cash, cash + value * 80 / 100)
+	assert_true(sim.state.stolen_cars.is_empty())
+
+
+func test_a_half_stripped_car_cant_get_a_new_vin() -> void:
+	var sim := _sim(1000)
+	sim.rent_garage()
+	sim.steal_car(Tier.JUNKER)
+	var id: int = sim.state.stolen_cars[0].id
+	sim.strip_part(id, HustlerSim.Place.GARAGE)
+	sim.advance(sim.config.strip_part_minutes)
+	assert_ne(sim.start_revin(id, HustlerSim.Place.GARAGE), "")
