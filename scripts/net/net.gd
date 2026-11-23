@@ -28,6 +28,8 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(func(id: int) -> void: _call_main("on_peer_left", [id]))
 	multiplayer.server_disconnected.connect(func() -> void:
+		if role == Role.OFFLINE:
+			return
 		push_error("Lost the connection to the host; playing on alone.")
 		role = Role.OFFLINE
 		joined = false
@@ -54,6 +56,21 @@ func join(address: String, port: int = PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	role = Role.GUEST
 	return OK
+
+
+## Closing the game says goodbye, so the others drop our body and car now, not after ENet's
+## timeout of half a minute or more.
+func _exit_tree() -> void:
+	leave()
+
+
+func leave() -> void:
+	if multiplayer.multiplayer_peer == null:
+		return
+	role = Role.OFFLINE
+	joined = false
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
 
 
 func is_host_or_offline() -> bool:

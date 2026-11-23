@@ -352,7 +352,9 @@ func on_peer_state(peer: int, pos: Vector3, yaw: float, car_name: String, car_xf
 	if car == null or car == seat.car:
 		return
 	if car.get_parent() == cars:
-		car.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		# Static, not kinematic: a kinematic VehicleBody3D that settled on its wheels turns them NaN
+		# once moved by hand.
+		car.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 		car.freeze = true
 		car.reparent(driven)
 	car.global_transform = car_xform

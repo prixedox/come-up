@@ -23,6 +23,7 @@ Godot 4.7 (standard build) · GDScript · GUT tests · shared engine in `addons/
 
 ```bash
 tools/test.sh res://tests                  # unit and integration tests
+tools/coop_check.sh                        # co-op over real ENet: host, a guest playing the loop, a late joiner
 godot --path . -- --host                   # play, hosting co-op; others add -- --join=<address>
 godot --headless -s tools/balance.gd       # checks docs/ECONOMY.md targets, exit code 1 if any fail
 git subtree pull --prefix=addons/engine ../engine addon --squash   # update the engine

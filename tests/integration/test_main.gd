@@ -139,3 +139,15 @@ func test_a_printed_batch_sells_to_the_fence() -> void:
 	main.host_op({op = "sell"}, 1)
 	assert_gt(main.view.cash, cash)
 	assert_eq(main.view.fake_cash, 0)
+
+
+func test_a_car_driven_by_a_guest_keeps_finite_wheels_on_the_host() -> void:
+	var car := _junker()
+	await wait_physics_frames(300)
+	var xform := car.global_transform
+	for i in 60:
+		xform = xform.translated(Vector3(0.2, 0, 0))
+		main.on_peer_state(2, xform.origin, 0.0, String(car.name), xform)
+		await wait_physics_frames(1)
+	for wheel in car.find_children("*", "VehicleWheel3D", true, false):
+		assert_true((wheel as Node3D).global_transform.is_finite(), "%s has a finite transform" % wheel.name)
