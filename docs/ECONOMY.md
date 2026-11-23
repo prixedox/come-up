@@ -143,3 +143,10 @@ the cash in hand (it doesn't count against the debt), from the second miss also 
 from the third also the printer. There is no game over: the debt can always still be paid (decided
 2026-11-23; revisit after the playtest). He sends a reminder one in-game day before he collects.
 Normal play in the balance report never misses a payment.
+
+## Days and the motel (2026-11-23)
+
+A new game starts at 08:00 on day 1, so the first rent falls due after 16 hours, not 24. The motel
+room ($40 a night) lets the players sleep from 20:00 until 05:00; they wake at 07:00 and the time
+in between runs on (rent, the shark, the printer). In co-op everyone has to be at the motel.
+A room lost to unpaid rent can be rented again. Debt with cars only: median day 8.0 (was 7.8).

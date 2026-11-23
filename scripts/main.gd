@@ -52,6 +52,8 @@ var _saved_hour := -1
 ## The stolen car this player is stripping, part after part, or "".
 var _working_car := ""
 var _print_panel: PrintPanel
+## Sun, sky and night lights, set from the simulation's clock.
+var day_cycle: DayCycle
 var overlay: CanvasLayer
 var _view_s := 0.0
 var _message := ""
@@ -101,6 +103,7 @@ func _ready() -> void:
 			_spawn_car(_new_car(slot))
 		_park_loaded_stolen_cars()
 		view = _sim_view()
+		day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -156,6 +159,8 @@ func act() -> void:
 			Net.request_op({op = "take_job"})
 	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Greybox.REACH:
 		Net.request_op({op = "deliver"})
+	elif _flat(at, Greybox.MOTEL_AT) <= Greybox.REACH:
+		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
 	elif _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
 		if view.fence_closed_until > view.minute:
 			_say("The fence won't deal with you until %s." % _clock(view.fence_closed_until))
@@ -234,6 +239,9 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if car != null and op.get("op") in ["strip", "strip_stop"] and car.get_meta("sim_id", -1) >= 0 \
 			and car.get_parent() == cars and car != seat.car:
 		target = {id = car.get_meta("sim_id"), place = _place_of(car)}
+	if op.get("op") == "sleep" and not _everyone_at_the_motel():
+		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
+		return
 	var cash_before := sim.state.dirty_cash
 	var job_before := sim.current_job()
 	var err := HustlerOps.apply(sim, op, target)
@@ -265,6 +273,10 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "Printing at %d%% quality: ready at %s." % [roundi(sim.state.batch.quality * 100), _clock(sim.state.batch.ready_at_minute)]})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
+		"rent_motel":
+			Net.tell(peer, {ev = "done", text = "Room rented: $%d a night. Sleep here from %02d:00." % [config.motel_rent_per_day, config.sleep_from_hour]})
+		"sleep":
+			_emit({ev = "done", text = "Slept till %02d:00. Day %d." % [config.wake_hour, sim.state.day() + 1]})
 		"take_job":
 			if sim.state.job_active:
 				var due := " Be there by %s." % _clock(sim.state.package_due) if sim.state.package_due >= 0 else ""
@@ -323,6 +335,16 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "The fence has had enough of you and walks off. He deals again at %s." % _clock(e.until)})
 			"job_failed":
 				_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
+
+
+## Host: sleeping skips everyone's time, so every player must be there.
+func _everyone_at_the_motel() -> bool:
+	if _flat(player.global_position, Greybox.MOTEL_AT) > Greybox.REACH * 2.0:
+		return false
+	for puppet: Dictionary in puppets.values():
+		if _flat((puppet.body as Node3D).global_position, Greybox.MOTEL_AT) > Greybox.REACH * 2.0:
+			return false
+	return true
 
 
 func _car_of_sim(id: int) -> Car:
@@ -428,7 +450,7 @@ func _sim_view() -> Dictionary:
 		stolen = s.stolen_cars.size(), has_garage = s.has_garage, lockpick = s.lockpick_level,
 		thefts_to_next = next_level - s.thefts if next_level != null else 0,
 		due = sim.installment_due(),
-		due_day = week_end + 1, has_printer = s.has_printer,
+		due_day = week_end + 1, has_printer = s.has_printer, has_motel_room = s.has_motel_room,
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
@@ -459,6 +481,7 @@ func load_snapshot(world: Dictionary) -> void:
 		_spawn_car(entry)
 	view = world.view
 	_show_printer()
+	day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 
 
 ## A change the host made (or a message only for us).
@@ -492,6 +515,7 @@ func apply_event(event: Dictionary) -> void:
 		"view":
 			view = event.view
 			_show_printer()
+			day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 		"refused":
 			_say("Can't: %s" % event.reason)
 			if event.op.get("op") == "strip" and event.op.get("car") == _working_car:
@@ -616,7 +640,8 @@ func _hud_text() -> String:
 		"Day %d  %s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute)],
 		"Dirty cash $%d   Debt $%d   Due by day %d: $%d" % [view.cash, view.debt, view.due_day, view.due],
 		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
-		"Parts $%d   Stolen cars waiting %d   Garage %s" % [view.parts, view.stolen, "yes" if view.has_garage else "no"],
+		"Parts $%d   Stolen cars waiting %d   Garage %s   Motel room %s" % [view.parts, view.stolen,
+			"yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
 	]
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
@@ -682,6 +707,9 @@ func _add_environment() -> void:
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
+	day_cycle = DayCycle.new()
+	add_child(day_cycle)
+	day_cycle.setup(GameClock.new(config.start_minute), env, sun)
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

@@ -228,3 +228,17 @@ func test_the_sharks_men_take_a_stolen_car_on_the_second_miss() -> void:
 	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the car is gone")
 	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "and its slot refilled")
 	assert_string_contains(main._message, "Missed payment 2")
+
+
+func test_sleeping_needs_every_player_at_the_motel() -> void:
+	main.sim.advance(13 * 60)
+	main.player.teleport(Greybox.MOTEL_AT + Vector3(0, 0.1, 1))
+	main.on_peer_state(2, Greybox.SPAWN, 0.0, "", Transform3D.IDENTITY)
+	var minute: int = main.sim.state.minute
+	main.host_op({op = "sleep"}, 1)
+	assert_eq(main.sim.state.minute, minute, "the guest is elsewhere")
+	main.on_peer_state(2, Greybox.MOTEL_AT, 0.0, "", Transform3D.IDENTITY)
+	main.host_op({op = "sleep"}, 1)
+	assert_eq(main.sim.state.minute % HustlerConfig.MINUTES_PER_DAY, 7 * 60)
+	await wait_physics_frames(2)
+	assert_almost_eq(main.day_cycle.clock.minutes, 7 * 60.0, 2.0, "the sun follows the simulation's clock")

@@ -30,6 +30,7 @@ static func new_game(p_config: HustlerConfig, seed: int) -> HustlerState:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	s.rng_state = rng.state
+	s.minute = p_config.start_minute
 	s.dirty_cash = p_config.starting_dirty_cash
 	s.debt_balance = p_config.starting_debt
 	s.lockpick_level = p_config.starting_lockpick_level
@@ -205,6 +206,27 @@ func rent_garage() -> String:
 	if not _try_pay(config.garage_rent_per_day):
 		return "Garage rent is $%d." % config.garage_rent_per_day
 	state.has_garage = true
+	return ""
+
+
+func rent_motel() -> String:
+	if state.has_motel_room:
+		return "You have a room already."
+	if not _try_pay(config.motel_rent_per_day):
+		return "A room is $%d a night." % config.motel_rent_per_day
+	state.has_motel_room = true
+	return ""
+
+
+## Sleeps through to the morning: time runs on (rent, the shark, the printer) while you sleep.
+func sleep() -> String:
+	if not state.has_motel_room:
+		return "No room: rent one first."
+	var hour := state.minute / 60 % 24
+	if hour < config.sleep_from_hour and hour >= config.sleep_until_hour:
+		return "Too early to sleep: come back after %02d:00." % config.sleep_from_hour
+	var of_day := state.minute % HustlerConfig.MINUTES_PER_DAY
+	advance(posmod(config.wake_hour * 60 - of_day, HustlerConfig.MINUTES_PER_DAY))
 	return ""
 
 

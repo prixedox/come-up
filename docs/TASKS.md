@@ -58,8 +58,8 @@ Counterfeit
 - [x] Printer visible in the garage once bought; its lamp burns while printing
 
 Motel and time
-- [ ] Motel room in the world (sim already charges $40/day): sleep to skip time, lose it if unpaid
-- [ ] Day/night lighting from the sim clock
+- [x] Motel room in the world: rent it, sleep 20:00–05:00 to 07:00 (everyone at the motel in co-op), lost if unpaid
+- [x] Day/night lighting from the sim clock (engine DayCycle); a new game starts at 08:00
 
 Fixer (tutorial)
 - [x] One fixer NPC who gives the first jobs and teaches each verb

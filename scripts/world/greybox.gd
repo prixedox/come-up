@@ -14,6 +14,7 @@ const GARAGE_AT := Vector3(-30, 0, -30)
 const FENCE_AT := Vector3(34, 0, -22)
 const SHARK_AT := Vector3(10, 0, -30)
 const FIXER_AT := Vector3(-8, 0, -38)
+const MOTEL_AT := Vector3(-60, 0, -13)
 ## Package drops, taken in turn: the n-th job delivers to DROPS[n % DROPS.size()].
 const DROPS: Array[Vector3] = [Vector3(66, 0, -62), Vector3(-68, 0, 60), Vector3(64, 0, 58)]
 ## Where cars stolen before a save are parked again on loading, one after another along z.
@@ -49,6 +50,7 @@ static func build() -> Node3D:
 	var shark := BodyMesh.build(3)
 	shark.position = SHARK_AT + Vector3(0, 0, -1.5)
 	root.add_child(shark)
+	_mark(root, MOTEL_AT, "MOTEL")
 	_mark(root, FIXER_AT, "FIXER")
 	var fixer := BodyMesh.build(11)
 	fixer.position = FIXER_AT + Vector3(0, 0, -1.5)

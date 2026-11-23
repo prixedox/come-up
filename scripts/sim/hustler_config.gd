@@ -10,6 +10,12 @@ const DAYS_PER_WEEK := 7
 ## 1 in-game day = 24 real minutes, so one real minute is one in-game hour.
 const GAME_MINUTES_PER_REAL_MINUTE := 60
 
+## A new game starts at 08:00 on day 1.
+var start_minute := 8 * 60
+## Sleeping at the motel: allowed from evening until early morning, and wakes at morning.
+var sleep_from_hour := 20
+var sleep_until_hour := 5
+var wake_hour := 7
 var starting_dirty_cash := 200
 var starting_debt := 5000
 var weekly_installment := 1000

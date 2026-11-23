@@ -364,3 +364,26 @@ func test_unpaid_rent_is_announced() -> void:
 	var sim := _sim(0)
 	sim.advance(DAY)
 	assert_eq(sim.events[0], {ev = "rent_unpaid", what = "motel room"})
+
+
+func test_sleep_at_night_wakes_in_the_morning_and_time_runs_on() -> void:
+	var sim := _sim()
+	assert_eq(sim.state.minute, 8 * 60, "a new game starts at 08:00")
+	assert_ne(sim.sleep(), "", "too early")
+	sim.advance(13 * 60)
+	assert_eq(sim.sleep(), "")
+	assert_eq(sim.state.minute, DAY + 7 * 60, "07:00 next day")
+	assert_eq(sim.state.dirty_cash, 200 - 40, "a night's rent was paid while asleep")
+
+
+func test_a_lost_room_can_be_rented_again() -> void:
+	var sim := _sim(0)
+	sim.advance(DAY)
+	assert_false(sim.state.has_motel_room)
+	sim.advance(13 * 60)
+	assert_ne(sim.sleep(), "", "no room")
+	assert_ne(sim.rent_motel(), "", "no money")
+	sim.state.dirty_cash = 100
+	assert_eq(sim.rent_motel(), "")
+	assert_eq(sim.state.dirty_cash, 60)
+	assert_ne(sim.rent_motel(), "", "already rented")

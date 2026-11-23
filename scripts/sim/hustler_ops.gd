@@ -14,7 +14,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "strip_stop", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver",
+	"take_job", "deliver", "rent_motel", "sleep",
 ]
 
 
@@ -73,6 +73,10 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.start_print_batch(float(quality))
 		"take_job":
 			return sim.take_job()
+		"rent_motel":
+			return sim.rent_motel()
+		"sleep":
+			return sim.sleep()
 		"deliver":
 			return sim.deliver()
 		_:
