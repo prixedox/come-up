@@ -13,6 +13,7 @@ balance report. Stealing cars trains lockpicking: 5 thefts reach the mid-tier ca
 
 - [Design](docs/DESIGN.md) — pitch, pillars, layers, rackets, systems, roadmap
 - [Economy](docs/ECONOMY.md) — Hustler layer numbers (first pass)
+- [Tasks](docs/TASKS.md) — milestones and the work under each
 - [Architecture](docs/ARCHITECTURE.md) — simulation vs presentation, networking, saves, folder layout
 - [Setup](docs/SETUP.md) — tools, licences, packages needed for development
 

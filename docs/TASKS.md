@@ -1,0 +1,120 @@
+# Tasks
+
+Working list from the design (DESIGN.md roadmap) and the economy (ECONOMY.md). Tick items as they land;
+add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` needs a decision from Martin.
+
+## Overview
+
+| # | Milestone | Goal | State |
+|---|---|---|---|
+| 1 | Finish the prototype | Greybox loop playable by 2 people over the network, felt by hand | Nearly done |
+| 2 | Hustler, playable start to end | 0–5 h: from the debt to a paid-off shark, garage and printer | Started |
+| 3 | Heat v1 | The city reacts to theft: police notice, chase, raid | Not started |
+| 4 | First district | Replace the greybox with one procedural district | Not started |
+| 5 | Early Operator | First workers and a front business: the bridge to running things | Not started |
+| 6 | Vertical slice playtest | "Is it fun for 3 h?" with real players | Not started |
+| 7 | Look and feel | Toon shading, audio, UI that isn't a debug label | Not started |
+| 8 | Engine requests | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
+
+Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
+
+---
+
+## 1. Finish the prototype
+
+- [x] Greybox block, parked cars, fence, garage, loan shark
+- [x] Steal (E), strip (F), sell parts (F)
+- [x] Host-authoritative co-op, up to 4 players over ENet
+- [x] Hustler simulation with unit tests and a balance report (`tools/balance.gd`)
+- [x] Save and load, unreadable saves kept aside
+- [x] Lockpicking learned by stealing
+- [x] Counterfeit printer in the garage (fixed quality)
+- [x] Modern cars (CityCars) with tiers
+- [ ] Hand playtest solo: one full in-game week, note what is boring or confusing
+- [ ] Hand playtest co-op on two machines (host + `--join`), including join mid-game and leave
+- [ ] Check new car handling (weights and speeds changed; the coupe is much faster)
+- [ ] Integration test runs the game with two real peers in one process, if Net allows it
+- [?] Printer at worst quality pays back in 4.0 h, target ~2 h: raise the floor price, or accept it as the cost of skipping the minigame
+
+## 2. Hustler, playable start to end
+
+Debt and shark
+- [ ] Shark escalation on missed payments: warning call, beating (lose cash/time), car taken (ECONOMY.md)
+- [ ] Shark phone message before each installment is due
+- [ ] Win state for the layer: debt cleared, garage rented, printer running; show it
+
+Chop shop
+- [ ] Alley stripping before the garage: slower and more heat, not only less value
+- [ ] Stripping takes time (~3 real min) with the player at the car, not one key press
+- [ ] Haggling minigame at the fence (sim already takes -1..1)
+- [ ] Garage holds 2 stolen cars; parking a third refused or left outside
+- [ ] Hacking tool: where to buy it, price, then premium cars become stealable
+- [ ] Re-VIN a car to sell it whole (DESIGN.md hands-on list); needs a price and a buyer
+
+Counterfeit
+- [ ] Print minigame: paper, drying, aging set the quality (replaces fixed 0.5)
+- [ ] A finished batch tells the player (message or phone), even when far away
+- [ ] Printer visible in the garage once bought
+
+Motel and time
+- [ ] Motel room in the world (sim already charges $40/day): sleep to skip time, lose it if unpaid
+- [ ] Day/night lighting from the sim clock
+
+Fixer (tutorial)
+- [ ] One fixer NPC who gives the first jobs and teaches each verb
+- [ ] Package runs: pick up, drive, deliver, paid on arrival
+- [ ] Job list data (content as data, like CityCars)
+
+## 3. Heat v1
+
+- [ ] Heat in the sim, per player and per district, decaying over time
+- [ ] Heat per theft by tier (low/medium/high, ECONOMY.md), more in the alley
+- [ ] Witnesses: a theft seen by a pedestrian adds more
+- [ ] Police from the engine (`police/`, `wanted.gd`) chase at high heat; losing them clears the chase
+- [ ] Investigation steps: rumour → surveillance → informant → raid (raid can take the garage's cars)
+- [ ] Lower heat: lie low, bribe (later: scapegoat)
+- [ ] HUD shows heat
+- [ ] Balance report includes heat
+
+## 4. First district
+
+- [ ] Procedural district from the engine's city tools instead of the greybox
+- [ ] Places from data: fence, shark, garage, motel, fixer, printer shop
+- [ ] Parked cars spread over streets, mix by neighbourhood (rich streets park premium cars)
+- [ ] Pedestrians (engine population)
+- [ ] Save holds where stolen cars were left
+- [?] AI traffic: DESIGN.md cuts it from the prototype; decide for the slice
+
+## 5. Early Operator
+
+- [ ] Crew data: skill, loyalty, greed, nerve, record
+- [ ] Hire the first worker ($100/day + cut) to steal or strip at ~60% of the player's rate
+- [ ] Worker events: caught, steals from you, wants a raise
+- [ ] Clean vs dirty cash in the sim and HUD
+- [ ] First front (car wash or laundromat) with a daily laundering capacity
+- [ ] Hustler → Operator handover moment (layer change is the pitch)
+- [ ] Balance: player doing a job personally always earns more (pillar 1)
+
+## 6. Vertical slice playtest
+
+- [ ] Build exports for Linux and Windows
+- [ ] Short how-to-play sheet for testers
+- [ ] Session log written by the game (money per hour, deaths, time per activity)
+- [ ] 3 playtests of 3 h, notes in docs/
+- [ ] Rebalance from the logs and notes
+
+## 7. Look and feel
+
+- [ ] Toon/comic shading, bold colours (DESIGN.md tech; distinct from Schedule I)
+- [ ] Real HUD: cash, debt, due date, phone messages (replace the debug Label)
+- [ ] Phone UI for messages and jobs
+- [ ] Sounds for lockpick, strip, sale, printer
+- [ ] Interaction prompts near the fence, shark, garage and cars ("F: sell")
+
+## 8. Engine requests
+
+- [x] Car registry and modern looks (CarSpecs.register, body bumpers, slim lamps, modern paint)
+- [ ] Finger bones for MakeHuman people, when Come Up holds things (steering wheel first)
+- [ ] Modern car silhouette (SUV / hatch shapes beyond the 1980s box), if the cars still look retro after the art pass
+- [ ] Move the "act" key to InputBindings.register
+- [?] First person in Come Up: design says third-person; the engine supports a V toggle
