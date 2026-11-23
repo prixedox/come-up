@@ -222,8 +222,8 @@ func act() -> void:
 		elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH:
 			_work_printer()
 		else:
-			_say("Nothing to do here. The fixer has work (F); steal a car (E), strip it (F), sell parts and "
-				+ "fake cash at the fence (F), pay the loan shark (F), print fake cash in the garage (F).")
+			_say("Nothing to do here. The fixer has work (F). Pick a car's lock (E), strip it (F) or re-VIN it in "
+				+ "the garage (R), sell at the fence (F, R to haggle), print in the garage (F), pay the shark (F).")
 
 
 ## R: at the fence push his offer up, at the risk of him walking off; at the fixer buy the

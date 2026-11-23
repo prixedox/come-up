@@ -62,6 +62,11 @@ Motel and time
 - [x] Motel room in the world: rent it, sleep 20:00–05:00 to 07:00 (everyone at the motel in co-op), lost if unpaid
 - [x] Day/night lighting from the sim clock (engine DayCycle); a new game starts at 08:00
 
+Milestone check (plans/2-hustler.md "Done when")
+- [x] Every verb has a hands-on step: lockpick, strip (stay by the car), haggle, print, hack
+- [x] Balance report covers haggling, alley, print quality, hacking tool, re-VIN, the fixer, and passes
+- [ ] A new player, with no help, pays the debt by day ~10 in a playtest (needs a tester)
+
 Fixer (tutorial)
 - [x] One fixer NPC who gives the first jobs and teaches each verb
 - [x] Package runs: the fixer hands the package, deliver to a drop before the deadline, paid on arrival; once a day after the tutorial

@@ -3,11 +3,13 @@
 Co-op (1–4 players) crime empire game in a modern city. Start as a nobody with a stolen car and a debt,
 end up running the city. Automation promotes the player to a new layer of play instead of replacing them.
 
-Status: Phase 1 prototype. A greybox block where up to four players steal parked cars (E), strip them and sell
-the parts (F), print fake cash in the rented garage (F there, after buying the printer) and sell it to
-the fence too, and pay off the loan shark (F), on top of the Hustler-layer simulation (GDScript) with tests and a
-balance report. Stealing cars trains lockpicking: 5 thefts reach the mid-tier cars. The host's game is saved to
-`user://save.json` after every change and each in-game hour, and loaded on start.
+Status: Phase 2, the Hustler layer playable start to end in a greybox block, for up to four players. A fixer
+teaches each verb with paid jobs and package runs. Pick a car's lock (E) and take it, or hack a premium one
+with his tool; strip it part by part (F, faster and full value on the rented garage's floor) or give it a
+new VIN (R) and sell it whole at the dealer; haggle the parts away at the fence (F, R to push). Print fake
+cash in the garage through a short minigame. Pay off the loan shark before his men come, sleep at the
+motel, and win the layer with the debt paid, the garage rented and a printer running. The host's game is
+saved to `user://save.json` after every change and each in-game hour, and loaded on start.
 
 ## Docs
 
