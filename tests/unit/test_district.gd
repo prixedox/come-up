@@ -20,21 +20,29 @@ func test_every_address_is_somewhere_a_player_can_stand() -> void:
 		assert_true(l.is_walkable(_flat(named[name])), "%s at %s is in a building or on a road" % [name, named[name]])
 
 
-## The garage shell, the printer and parked stolen cars are Come Up's own, not in the layout, so
-## nothing the layout builds may stand where they go.
-func test_the_garage_and_its_yard_are_clear_of_buildings_and_props() -> void:
+func test_the_garage_floor_is_inside_the_workshop_and_its_door_opens_onto_the_mark() -> void:
 	var l := District.layout()
 	var p := District.places()
-	var keep_clear: Array[Rect2] = [p.garage_floor.grow(1.0)]
+	var workshop: Dictionary = l.buildings.filter(func(b: Dictionary) -> bool: return b.kind == &"workshop")[0]
+	assert_true(workshop.rect.encloses(p.garage_floor), "the floor is inside the workshop")
+	assert_almost_eq(_flat(p.garage).x, workshop.rect.end.x - 0.8 - ModernBuilder.ROLLER_DOOR.x / 2.0, 0.01,
+		"the mark is in front of the roller door")
+	assert_lt(_flat(p.printer.origin).distance_to(Vector2(p.garage.x, p.garage_floor.end.y)), 3.0, "the printer is at the back")
+	assert_true(p.in_garage(p.printer.origin))
+
+
+## Stolen cars parked again from an old save are Come Up's own, not in the layout, so nothing
+## the layout builds may stand where they go.
+func test_the_stolen_parking_is_clear_of_buildings_and_props() -> void:
+	var l := District.layout()
+	var p := District.places()
 	for xform in p.stolen_parking:
-		keep_clear.append(Rect2(_flat(xform.origin) - Vector2(1.5, 2.5), Vector2(3, 5)))
-	for rect in keep_clear:
+		var rect := Rect2(_flat(xform.origin) - Vector2(1.5, 2.5), Vector2(3, 5))
 		for f: Dictionary in l.footprints():
 			assert_false(rect.intersects(f.rect), "%s overlaps %s" % [rect, f.name])
 		for prop: Dictionary in l.props:
 			assert_false(rect.grow(0.5).has_point(prop.pos), "%s at %s is in %s" % [prop.kind, prop.pos, rect])
-		assert_true(p.in_garage(Vector3(rect.get_center().x, 0, rect.get_center().y)) == (rect == keep_clear[0]),
-			"only the garage floor counts as in the garage")
+		assert_false(p.in_garage(xform.origin))
 
 
 func test_street_slots_are_on_the_road_and_apart() -> void:

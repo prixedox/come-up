@@ -58,6 +58,7 @@ static func build() -> Node3D:
 	for x in [-60.0, -40.0, 40.0, 60.0]:
 		_box(root, Vector3(x, 6, -24), Vector3(14, 12, 14), _WALL)
 		_box(root, Vector3(x, 5, 26), Vector3(14, 10, 14), _WALL)
+	HustleDressing.garage_shell(root, places())
 	HustleDressing.add(root, places())
 	return root
 

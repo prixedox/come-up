@@ -1,8 +1,7 @@
 class_name HustleDressing
 extends RefCounted
-## What every Come Up world adds over its streets and buildings: the open-fronted garage around
-## its floor, the yellow marks where F does something, the fence, the shark and the fixer standing
-## at theirs, and the printer's model. Placed from a Places, so the greybox and the district share it.
+## What every Come Up world adds over its streets and buildings: the yellow marks where F does something, the fence, the shark and the fixer standing
+## at theirs, and the printer's model; and a plain garage shell for a world without a workshop. Placed from a Places, so the greybox and the district share it.
 
 const GARAGE_COLOUR := Color("5c6b7a")
 const MARK_COLOUR := Color("e2b93b")
@@ -11,7 +10,6 @@ const GARAGE_HEIGHT := 4.0
 
 
 static func add(root: Node3D, places: Places) -> void:
-	_garage(root, places)
 	mark(root, places.garage, "GARAGE")
 	mark(root, places.fence, "FENCE")
 	mark(root, places.shark, "LOAN SHARK")
@@ -26,8 +24,9 @@ static func add(root: Node3D, places: Places) -> void:
 		body.position = person[0] + Vector3(0, 0, -1.5)
 
 
-## Three walls and a roof around the garage floor, open on the side facing the garage's mark.
-static func _garage(root: Node3D, places: Places) -> void:
+## Three walls and a roof around the garage floor, open on the side facing the garage's mark: for
+## a world with no garage building of its own.
+static func garage_shell(root: Node3D, places: Places) -> void:
 	var floor := places.garage_floor
 	var door := Vector2(places.garage.x, places.garage.z)
 	var centre := floor.get_center()

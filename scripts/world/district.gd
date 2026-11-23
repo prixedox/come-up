@@ -2,9 +2,10 @@ class_name District
 extends RefCounted
 ## The first district Come Up is played in: 400 × 400 m of a European city. A main road runs
 ## east to west through the middle and an avenue north to south, with side streets between,
-## and perimeter blocks of plastered rows line them. South of the main road, west of the avenue,
-## is the hustler's corner: the rented garage and the fence's scrapyard. East of the avenue are
-## the square where the fixer waits, the pub the shark drinks in, the motel, and the car dealer.
+## and modern perimeter blocks line the main road and the avenue, older plastered rows the side
+## streets. South of the main road, west of the avenue, is the hustler's corner: the workshop
+## rented as the garage, a car wash and the fence's scrapyard. East of the avenue are the square
+## where the fixer waits, the pub the shark drinks in, the motel, and the car dealer.
 ## Package drops are in the parks at three corners.
 
 const SIZE := 400.0
@@ -21,14 +22,26 @@ const COLUMNS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 191), Vector2(2
 const BANDS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 190), Vector2(210, 312.5), Vector2(327.5, 394)]
 ## Cells that are parks with a package drop in the middle, and those built specially below.
 const PARKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(3, 0), Vector2i(0, 3)]
+## Modern perimeter blocks and the street their front faces; other cells get rows of houses.
+const MODERN := {
+	Vector2i(1, 1): Vector2(0, 1), Vector2i(2, 1): Vector2(0, 1),
+	Vector2i(1, 0): Vector2(1, 0), Vector2i(2, 0): Vector2(-1, 0),
+	Vector2i(1, 3): Vector2(1, 0), Vector2i(2, 3): Vector2(-1, 0),
+}
 const SPECIAL: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)]
 
-const GARAGE_FLOOR := Rect2(116, 216, 8, 10)
-const GARAGE_YARD := Rect2(104, 210, 40, 22)
+## The workshop rented as the garage, its roller door on the main road side (-Z).
+const WORKSHOP := Rect2(112, 213, 11, 12)
+## Inside the workshop's walls, where a car is worked on "in the garage".
+const GARAGE_FLOOR := Rect2(112.5, 213.5, 10, 11)
+const GARAGE_YARD := Rect2(106, 210, 40, 22)
+const CAR_WASH := Rect2(90, 214, 14, 9)
 const SCRAPYARD := Rect2(150, 226, 38, 40)
 const SQUARE := Rect2(212, 212, 56, 44)
 const PUB := Rect2(272, 214, 34, 14)
-const MOTEL := Rect2(220, 270, 60, 12)
+## The motel faces the square (-Z).
+const MOTEL := Rect2(220, 262, 40, 12)
+## The dealer's showroom faces its lot (+Z).
 const SHOWROOM := Rect2(335, 212, 40, 12)
 const DEALER_LOT := Rect2(332, 234, 56, 40)
 ## The unmarked police car stands at the kerb across the main road from the garage.
@@ -74,12 +87,12 @@ static func build() -> Node3D:
 static func _make_places() -> Places:
 	var p := Places.new()
 	p.spawn = Vector3(108, 0.5, 211)
-	p.garage = Vector3(GARAGE_FLOOR.get_center().x, 0, GARAGE_FLOOR.position.y)
+	p.garage = Vector3(_roller_door_x(), 0, WORKSHOP.position.y - 1.5)
 	p.garage_floor = GARAGE_FLOOR
-	p.fence = Vector3(160, 0, SCRAPYARD.position.y - 4)
+	p.fence = Vector3(SCRAPYARD.get_center().x, 0, SCRAPYARD.position.y - 4)
 	p.fixer = Vector3(SQUARE.get_center().x - 2, 0, SQUARE.get_center().y)
 	p.shark = Vector3(PUB.get_center().x, 0, PUB.end.y + 4)
-	p.motel = Vector3(MOTEL.get_center().x, 0, MOTEL.end.y + 4)
+	p.motel = Vector3(MOTEL.get_center().x, 0, MOTEL.position.y - 3)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:
@@ -92,7 +105,7 @@ static func _make_places() -> Places:
 	for i in 8:
 		var at := Vector3(128 + 3.5 * (i % 4), 0.6, 214 + 10 * floori(i / 4.0))
 		p.stolen_parking.append(Transform3D(Basis.IDENTITY, at))
-	p.printer = Transform3D(Basis(Vector3.UP, PI), Vector3(GARAGE_FLOOR.end.x - 1.4, 0, GARAGE_FLOOR.end.y - 0.8))
+	p.printer = Transform3D(Basis(Vector3.UP, PI), Vector3(_roller_door_x() + 1.0, 0, GARAGE_FLOOR.end.y - 0.8))
 	p.unmarked = Transform3D(Basis(Vector3.UP, -EAST_YAW), UNMARKED_AT)
 	return p
 
@@ -111,6 +124,12 @@ static func _kerb(p: Places, along_x: bool, at: float, span: Vector2, offset: fl
 				p.slots.append(Transform3D(Basis(Vector3.UP, yaw), pos))
 				p.slot_mix.append(PackedFloat32Array(mix))
 			d += gap
+
+
+## World x of the workshop's roller door: ModernBuilder puts it near the left end as seen from
+## the street, which for a front facing -Z is the east end.
+static func _roller_door_x() -> float:
+	return WORKSHOP.end.x - 0.8 - ModernBuilder.ROLLER_DOOR.x / 2.0
 
 
 ## Every crossing in the district is at 80, 200 or 320 along either axis.
@@ -142,6 +161,8 @@ static func _make_layout() -> EstateLayout:
 			var cell := Vector2i(c, b)
 			if cell in PARKS:
 				_park(l, _cell(cell), rng)
+			elif MODERN.has(cell):
+				_modern_block(l, _cell(cell), MODERN[cell], rng)
 			elif not cell in SPECIAL:
 				_block(l, _cell(cell), rng)
 	_industry(l)
@@ -163,6 +184,12 @@ static func _block(l: EstateLayout, r: Rect2, rng: RandomNumberGenerator) -> voi
 	for i in 6:
 		var at := Vector2(rng.randf_range(r.position.x + 16, r.end.x - 16), rng.randf_range(r.position.y + 16, r.end.y - 16))
 		LayoutKit.place(l, &"tree", at, rng.randf() * TAU, 2.0, rng.randi())
+
+
+## One perimeter block filling city block `r`, its paved courtyard inside.
+static func _modern_block(l: EstateLayout, r: Rect2, front: Vector2, rng: RandomNumberGenerator) -> void:
+	l.buildings.append({kind = &"modern_block", rect = r, front = front, floors = rng.randi_range(5, 7), seed = rng.randi()})
+	l.areas.append({rect = r.grow(-ModernBuilder.WING), surface = &"concrete"})
 
 
 ## A row of houses filling up to `length` from `corner` (the footprint's low X, low Z corner),
@@ -210,20 +237,14 @@ static func _industry(l: EstateLayout) -> void:
 	l.buildings.append({kind = &"warehouse", rect = Rect2(r.position.x + 4, r.position.y + 48, 54, 36), height = 10.0, seed = 5, front = Vector2(1, 0), roof = &"saw", sign = -1})
 
 
-## The garage's yard off the main road and the fence's scrapyard behind its chain-link, the
-## block's other sides lined with houses.
+## The workshop and car wash on a yard off the main road and the fence's scrapyard behind them,
+## the block's other sides lined with houses.
 static func _hustlers_corner(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	var r := _cell(Vector2i(1, 2))
 	l.areas.append({rect = GARAGE_YARD, surface = &"concrete"})
-	l.areas.append({rect = SCRAPYARD, surface = &"gravel"})
-	var gate := Vector2(places().fence.x, SCRAPYARD.position.y)
-	LayoutKit.add_fence(l, SCRAPYARD.position, Vector2(SCRAPYARD.end.x, SCRAPYARD.position.y), false, 0.2, gate, 4.0)
-	LayoutKit.add_fence(l, Vector2(SCRAPYARD.end.x, SCRAPYARD.position.y), SCRAPYARD.end, false, 0.2)
-	LayoutKit.add_fence(l, SCRAPYARD.end, Vector2(SCRAPYARD.position.x, SCRAPYARD.end.y), false, 0.2)
-	LayoutKit.add_fence(l, Vector2(SCRAPYARD.position.x, SCRAPYARD.end.y), SCRAPYARD.position, false, 0.2)
-	for i in 8:
-		var at := Vector2(rng.randf_range(SCRAPYARD.position.x + 4, SCRAPYARD.end.x - 4), rng.randf_range(SCRAPYARD.position.y + 8, SCRAPYARD.end.y - 4))
-		LayoutKit.place(l, &"scrap", at, rng.randf() * TAU, 1.0, rng.randi())
+	l.buildings.append({kind = &"workshop", rect = WORKSHOP, front = Vector2(0, -1), seed = 1})
+	l.buildings.append({kind = &"car_wash", rect = CAR_WASH, front = Vector2(0, -1), seed = 2})
+	l.buildings.append({kind = &"scrapyard", rect = SCRAPYARD, front = Vector2(0, -1), seed = 3})
 	_row(l, Vector2(r.position.x, r.end.y - ROW_DEPTH), r.size.x, Vector2(0, 1), rng)
 	_row(l, Vector2(r.position.x, GARAGE_YARD.end.y + 4), r.end.y - ROW_DEPTH - GARAGE_YARD.end.y - 5, Vector2(-1, 0), rng)
 
@@ -234,7 +255,7 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	var r := _cell(Vector2i(2, 2))
 	l.areas.append({rect = SQUARE, surface = &"cobble"})
 	l.buildings.append({kind = &"pub", rect = PUB, height = 7.0, seed = 2})
-	l.buildings.append({kind = &"shop", rect = MOTEL, height = 8.0, seed = 4})
+	l.buildings.append({kind = &"motel", rect = MOTEL, front = Vector2(0, -1), seed = 4})
 	for i in 6:
 		var at := Vector2(SQUARE.position.x + 6 + i * 9, SQUARE.end.y - 3)
 		LayoutKit.place(l, &"tree", at, rng.randf() * TAU, 1.5, rng.randi())
@@ -246,6 +267,6 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 ## The dealer's showroom on the main road with its lot of cars for sale behind it.
 static func _dealer(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	var r := _cell(Vector2i(3, 2))
-	l.buildings.append({kind = &"shop", rect = SHOWROOM, height = 6.0, seed = 6})
+	l.buildings.append({kind = &"car_dealer", rect = SHOWROOM, front = Vector2(0, 1), seed = 6})
 	l.parking.append(DEALER_LOT)
 	_row(l, Vector2(r.position.x, r.end.y - ROW_DEPTH), r.size.x, Vector2(0, 1), rng)

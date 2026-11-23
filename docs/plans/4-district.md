@@ -53,7 +53,8 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
 
 ### 4.8 Performance pass
 - 2026-11-23: 32 townspeople cost ~0.45 ms each per frame headless (engine `Pedestrian`, same with engine bodies);
-  reported to the engine session. `tools/coop_check.sh` pauses them until fixed.
+  reported to the engine session. Engine 0b774e9 cut it to ~10 ms for the crowd here (shared, loaded
+  machine); what is left is walker physics, ~35 us each. The engine offers a physics LOD for far walkers if needed.
 - Profile with 4 players, rain, night. Watch body animation (see the gait-clip cache bug, 2026-11-23),
   car count, shadow casters.
 

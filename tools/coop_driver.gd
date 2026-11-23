@@ -40,9 +40,6 @@ func _run() -> void:
 	main.save_path = SAVE
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
-	# shortcut: townspeople are each player's own and not what this checks, and they cost ~0.45 ms
-	# each per frame (reported to the engine 2026-11-23), slowing the wall-clock waits; unpause once fixed.
-	main.population.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().physics_frame
 	match role:
 		"host":
