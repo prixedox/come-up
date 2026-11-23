@@ -25,6 +25,8 @@ const PEOPLE: Array[PackedScene] = [
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R}
 ## Seconds of fiddling with a premium car's lock before it opens.
 const HACK_S := 8.0
+## Cars parked again from a save are put down this high and settle onto their wheels.
+const PUT_DOWN_Y := 0.6
 const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
 
 var config := HustlerConfig.new()
@@ -118,9 +120,9 @@ func _ready() -> void:
 	if Net.is_host_or_offline():
 		_rng.seed = Time.get_ticks_usec()
 		sim = HustlerSim.new(config, _load_or_new_game())
-		for slot in places.slots.size():
-			_spawn_car(_new_car(slot))
 		_park_loaded_stolen_cars()
+		for slot in places.slots.size():
+			_fill_slot(slot)
 		view = _sim_view()
 		day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 	if DisplayServer.get_name() != "headless":
@@ -531,6 +533,7 @@ func _place_of(car: Car) -> HustlerSim.Place:
 ## leaves the last good save.
 func save() -> void:
 	_saved_hour = sim.state.minute / 60
+	_note_where_stolen_cars_are()
 	var temp := save_path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
@@ -565,17 +568,44 @@ func _load_or_new_game() -> HustlerState:
 	return HustlerSim.new_game(config, _rng.randi())
 
 
-## Cars stolen but not yet stripped when the game was saved, parked by the garage.
+## Cars stolen but not yet stripped when the game was saved, where they were left; a save from
+## before cars were tracked parks them by the garage.
 func _park_loaded_stolen_cars() -> void:
 	for i in sim.state.stolen_cars.size():
 		var stolen: Dictionary = sim.state.stolen_cars[i]
 		# Work in progress stops with the game: the player has to be back at the car.
 		stolen.working_until = -1
 		_next_car += 1
-		_spawn_car({name = "Car%d" % _next_car, kind = KIND_OF_TIER[stolen.tier], seed = _rng.randi() % 100000, slot = -1,
-			# shortcut: past the last spot cars stack on the first ones again; fine for the few a save holds.
-			xform = places.stolen_parking[i % places.stolen_parking.size()], stolen = true, sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false,
-			revinned = stolen.revinned})
+		var at: Array = stolen.at
+		# shortcut: past the last spot by the garage cars stack on the first ones again; fine for old saves.
+		var xform := places.stolen_parking[i % places.stolen_parking.size()] if at.is_empty() \
+			else Transform3D(Basis(Vector3.UP, at[2]), Vector3(at[0], PUT_DOWN_Y, at[1]))
+		_spawn_car({name = "Car%d" % _next_car, kind = StringName(stolen.kind) if stolen.kind != "" else KIND_OF_TIER[stolen.tier],
+			seed = stolen.seed if stolen.kind != "" else _rng.randi() % 100000, slot = -1, xform = xform, stolen = true,
+			sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false, revinned = stolen.revinned})
+
+
+## A street car for `slot`, unless a stolen car was left standing in it: that car takes the slot
+## over, so stripping it refills the slot as it would have.
+func _fill_slot(slot: int) -> void:
+	var spot := places.slots[slot].origin
+	for car: Car in cars.get_children():
+		if car.has_meta("stolen") and car.get_meta("slot") < 0 and _flat(car.global_position, spot) < EstateLayout.PARKED_MIN_GAP / 2.0:
+			car.set_meta("slot", slot)
+			return
+	_spawn_car(_new_car(slot))
+
+
+## Host: copies where every stolen car stands into the simulation, so the save keeps it.
+func _note_where_stolen_cars_are() -> void:
+	for car: Car in cars.get_children() + driven.get_children():
+		var stolen := sim.stolen_car(car.get_meta("sim_id", -1))
+		if stolen.is_empty():
+			continue
+		var at := car.global_position
+		# Snapped so the numbers survive the save's short JSON floats unchanged.
+		stolen.merge({kind = String(car.kind), seed = car.get_meta("seed"),
+			at = [snappedf(at.x, 0.01), snappedf(at.z, 0.01), snappedf(car.global_rotation.y, 0.001)]}, true)
 
 
 ## Host: the world as it is now, for a guest who just joined.

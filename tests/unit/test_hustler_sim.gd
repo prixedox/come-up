@@ -223,6 +223,32 @@ func test_a_damaged_save_is_refused_not_half_loaded() -> void:
 	assert_push_error_count(7)
 
 
+func test_a_stolen_car_keeps_where_it_was_left_and_a_bad_spot_is_refused() -> void:
+	var sim := _sim()
+	sim.steal_car(Tier.JUNKER)
+	sim.state.stolen_cars[0].merge({kind = "estate", seed = 412, at = [10.5, -3.0, 1.2]}, true)
+	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
+	assert_eq(copy.stolen_cars[0].at, [10.5, -3.0, 1.2])
+	assert_eq([copy.stolen_cars[0].kind, copy.stolen_cars[0].seed], ["estate", 412])
+	for bad: Dictionary in [{at = [1.0, 2.0]}, {at = ["x", 0, 0]}, {kind = "tank"}, {seed = "red"}]:
+		var d := sim.state.to_dict()
+		d.stolen_cars[0].merge(bad, true)
+		assert_null(HustlerState.from_dict(d), str(bad))
+	assert_push_error_count(4)
+
+
+func test_a_version_7_save_parks_its_stolen_cars_by_the_garage() -> void:
+	var sim := _sim()
+	assert_eq(sim.steal_car(Tier.JUNKER), "")
+	var d := sim.state.to_dict()
+	d.version = 7
+	for key in ["kind", "seed", "at"]:
+		d.stolen_cars[0].erase(key)
+	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
+	assert_not_null(s)
+	assert_eq([s.stolen_cars[0].kind, s.stolen_cars[0].at], ["", []], "nowhere known: Main parks it by the garage")
+
+
 func test_the_fixer_pays_for_each_job_in_order() -> void:
 	var sim := _sim(0)
 	assert_eq(sim.job_event("steal"), 0, "no job taken yet")

@@ -72,7 +72,7 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 	if car.needs_hacking_tool and not state.has_hacking_tool:
 		return "Needs a hacking tool."
 	state.stolen_cars.append({id = state.next_car_id, tier = tier, value = _roll(car.min_part_value, car.max_part_value),
-		parts_off = 0, working_until = -1, place = Place.ALLEY, work = "strip", revinned = false})
+		parts_off = 0, working_until = -1, place = Place.ALLEY, work = "strip", revinned = false, kind = "", seed = 0, at = []})
 	state.next_car_id += 1
 	state.thefts += 1
 	var heat: int = config.heat_per_theft[tier]

@@ -140,6 +140,41 @@ func test_a_saved_game_comes_back_with_its_stolen_car() -> void:
 	assert_eq(again.cars.get_child_count(), again.places.slots.size(), "without filling a street slot")
 
 
+func test_a_stolen_car_comes_back_where_it_was_left() -> void:
+	var car := _junker()
+	var slot: int = car.get_meta("slot")
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	var left := Transform3D(Basis(Vector3.UP, 0.7), Vector3(12, 0.6, -12))
+	car.global_transform = left
+	await wait_physics_frames(30)
+	main.save()
+	var kind := car.kind
+	var seed: int = car.get_meta("seed")
+	# Gone first, so its cars don't stand in the reloaded ones' way.
+	main.free()
+	var again: Main = await _boot()
+	await wait_physics_frames(30)
+	var stolen: Array = again.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen"))
+	assert_eq(stolen.size(), 1)
+	var back: Car = stolen[0]
+	assert_lt(Main._flat(back.global_position, left.origin), 0.5, "parked where it was left")
+	assert_almost_eq(back.global_rotation.y, 0.7, 0.05, "facing the same way")
+	assert_eq([back.kind, back.get_meta("seed")], [kind, seed], "the same car")
+	assert_eq(again.cars.get_children().filter(func(c: Car) -> bool: return c.get_meta("slot") == slot).size(), 1,
+		"its old slot holds a street car again")
+
+
+func test_a_stolen_car_left_in_its_slot_takes_the_slot_over_on_loading() -> void:
+	var car := _junker()
+	var slot: int = car.get_meta("slot")
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	main.free()
+	var again: Main = await _boot()
+	var in_slot: Array = again.cars.get_children().filter(func(c: Car) -> bool: return c.get_meta("slot") == slot)
+	assert_eq(in_slot.size(), 1, "one car in the slot, not two on top of each other")
+	assert_true(in_slot[0].has_meta("stolen"), "and it is the stolen one")
+
+
 func test_an_unreadable_save_is_kept_aside_and_a_new_game_starts() -> void:
 	main.free()
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)

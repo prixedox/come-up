@@ -94,7 +94,7 @@ Fixer (tutorial)
 - [x] Places from data: fence, shark, garage, motel, fixer, printer shop (`Places`, filled by `District` and `Greybox`)
 - [x] Parked cars spread over streets, mix by neighbourhood (rich streets park premium cars): 78 kerb slots; sedans and vans on the main road, old cars on the side streets, premium on the avenue's north end. `CarSleeper` left out: its radii (300/360 m) put nothing to sleep in a 400 m district, and it follows one player; revisit with co-op streaming (4.7)
 - [ ] Pedestrians (engine population)
-- [ ] Save holds where stolen cars were left
+- [x] Save holds where stolen cars were left (save version 8: kind, seed and `[x, z, yaw]` per stolen car; older saves park them by the garage; a car left in a street slot takes the slot over on loading)
 - [?] AI traffic: DESIGN.md cuts it from the prototype; decide for the slice
 
 ## 5. Early Operator

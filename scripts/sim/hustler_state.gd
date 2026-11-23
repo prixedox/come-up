@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 7
+const VERSION := 8
 
 var version := VERSION
 var minute := 0
@@ -26,7 +26,9 @@ var has_hacking_tool := false
 ## value: int (all its parts, rolled at the theft), parts_off: int, working_until: int (in-game
 ## minute the part being taken off comes free, -1 when nobody works on it), place:
 ## HustlerSim.Place (where the current or last part was worked), work: "strip" or "revin" (what
-## working_until finishes), revinned: bool (has a new VIN, a dealer will buy it whole)}.
+## working_until finishes), revinned: bool (has a new VIN, a dealer will buy it whole), and where
+## the world last saw it: kind (a HustlerOps.CAR_TIERS key, "" if never seen), seed (its look),
+## at: [x, z, yaw] where it was left, or [] to park it by the garage}.
 var stolen_cars: Array[Dictionary] = []
 ## The id the next stolen car gets.
 var next_car_id := 1
@@ -109,6 +111,11 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		for car: Variant in d.stolen_cars:
 			if car is Dictionary:
 				car.merge({work = "strip", revinned = false})
+	if int(version) <= 7 and d.get("stolen_cars") is Array:
+		# Versions 1-7 didn't know where stolen cars were left: they are parked by the garage.
+		for car: Variant in d.stolen_cars:
+			if car is Dictionary:
+				car.merge({kind = "", seed = 0, at = []})
 	if int(version) <= 2 and d.get("stolen_cars") is Array:
 		# Versions 1-2 kept only each stolen car's tier: give each an id and the middle of its tier's value.
 		var tiers: Dictionary = HustlerConfig.new().car_tiers
@@ -119,7 +126,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 				return null
 			var car: Dictionary = tiers[int(tier)]
 			cars.append({id = float(cars.size() + 1), tier = float(tier), value = float((car.min_part_value + car.max_part_value) / 2),
-				parts_off = 0.0, working_until = -1.0, place = 0.0, work = "strip", revinned = false})
+				parts_off = 0.0, working_until = -1.0, place = 0.0, work = "strip", revinned = false, kind = "", seed = 0.0, at = []})
 		d.stolen_cars = cars
 		d.next_car_id = float(cars.size() + 1)
 	var s := HustlerState.new()
@@ -146,12 +153,15 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		if not (car is Dictionary and _numbers(car, ["id", "tier", "value", "parts_off", "working_until", "place"])
 				and HustlerConfig.CarTier.values().has(int(car.tier)) and HustlerSim.Place.values().has(int(car.place))
 				and int(car.parts_off) >= 0 and int(car.parts_off) < HustlerConfig.new().strip_parts.size()
-				and car.get("work") in ["strip", "revin"] and car.get("revinned") is bool):
+				and car.get("work") in ["strip", "revin"] and car.get("revinned") is bool
+				and car.get("kind") is String and (car.kind == "" or HustlerOps.CAR_TIERS.has(StringName(car.kind)))
+				and _numbers(car, ["seed"]) and car.get("at") is Array and car.at.size() in [0, 3] and _numbers_in(car.at)):
 			push_error("HustlerState: save has a malformed stolen car %s" % str(car))
 			return null
 		s.stolen_cars.append({id = int(car.id), tier = int(car.tier), value = int(car.value),
 			parts_off = int(car.parts_off), working_until = int(car.working_until), place = int(car.place),
-			work = String(car.work), revinned = car.revinned})
+			work = String(car.work), revinned = car.revinned, kind = String(car.kind), seed = int(car.seed),
+			at = (car.at as Array).map(func(v: Variant) -> float: return float(v))})
 	if not d.batch.is_empty():
 		if not (d.batch.get("ready_at_minute") is float and d.batch.get("quality") is float):
 			push_error("HustlerState: save has a malformed print batch %s" % str(d.batch))
@@ -174,6 +184,10 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			return null
 		s.fake_cash.append({face_value = int(lot.face_value), quality = float(lot.quality)})
 	return s
+
+
+static func _numbers_in(values: Array) -> bool:
+	return values.all(func(v: Variant) -> bool: return v is float or v is int)
 
 
 static func _numbers(d: Dictionary, keys: Array[String]) -> bool:
