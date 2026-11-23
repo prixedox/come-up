@@ -31,10 +31,10 @@ Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
 - [x] Lockpicking learned by stealing
 - [x] Counterfeit printer in the garage (fixed quality)
 - [x] Modern cars (CityCars) with tiers
-- [ ] Hand playtest solo: one full in-game week, note what is boring or confusing
+- [ ] Hand playtest solo: one full in-game week, note what is boring or confusing (template: `docs/playtests/TEMPLATE.md`)
 - [ ] Hand playtest co-op on two machines (host + `--join`), including join mid-game and leave
-- [ ] Check new car handling (weights and speeds changed; the coupe is much faster)
-- [ ] Integration test runs the game with two real peers in one process, if Net allows it
+- [x] Check new car handling: `tools/car_check.gd` measures each car; tuned apart (feel by hand still in the playtests)
+- [x] Co-op over a real connection: `tools/coop_check.sh` (host + guest playing the loop + late joiner); fixed NaN wheels on remote cars and slow leave
 - [?] Printer at worst quality pays back in 4.0 h, target ~2 h: raise the floor price, or accept it as the cost of skipping the minigame
 
 ## 2. Hustler, playable start to end
