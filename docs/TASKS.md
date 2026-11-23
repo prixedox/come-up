@@ -8,8 +8,8 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | # | Milestone | Goal | State |
 |---|---|---|---|
 | 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Done |
-| 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | In progress |
-| 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Not started |
+| 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | Done |
+| 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | In progress |
 | 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Not started |
 | 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Not started |
 | 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Not started |
@@ -65,7 +65,7 @@ Motel and time
 Milestone check (plans/2-hustler.md "Done when")
 - [x] Every verb has a hands-on step: lockpick, strip (stay by the car), haggle, print, hack
 - [x] Balance report covers haggling, alley, print quality, hacking tool, re-VIN, the fixer, and passes
-- [ ] A new player, with no help, pays the debt by day ~10 in a playtest (needs a tester)
+- [x] Accepted by Martin on 2026-11-23 ("continue"); the new-player playtest moves to milestone 6
 
 Fixer (tutorial)
 - [x] One fixer NPC who gives the first jobs and teaches each verb
