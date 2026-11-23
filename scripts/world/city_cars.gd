@@ -13,7 +13,7 @@ const MODERN := {
 const CHANGES := {
 	# Twenty-year-old hatchback, faded and rattly.
 	&"beater": {
-		name = "Beater", mass = 980.0, top_speed = 38.0, engine_force = 4400.0,
+		name = "Beater", mass = 980.0, top_speed = 36.0, engine_force = 3300.0,
 		body = Vector3(1.66, 0.78, 3.9), cabin = Vector3(1.52, 0.62, 2.1), cabin_offset = 0.3,
 		wheelbase = 2.5, track = 1.42,
 		shape = {nose_drop = 0.3, nose_len = 0.45, screen = 0.65, rear_screen = 0.15, shoulder = 0.14},
@@ -21,7 +21,7 @@ const CHANGES := {
 	},
 	# Long estate, the family hauler.
 	&"estate": {
-		name = "Estate", mass = 1350.0, top_speed = 44.0, engine_force = 5600.0,
+		name = "Estate", mass = 1350.0, top_speed = 42.0, engine_force = 4800.0,
 		body = Vector3(1.78, 0.8, 4.7), cabin = Vector3(1.62, 0.64, 2.9), cabin_offset = 0.45,
 		wheelbase = 2.8, track = 1.52,
 		shape = {nose_drop = 0.3, nose_len = 1.0, tail_drop = 0.08, tail_len = 0.15, screen = 0.75, rear_screen = 0.1},
@@ -29,7 +29,7 @@ const CHANGES := {
 	},
 	# Mid-size saloon with a proper boot.
 	&"sedan": {
-		name = "Sedan", mass = 1450.0, top_speed = 50.0, engine_force = 6400.0,
+		name = "Sedan", mass = 1450.0, top_speed = 50.0, engine_force = 6100.0,
 		body = Vector3(1.82, 0.78, 4.8), cabin = Vector3(1.62, 0.6, 2.4), cabin_offset = 0.1,
 		wheelbase = 2.85, track = 1.56,
 		shape = {nose_drop = 0.32, nose_len = 1.0, tail_drop = 0.2, tail_len = 0.7, screen = 0.85, rear_screen = 0.6},
@@ -37,7 +37,7 @@ const CHANGES := {
 	},
 	# Compact panel van, tall and slab-sided.
 	&"van": {
-		name = "Van", mass = 1800.0, top_speed = 40.0, engine_force = 6800.0,
+		name = "Van", mass = 1800.0, top_speed = 36.0, engine_force = 5700.0,
 		body = Vector3(1.9, 1.15, 4.6), cabin = Vector3(1.8, 0.7, 3.6), cabin_offset = 0.35,
 		wheelbase = 2.9, track = 1.62,
 		shape = {nose_drop = 0.35, nose_len = 0.5, tail_drop = 0.02, tail_len = 0.05, screen = 0.7, rear_screen = 0.02},
@@ -53,7 +53,7 @@ const CHANGES := {
 	},
 	# Low two-door sports coupe.
 	&"coupe": {
-		name = "Coupe", mass = 1500.0, top_speed = 68.0, engine_force = 11000.0, drive = &"rear",
+		name = "Coupe", mass = 1500.0, top_speed = 64.0, engine_force = 9200.0, drive = &"rear",
 		body = Vector3(1.88, 0.66, 4.5), cabin = Vector3(1.56, 0.5, 1.9), cabin_offset = -0.2,
 		wheelbase = 2.65, track = 1.6,
 		shape = {nose_drop = 0.4, nose_len = 1.0, tail_drop = 0.25, tail_len = 0.6, screen = 1.0, rear_screen = 0.9},
