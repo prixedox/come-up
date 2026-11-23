@@ -9,8 +9,8 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 |---|---|---|---|
 | 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Done |
 | 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | Done |
-| 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | In progress |
-| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Not started |
+| 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Done, but witnesses and chases land with milestone 4 (plan 3) |
+| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | In progress |
 | 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Not started |
 | 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Not started |
 | 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
@@ -84,6 +84,11 @@ Fixer (tutorial)
 - [x] Balance report includes heat: normal play never raided in 10 days, greedy raided by ~day 5
 
 ## 4. First district
+
+- [x] Decide the district: a European modern city (Martin, 2026-11-23)
+- [x] Ask the engine session for modern European buildings (2026-11-23; perimeter block, motel, car wash, workshop, scrapyard, dealer)
+- [ ] Witnesses with real sight lines (from milestone 3)
+- [ ] Police chases at high heat (from milestone 3)
 
 - [ ] Procedural district from the engine's city tools instead of the greybox
 - [ ] Places from data: fence, shark, garage, motel, fixer, printer shop
