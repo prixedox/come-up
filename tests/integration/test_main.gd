@@ -19,6 +19,7 @@ func after_all() -> void:
 func _boot() -> Main:
 	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	m.save_path = SAVE
+	m.use_greybox = true
 	add_child_autofree(m)
 	await wait_physics_frames(2)
 	return m

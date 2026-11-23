@@ -90,8 +90,8 @@ Fixer (tutorial)
 - [ ] Witnesses with real sight lines (from milestone 3)
 - [ ] Police chases at high heat (from milestone 3)
 
-- [ ] Procedural district from the engine's city tools instead of the greybox
-- [ ] Places from data: fence, shark, garage, motel, fixer, printer shop
+- [x] Procedural district from the engine's city tools instead of the greybox (`District`; stand-in shop boxes for the pub, motel and showroom until the engine's modern buildings land)
+- [x] Places from data: fence, shark, garage, motel, fixer, printer shop (`Places`, filled by `District` and `Greybox`)
 - [ ] Parked cars spread over streets, mix by neighbourhood (rich streets park premium cars)
 - [ ] Pedestrians (engine population)
 - [ ] Save holds where stolen cars were left

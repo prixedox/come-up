@@ -33,6 +33,8 @@ const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an infor
 var config := HustlerConfig.new()
 ## Where everything is in the world this game is played in.
 var places: Places
+## Play in the small greybox block instead of the district: the tests' quick world.
+var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
 var save_path := "user://save.json"
 ## Host and offline only; null on a guest.
@@ -73,8 +75,12 @@ func _ready() -> void:
 	BodyMesh.use_people(PEOPLE)
 	CityCars.register_all()
 	_add_environment()
-	places = Greybox.places()
-	add_child(Greybox.build())
+	if use_greybox:
+		places = Greybox.places()
+		add_child(Greybox.build())
+	else:
+		places = District.places()
+		add_child(District.build())
 	cars = Node3D.new()
 	cars.name = "Cars"
 	add_child(cars)
