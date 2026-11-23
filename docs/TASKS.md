@@ -53,7 +53,7 @@ Chop shop
 - [ ] Re-VIN a car to sell it whole (DESIGN.md hands-on list); needs a price and a buyer
 
 Counterfeit
-- [ ] Print minigame: paper, drying, aging set the quality (replaces fixed 0.5)
+- [x] Print minigame: paper, drying, aging set the quality (floor 0.3)
 - [ ] A finished batch tells the player (message or phone), even when far away
 - [ ] Printer visible in the garage once bought
 

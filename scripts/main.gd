@@ -51,6 +51,8 @@ var _minute_s := 0.0
 var _saved_hour := -1
 ## The stolen car this player is stripping, part after part, or "".
 var _working_car := ""
+var _print_panel: PrintPanel
+var overlay: CanvasLayer
 var _view_s := 0.0
 var _message := ""
 var _message_s := 0.0
@@ -80,7 +82,7 @@ func _ready() -> void:
 	seat.setup(player, camera, cars)
 	seat.entered.connect(_on_entered)
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
-	var overlay := CanvasLayer.new()
+	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Label.new()
 	hud.position = Vector2(24, 20)
@@ -199,8 +201,19 @@ func _work_printer() -> void:
 		Net.request_op({op = "buy_printer"})
 	elif view.get("printing_until", -1) >= 0:
 		_say("Still printing: ready at %s." % _clock(view.printing_until))
-	else:
-		Net.request_op({op = "print"})
+	elif _print_panel == null:
+		_print_panel = PrintPanel.open(overlay, _rng.randi())
+		_hold_still(true)
+		_print_panel.finished.connect(func(quality: float) -> void:
+			_hold_still(false)
+			Net.request_op({op = "print", quality = quality}))
+		_print_panel.cancelled.connect(func() -> void: _hold_still(false))
+
+
+## Keeps the player from walking or taking a car while a panel has the keys.
+func _hold_still(on: bool) -> void:
+	player.set_input_enabled(not on)
+	seat.set_physics_process(not on)
 
 
 func _on_entered(car: Car) -> void:
@@ -249,7 +262,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 		"buy_printer":
 			Net.tell(peer, {ev = "done", text = "Printer bought. F at the garage prints a batch of fake cash."})
 		"print":
-			Net.tell(peer, {ev = "done", text = "Printing: ready at %s." % _clock(sim.state.batch.ready_at_minute)})
+			Net.tell(peer, {ev = "done", text = "Printing at %d%% quality: ready at %s." % [roundi(sim.state.batch.quality * 100), _clock(sim.state.batch.ready_at_minute)]})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
 		"take_job":

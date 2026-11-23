@@ -147,8 +147,8 @@ func test_an_unreadable_save_is_kept_aside_and_a_new_game_starts() -> void:
 
 func test_a_printed_batch_sells_to_the_fence() -> void:
 	main.sim.state.dirty_cash = 5000
-	for op in ["rent_garage", "buy_printer", "print"]:
-		main.host_op({op = op}, 1)
+	for op in [{op = "rent_garage"}, {op = "buy_printer"}, {op = "print", quality = 0.6}]:
+		main.host_op(op, 1)
 	assert_true(main.view.has_printer)
 	assert_gt(main.view.printing_until, main.view.minute)
 	main.sim.advance(main.config.print_batch_minutes)

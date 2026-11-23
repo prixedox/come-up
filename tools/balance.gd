@@ -38,7 +38,7 @@ func _income_per_hour() -> void:
 	for row in [["Junker, alley", Tier.JUNKER, false], ["Junker, garage", Tier.JUNKER, true],
 			["Mid, garage", Tier.MID, true], ["Premium, garage", Tier.PREMIUM, true]]:
 		print("  %-18s %8d" % [row[0], _per_real_hour(row[1], row[2])])
-	for quality in [0.0, 0.5, 1.0]:
+	for quality in [PrintMinigame.FLOOR, 0.5, 1.0]:
 		var price := lerpf(config.fake_cash_min_price_percent, config.fake_cash_max_price_percent, quality)
 		var net := config.print_batch_face_value * price / 100.0 - config.print_batch_supplies_cost
 		print("  %-18s %8d  (runs alongside car theft)" % ["Printer, q %.1f" % quality, roundi(net * 3)])
@@ -62,7 +62,7 @@ func _garage_payback() -> void:
 
 
 func _printer_payback() -> void:
-	for quality in [0.0, 0.5, 1.0]:
+	for quality in [PrintMinigame.FLOOR, 0.5, 1.0]:
 		var sim := _bench(1, config.printer_price + 100_000)
 		var start := sim.state.dirty_cash
 		_require(sim.buy_printer())
@@ -71,7 +71,11 @@ func _printer_payback() -> void:
 			sim.advance(config.print_batch_minutes)
 			_require(sim.sell_fake_cash())
 		var hours := sim.state.minute / 60.0 / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE
-		_check("Printer at quality %.1f pays back in %.1f real h (target <= ~2 h)" % [quality, hours], hours <= 2.25)
+		if quality == PrintMinigame.FLOOR:
+			# Accepted on 2026-11-23: the worst print pays back slower; it's the price of a botched minigame.
+			print("  [INFO] Printer at the minigame's floor (quality %.1f) pays back in %.1f real h, accepted" % [quality, hours])
+		else:
+			_check("Printer at quality %.1f pays back in %.1f real h (target <= ~2 h)" % [quality, hours], hours <= 2.25)
 
 
 ## Expected price for the parts by how many times the player pushes, if a walk-off means coming

@@ -59,10 +59,13 @@ func test_the_printer_stands_in_the_rented_garage() -> void:
 	assert_ne(HustlerOps.apply(sim, {op = "buy_printer"}, {}), "", "no garage yet")
 	assert_ne(HustlerOps.apply(sim, {op = "print"}, {}), "")
 	assert_eq(HustlerOps.apply(sim, {op = "rent_garage"}, {}), "")
-	assert_ne(HustlerOps.apply(sim, {op = "print"}, {}), "", "no printer yet")
+	assert_ne(HustlerOps.apply(sim, {op = "print", quality = 0.5}, {}), "", "no printer yet")
 	assert_eq(HustlerOps.apply(sim, {op = "buy_printer"}, {}), "")
-	assert_eq(HustlerOps.apply(sim, {op = "print"}, {}), "")
-	assert_ne(HustlerOps.apply(sim, {op = "print"}, {}), "", "one batch at a time")
+	for bad in [null, "high", 1.5, -0.1]:
+		assert_ne(HustlerOps.apply(sim, {op = "print", quality = bad}, {}), "", "quality %s" % str(bad))
+	assert_eq(HustlerOps.apply(sim, {op = "print", quality = 0.8}, {}), "")
+	assert_eq(sim.state.batch.quality, 0.8)
+	assert_ne(HustlerOps.apply(sim, {op = "print", quality = 0.8}, {}), "", "one batch at a time")
 
 
 func test_the_fence_buys_parts_and_fake_cash_together() -> void:

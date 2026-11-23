@@ -127,3 +127,11 @@ the way to the top (+15%), but he may walk off instead: 15%, 35%, then 60%. A wa
 offer and he won't deal for an in-game hour. Expected price as a share of the fair 60%, by pushes:
 0: 0.850, 1: 0.935, 2: 0.961, 3: 0.916. Two pushes is best on average; pushing to the top is a
 gamble that loses on average. The balance report still assumes the middle (haggle 0).
+
+## Print minigame (2026-11-23)
+
+A batch's quality comes from three hand-done steps, each scored 0..1: paper (pick the 75% cotton,
+25% linen stock out of three), drying (stop a sweeping marker in a zone) and aging (rub the bills
+until the wear sits in a band). Quality = 0.3 + 0.7 × the average, so the floor is 0.3 (decided
+2026-11-23). At the floor the printer pays back in 2.3 real hours, accepted; at 0.5 in 2.0 h; at
+1.0 in 1.3 h.

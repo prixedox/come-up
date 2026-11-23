@@ -16,9 +16,6 @@ const OPS: Array[String] = [
 	"steal", "strip", "strip_stop", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
 	"take_job", "deliver",
 ]
-## shortcut: every batch is mid quality until the print minigame (paper, drying, aging) exists;
-## then the request carries the quality it scored.
-const PRINT_QUALITY := 0.5
 
 
 ## `car` is what the host found about the car the request names: {kind: StringName} for a car
@@ -69,7 +66,11 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"print":
 			if not sim.state.has_garage:
 				return "The printer is in the garage, and the garage isn't rented."
-			return sim.start_print_batch(PRINT_QUALITY)
+			# The quality the player's print minigame scored; from a guest, so checked here.
+			var quality: Variant = op.get("quality")
+			if not ((quality is float or quality is int) and quality >= 0.0 and quality <= 1.0):
+				return "invalid print quality %s, expected 0..1" % str(quality)
+			return sim.start_print_batch(float(quality))
 		"take_job":
 			return sim.take_job()
 		"deliver":
