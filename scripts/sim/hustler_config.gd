@@ -56,6 +56,34 @@ var haggle_range_percent := 15
 var haggle_walk_percent: Array[int] = [15, 35, 60]
 var fence_sulk_minutes := 60
 
+## Heat: how much the police want this district, 0..100 (milestone 3). What each act adds:
+var heat_per_theft := {CarTier.JUNKER: 2, CarTier.MID: 4, CarTier.PREMIUM: 8}
+## Per part stripped outside the garage, in the open.
+var heat_alley_part := 2
+## A whole car sold to the dealer can be traced back.
+var heat_whole_car_sale := 3
+## Per batch of fake cash sold, at quality 0; better fakes draw less (× (1 - quality)).
+var heat_fake_batch := 6
+## shortcut: a theft is seen at this fixed chance until the district's pedestrians (milestone 4) can
+## actually see it; a seen theft adds witness_extra_percent more heat.
+var witness_percent := 20
+var witness_extra_percent := 100
+## Daily decay of heat, and on a day without any crime (lying low).
+var heat_decay_percent := 10
+var heat_lie_low_percent := 30
+## Heat at which the investigation reaches rumour, surveillance, informant, raid; it eases a step
+## once heat drops this far below that step's threshold.
+var investigation_at: Array[int] = [25, 50, 75, 100]
+var investigation_ease := 10
+## A raid seals the garage for this long and leaves the heat here.
+var raid_garage_days := 2
+var heat_after_raid := 50
+## A bribe (through the shark's cop) takes this much heat off, at most once a day, for a price that
+## rises with the heat.
+var bribe_heat := 20
+var bribe_base := 200
+var bribe_per_heat := 10
+
 ## The fixer sells a hacking tool (premium cars' locks) once he knows you: after this many jobs.
 var hacking_tool_price := 2000
 var hacking_tool_after_jobs := 3

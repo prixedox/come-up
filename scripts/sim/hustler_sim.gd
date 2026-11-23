@@ -14,7 +14,8 @@ var state: HustlerState
 ## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
 ## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
-## {ev: "revinned", id}, {ev: "layer_won", day, earned}. Presentation
+## {ev: "revinned", id}, {ev: "layer_won", day, earned}, {ev: "seen", heat},
+## {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -74,6 +75,14 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 		parts_off = 0, working_until = -1, place = Place.ALLEY, work = "strip", revinned = false})
 	state.next_car_id += 1
 	state.thefts += 1
+	var heat: int = config.heat_per_theft[tier]
+	_rng.state = state.rng_state
+	var seen := _rng.randi_range(1, 100) <= config.witness_percent
+	state.rng_state = _rng.state
+	if seen:
+		heat += heat * config.witness_extra_percent / 100
+		events.append({ev = "seen", heat = heat})
+	_add_heat(heat)
 	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
 			and state.thefts >= config.thefts_for_lockpick[state.lockpick_level + 1]:
 		state.lockpick_level += 1
@@ -97,6 +106,8 @@ func strip_part(id: int, place: Place) -> String:
 		return "Someone is already taking the %s off." % config.strip_parts[car.parts_off].name
 	if place == Place.GARAGE and not state.has_garage:
 		return "The garage isn't rented."
+	if place == Place.GARAGE and garage_sealed():
+		return _sealed_reason()
 	car.working_until = state.minute + _part_minutes(place)
 	car.place = place
 	car.work = "strip"
@@ -117,6 +128,8 @@ func start_revin(id: int, place: Place) -> String:
 		return "Too late: it's half stripped."
 	if place != Place.GARAGE or not state.has_garage:
 		return "A new VIN needs the garage's tools: park it on the garage floor."
+	if garage_sealed():
+		return _sealed_reason()
 	car.working_until = state.minute + config.revin_minutes
 	car.work = "revin"
 	return ""
@@ -131,6 +144,7 @@ func sell_car(id: int) -> String:
 		return "The dealer won't touch it with its old VIN."
 	_earn("cars", car.value * config.dealer_percent / 100)
 	state.stolen_cars.erase(car)
+	_add_heat(config.heat_whole_car_sale)
 	return ""
 
 
@@ -159,6 +173,7 @@ func _part_off(car: Dictionary) -> void:
 	var value: int = car.value * part.share / 100
 	if car.place == Place.ALLEY:
 		value = value * config.alley_strip_yield_percent / 100
+		_add_heat(config.heat_alley_part)
 	state.parts_value += value
 	car.parts_off += 1
 	car.working_until = -1
@@ -303,6 +318,8 @@ func start_print_batch(quality: float) -> String:
 		return "No printer."
 	if not state.batch.is_empty():
 		return "A batch is already printing."
+	if garage_sealed():
+		return _sealed_reason()
 	if not _try_pay(config.print_batch_supplies_cost):
 		return "Paper and ink cost $%d." % config.print_batch_supplies_cost
 	state.batch = {ready_at_minute = state.minute + config.print_batch_minutes, quality = quality}
@@ -315,6 +332,7 @@ func sell_fake_cash() -> String:
 	for lot in state.fake_cash:
 		var percent := lerpf(config.fake_cash_min_price_percent, config.fake_cash_max_price_percent, lot.quality)
 		_earn("fake_cash", roundi(lot.face_value * percent / 100.0))
+		_add_heat(roundi(config.heat_fake_batch * (1.0 - lot.quality)))
 	state.fake_cash.clear()
 	return ""
 
@@ -375,6 +393,11 @@ func pay_debt(amount: int) -> String:
 
 
 func _start_new_day() -> void:
+	if state.heat > 0:
+		var percent := config.heat_decay_percent if state.crime_today else config.heat_lie_low_percent
+		state.heat -= maxi(1, state.heat * percent / 100)
+		_ease_investigation()
+	state.crime_today = false
 	if state.has_motel_room:
 		state.has_motel_room = _try_pay(config.motel_rent_per_day)
 		if not state.has_motel_room:
@@ -423,6 +446,68 @@ func _shark_collects() -> void:
 		state.batch = {}
 		taken.printer = true
 	events.append(taken)
+
+
+func garage_sealed() -> bool:
+	return state.minute < state.garage_sealed_until
+
+
+func _sealed_reason() -> String:
+	return "The police sealed the garage until day %d." % (state.garage_sealed_until / HustlerConfig.MINUTES_PER_DAY + 1)
+
+
+## What a bribe costs now: it rises with the heat.
+func bribe_price() -> int:
+	return config.bribe_base + config.bribe_per_heat * state.heat
+
+
+## Through the shark's cop: takes heat off, once a day.
+func bribe() -> String:
+	if state.heat == 0:
+		return "Nobody's looking for you: nothing to pay for."
+	if state.bribed_day == state.day():
+		return "His cop has done enough for you today."
+	if not _try_pay(bribe_price()):
+		return "His cop wants $%d." % bribe_price()
+	state.heat = maxi(0, state.heat - config.bribe_heat)
+	state.bribed_day = state.day()
+	_ease_investigation()
+	return ""
+
+
+## A crime: heat goes up, and the investigation with it, as far as a raid.
+func _add_heat(amount: int) -> void:
+	state.crime_today = true
+	state.heat = mini(100, state.heat + amount)
+	var steps := config.investigation_at
+	while state.investigation < steps.size() and state.heat >= steps[state.investigation]:
+		state.investigation += 1
+		if state.investigation == steps.size():
+			_raid()
+			return
+		events.append({ev = "investigation", step = state.investigation})
+
+
+## The police come: every stolen car and the parts in hand are taken, the garage is sealed, and the
+## heat drops back as they've got what they came for.
+func _raid() -> void:
+	var taken := {ev = "raid", car_ids = state.stolen_cars.map(func(c: Dictionary) -> int: return c.id),
+		parts = state.parts_value, until = state.minute + config.raid_garage_days * HustlerConfig.MINUTES_PER_DAY}
+	state.stolen_cars.clear()
+	state.parts_value = 0
+	state.haggle_pushes = -1
+	state.garage_sealed_until = taken.until
+	state.heat = config.heat_after_raid
+	state.investigation = 0
+	while state.heat >= config.investigation_at[state.investigation]:
+		state.investigation += 1
+	events.append(taken)
+
+
+## As heat falls, the investigation steps back once heat is well below a step's threshold.
+func _ease_investigation() -> void:
+	while state.investigation > 0 and state.heat < config.investigation_at[state.investigation - 1] - config.investigation_ease:
+		state.investigation -= 1
 
 
 ## Cash in from a racket, counted for the summary when the layer is won.

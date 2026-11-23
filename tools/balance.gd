@@ -4,7 +4,8 @@ extends SceneTree
 
 const SEEDS := 50
 const TARGET_DEBT_DAY := 10.0
-const RESERVE := 300
+## Cash normal play keeps back from the shark: two days of rent, so a day lying low can be paid.
+const RESERVE := 500
 const Tier := HustlerConfig.CarTier
 
 var steal_minutes := HustlerConfig.real_minutes(4)
@@ -30,6 +31,7 @@ func _init() -> void:
 	_revin()
 	print("")
 	_debt_scenarios()
+	_heat_scenarios()
 	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -163,7 +165,7 @@ func _debt_scenarios() -> void:
 
 
 ## Normal play: chop-shop runs back to back, junkers until lockpicking reaches mid cars, garage
-## after ~1 real hour, pay the debt with cash above a reserve. While saving for the printer,
+## after ~1 real hour, pay the debt with cash above a reserve, mind the heat (_mind_the_heat). While saving for the printer,
 ## only the weekly collection touches the debt.
 ## With `buy_tool`, the hacking tool is bought once lockpicking reaches premium cars, and from then on
 ## a premium car is stolen when one is parked nearby: assumed half the runs (2 of the 12 street
@@ -184,14 +186,16 @@ func _play_debt(seed: int, buy_printer: bool, buy_tool := false) -> Dictionary:
 		if not sim.state.has_garage and sim.state.minute >= garage_at:
 			_require(sim.rent_garage())
 			sim.job_event("rent_garage")
+		_mind_the_heat(sim)
 		if buy_printer and not sim.state.has_printer and sim.state.has_garage \
 				and sim.state.dirty_cash >= config.printer_price + RESERVE:
 			sim.buy_printer()
-		if sim.state.has_printer and sim.state.batch.is_empty():
+		if sim.state.has_printer and sim.state.batch.is_empty() and not sim.garage_sealed():
 			if not sim.state.fake_cash.is_empty():
 				sim.sell_fake_cash()
-			_require(sim.start_print_batch(0.5))
-			sim.job_event("print")
+			if not sim.garage_sealed():
+				_require(sim.start_print_batch(0.5))
+				sim.job_event("print")
 		if buy_tool and sim.state.lockpick_level >= 3 and sim.hacking_tool_for_sale() \
 				and sim.state.dirty_cash >= config.hacking_tool_price + RESERVE:
 			_require(sim.buy_hacking_tool())
@@ -208,17 +212,80 @@ func _play_debt(seed: int, buy_printer: bool, buy_tool := false) -> Dictionary:
 	return {paid_on_day = -1.0, missed = sim.state.missed_payments}
 
 
+## Ten days of play watching the heat. Normal play strips in the garage, prints at 0.5, bribes once
+## the garage is watched and lies low for a day when an informant turns up. Greedy play strips in the
+## alley, prints at the floor and never stops.
+func _heat_scenarios() -> void:
+	for greedy in [false, true]:
+		var raid_days: Array[float] = []
+		var peak := 0
+		for seed in range(1, SEEDS + 1):
+			var outcome := _play_heat(seed, greedy)
+			peak = maxi(peak, outcome.peak)
+			if outcome.raid_day >= 0.0:
+				raid_days.append(outcome.raid_day)
+		var raids := "%d/%d seeds raided" % [raid_days.size(), SEEDS]
+		if not raid_days.is_empty():
+			raids += ", median day %.1f" % _median(raid_days)
+		if greedy:
+			_check("Heat, greedy play: %s (target: raided by ~day 5)" % raids,
+				raid_days.size() == SEEDS and _median(raid_days) <= 6.0)
+		else:
+			_check("Heat, normal play: %s within 10 days, peak heat %d" % [raids, peak], raid_days.is_empty())
+
+
+func _play_heat(seed: int, greedy: bool) -> Dictionary:
+	var sim := HustlerSim.new(config, HustlerSim.new_game(config, seed))
+	var garage_at := config.start_minute + HustlerConfig.real_minutes(60)
+	var outcome := {peak = 0, raid_day = -1.0}
+	while sim.state.day() < 10:
+		if not greedy and not sim.state.has_garage and sim.state.minute >= garage_at:
+			_require(sim.rent_garage())
+		if not sim.state.has_printer and sim.state.dirty_cash >= config.printer_price + RESERVE:
+			_require(sim.buy_printer())
+		if not greedy:
+			_mind_the_heat(sim)
+		if sim.state.has_printer and sim.state.batch.is_empty() and not sim.garage_sealed():
+			if not sim.state.fake_cash.is_empty():
+				sim.sell_fake_cash()
+			# Selling the fakes can bring the raid that seals the garage.
+			if not sim.garage_sealed():
+				_require(sim.start_print_batch(PrintMinigame.FLOOR if greedy else 0.5))
+		_chop_run(sim, Tier.MID if sim.state.lockpick_level >= 2 else Tier.JUNKER)
+		var spare := mini(sim.state.dirty_cash - RESERVE - config.printer_price, sim.state.debt_balance)
+		if spare > 0:
+			_require(sim.pay_debt(spare))
+		outcome.peak = maxi(outcome.peak, sim.state.heat)
+		for e in sim.events:
+			if e.ev == "raid" and outcome.raid_day < 0.0:
+				outcome.raid_day = float(sim.state.minute) / HustlerConfig.MINUTES_PER_DAY
+		sim.events.clear()
+	return outcome
+
+
+## Normal play's answer to heat: lie low for a day once an informant talks, bribe once the garage
+## is watched.
+func _mind_the_heat(sim: HustlerSim) -> void:
+	if sim.state.investigation == 3:
+		sim.advance(HustlerConfig.MINUTES_PER_DAY)
+	elif sim.state.investigation >= 2 and sim.state.bribed_day != sim.state.day() \
+			and sim.state.dirty_cash >= sim.bribe_price() + RESERVE:
+		_require(sim.bribe())
+
+
 func _chop_run(sim: HustlerSim, tier: int) -> void:
 	_require(sim.steal_car(tier))
 	sim.job_event("steal")
 	sim.advance(steal_minutes)
-	var id: int = sim.state.stolen_cars[-1].id
-	var place := HustlerSim.Place.GARAGE if sim.state.has_garage else HustlerSim.Place.ALLEY
+	# A raid the theft itself brought on takes the car before it's stripped.
+	var id := sim.state.next_car_id - 1
+	var place := HustlerSim.Place.GARAGE if sim.state.has_garage and not sim.garage_sealed() else HustlerSim.Place.ALLEY
 	while not sim.stolen_car(id).is_empty():
 		_require(sim.strip_part(id, place))
 		sim.advance(sim.stolen_car(id).working_until - sim.state.minute)
-	_require(sim.sell_parts(0.0))
-	sim.job_event("sell")
+	if sim.state.parts_value > 0:
+		_require(sim.sell_parts(0.0))
+		sim.job_event("sell")
 	sim.advance(sell_minutes)
 
 

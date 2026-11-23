@@ -168,3 +168,24 @@ garage floor holds two stolen cars for stripping or a new VIN.
 
 The balance report measured time from minute 0 while games now start at 08:00; it now measures from
 the start, which put junker stripping back at $1,178/h.
+
+## Heat v1 (2026-11-23)
+
+Heat is the district's, 0–100 (per player once players have a lasting identity; network ids change
+every session). It comes from thefts (junker 2, mid 4, premium 8; a witness doubles it, at a fixed 20%
+chance until the district's pedestrians can see), parts stripped outside the garage (2 each), whole
+cars sold to the dealer (3) and fake cash sold (6 per batch at quality 0, less for better fakes). It
+falls 10% a day, or 30% on a day without crime. At 25 rumours start, at 50 an unmarked car watches the
+garage, at 75 an informant talks, at 100 the police raid: every stolen car and the parts in hand are
+taken, the garage is sealed for two days, and heat drops back to 50. The shark's cop takes 20 heat
+off once a day for $200 + $10 per heat point.
+
+The balance report's normal play now minds the heat (bribes once watched, lies low a day when an
+informant talks) and keeps $500 back for rent; greedy play strips in the alley, prints at the floor
+and never stops.
+
+| Check | Result |
+|---|---|
+| Normal play, 10 days | PASS: never raided, peak heat 69 |
+| Greedy play | PASS: raided by median day 5.3 |
+| Debt, cars only / + printer | PASS: median day 9.6 / 10.5 (was 7.8 / 8.2 before heat: now near the day-10 target) |

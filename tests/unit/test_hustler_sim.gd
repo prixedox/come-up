@@ -450,3 +450,86 @@ func test_the_layer_is_won_once_with_debt_paid_garage_and_printer() -> void:
 	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
 	assert_true(copy.layer_won)
 	assert_eq(copy.earned, {cars = 510})
+
+
+func _unseen(sim: HustlerSim) -> void:
+	sim.config.witness_percent = 0
+
+
+func test_thefts_raise_heat_by_tier_and_a_witness_doubles_it() -> void:
+	var sim := _sim()
+	_unseen(sim)
+	sim.state.lockpick_level = 2
+	sim.steal_car(Tier.JUNKER)
+	sim.steal_car(Tier.MID)
+	assert_eq(sim.state.heat, 2 + 4)
+	sim.config.witness_percent = 100
+	sim.steal_car(Tier.JUNKER)
+	assert_eq(sim.state.heat, 6 + 4)
+	assert_eq(sim.events[-1], {ev = "seen", heat = 4})
+
+
+func test_heat_cools_each_day_and_faster_lying_low() -> void:
+	var sim := _sim()
+	sim.state.heat = 50
+	sim.state.crime_today = true
+	sim.advance(DAY - sim.state.minute % DAY)
+	assert_eq(sim.state.heat, 45, "10% on a day with crime")
+	sim.advance(DAY)
+	assert_eq(sim.state.heat, 45 - 45 * 30 / 100, "30% lying low")
+
+
+func test_heat_walks_the_investigation_up_to_a_raid() -> void:
+	var sim := _sim(1000)
+	_unseen(sim)
+	sim.rent_garage()
+	sim.steal_car(Tier.JUNKER)
+	sim.state.parts_value = 300
+	sim.state.heat = 23
+	sim.steal_car(Tier.JUNKER)
+	assert_eq(sim.state.investigation, 1, "rumour at 25")
+	assert_eq(sim.events[-1], {ev = "investigation", step = 1})
+	sim.state.heat = 99
+	sim.steal_car(Tier.JUNKER)
+	var raid: Dictionary = sim.events[-1]
+	assert_eq(raid.ev, "raid")
+	assert_eq(raid.car_ids.size(), 3, "every stolen car taken")
+	assert_eq(raid.parts, 300)
+	assert_true(sim.state.stolen_cars.is_empty())
+	assert_eq(sim.state.heat, 50)
+	assert_eq(sim.state.investigation, 2, "still watched after the raid")
+	assert_true(sim.garage_sealed())
+	sim.state.batch = {}
+	sim.state.has_printer = true
+	assert_string_contains(sim.start_print_batch(0.5), "sealed")
+	sim.advance(2 * DAY)
+	assert_false(sim.garage_sealed())
+
+
+func test_a_bribe_cools_things_once_a_day_at_a_rising_price() -> void:
+	var sim := _sim(5000)
+	assert_ne(sim.bribe(), "", "no heat")
+	sim.state.heat = 60
+	sim.state.investigation = 3
+	var price := sim.bribe_price()
+	assert_eq(price, 200 + 600)
+	assert_eq(sim.bribe(), "")
+	assert_eq(sim.state.heat, 40)
+	assert_eq(sim.state.investigation, 2, "informant dropped below 65")
+	assert_eq(sim.state.dirty_cash, 5000 - price)
+	assert_ne(sim.bribe(), "", "once a day")
+
+
+func test_alley_strips_poor_fakes_and_whole_cars_draw_heat() -> void:
+	var sim := _sim(1000)
+	_unseen(sim)
+	sim.steal_car(Tier.JUNKER)
+	var id: int = sim.state.stolen_cars[0].id
+	sim.state.heat = 0
+	sim.strip_part(id, HustlerSim.Place.ALLEY)
+	sim.advance(sim.stolen_car(id).working_until - sim.state.minute)
+	var alley: int = sim.config.heat_alley_part
+	assert_eq(sim.state.heat, alley, "a part off in the open")
+	sim.state.fake_cash.append({face_value = 1000, quality = 0.5})
+	sim.sell_fake_cash()
+	assert_eq(sim.state.heat, alley + 3, "half-good fakes: half of 6")

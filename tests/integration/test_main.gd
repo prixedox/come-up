@@ -332,3 +332,24 @@ func test_winning_the_layer_shows_the_summary() -> void:
 	assert_true(main.view.layer_won)
 	var panels := main.overlay.get_children().filter(func(n: Node) -> bool: return n is SummaryPanel)
 	assert_eq(panels.size(), 1)
+
+
+func test_a_raid_takes_the_stolen_cars_and_seals_the_garage() -> void:
+	main.sim.config.witness_percent = 0
+	var car := _junker()
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	main.sim.state.heat = 80
+	main.sim.state.dirty_cash = 2000
+	main.host_op({op = "bribe"}, 1)
+	assert_eq(main.sim.state.heat, 60, "bribed down")
+	main.sim.state.heat = 99
+	var other: Car = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("stolen") \
+		and HustlerOps.CAR_TIERS[c.kind] == HustlerConfig.CarTier.JUNKER)[0]
+	main.host_op({op = "steal", car = String(other.name)}, 1)
+	await wait_physics_frames(2)
+	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the police took it")
+	assert_false(is_instance_valid(other) and other.is_inside_tree(), "and the one stolen as they came")
+	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "slots refilled")
+	assert_string_contains(main._message, "POLICE RAID")
+	assert_gt(main.view.sealed_until, main.view.minute)
+	assert_not_null(main.get_node_or_null("Unmarked"), "still watched after the raid (heat 50)")

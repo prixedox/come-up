@@ -74,14 +74,14 @@ Fixer (tutorial)
 
 ## 3. Heat v1
 
-- [ ] Heat in the sim, per player and per district, decaying over time
-- [ ] Heat per theft by tier (low/medium/high, ECONOMY.md), more in the alley
-- [ ] Witnesses: a theft seen by a pedestrian adds more
-- [ ] Police from the engine (`police/`, `wanted.gd`) chase at high heat; losing them clears the chase
-- [ ] Investigation steps: rumour → surveillance → informant → raid (raid can take the garage's cars)
-- [ ] Lower heat: lie low, bribe (later: scapegoat)
-- [ ] HUD shows heat
-- [ ] Balance report includes heat
+- [x] Heat in the sim, per district, decaying daily (faster lying low); per player waits for lasting player identities
+- [x] Heat per theft by tier (2/4/8), alley parts, dealer sales, poor fakes
+- [ ] Witnesses: a theft seen by a pedestrian adds more (now a fixed 20% chance in the sim; real sight lines with milestone 4's pedestrians)
+- [ ] Police from the engine (`police/`, `wanted.gd`) chase at high heat; losing them clears the chase (needs milestone 4's lanes, per plan 3.3)
+- [x] Investigation steps: rumour → surveillance (unmarked car) → informant → raid (cars and parts taken, garage sealed 2 days)
+- [x] Lower heat: lie low, bribe the shark's cop (R at the shark); scapegoat later
+- [x] HUD shows heat, the investigation step, a sealed garage and the bribe price
+- [x] Balance report includes heat: normal play never raided in 10 days, greedy raided by ~day 5
 
 ## 4. First district
 

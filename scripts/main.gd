@@ -29,6 +29,7 @@ const PEOPLE: Array[PackedScene] = [
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R}
 ## Seconds of fiddling with a premium car's lock before it opens.
 const HACK_S := 8.0
+const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
 
 var config := HustlerConfig.new()
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -237,6 +238,8 @@ func second_action() -> void:
 			Net.request_op({op = "push"})
 	elif _flat(at, Greybox.FIXER_AT) <= Greybox.REACH:
 		Net.request_op({op = "buy_tool"})
+	elif _flat(at, Greybox.SHARK_AT) <= Greybox.REACH:
+		Net.request_op({op = "bribe"})
 	elif _nearest_stolen(at) != null:
 		var car := _nearest_stolen(at)
 		if view.get("working", {}).has(String(car.name)):
@@ -365,7 +368,15 @@ func host_op(op: Dictionary, peer: int) -> void:
 			job_pay += e.pay
 	match op.op:
 		"steal":
-			_emit({ev = "stolen", car = String(car.name), id = sim.state.stolen_cars[-1].id})
+			var id := sim.state.next_car_id - 1
+			if sim.stolen_car(id).is_empty():
+				# The theft's own heat brought the raid: the police take this car too, there and then.
+				var slot: int = car.get_meta("slot")
+				_emit({ev = "removed", car = String(car.name)})
+				if slot >= 0:
+					_emit(_new_car(slot))
+			else:
+				_emit({ev = "stolen", car = String(car.name), id = id})
 		"strip":
 			var stolen := sim.stolen_car(target.id)
 			var where := "in the garage" if target.place == HustlerSim.Place.GARAGE else "in the alley: slow, and parts get damaged"
@@ -392,6 +403,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 			if slot >= 0:
 				_emit(_new_car(slot))
 			Net.tell(peer, {ev = "done", text = "The dealer paid $%d for the car, no questions asked." % (sim.state.dirty_cash - cash_before)})
+		"bribe":
+			Net.tell(peer, {ev = "done", text = "Shark: my cop will lose some paperwork. Cost you $%d." % (cash_before - sim.state.dirty_cash)})
 		"buy_tool":
 			Net.tell(peer, {ev = "done", text = "Fixer: here, a hacking tool. Premium cars open with it: F by one to hack the lock."})
 		"hack":
@@ -428,6 +441,25 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
 			"layer_won":
 				_emit({ev = "layer_won", day = e.day, earned = e.earned})
+			"seen":
+				_emit({ev = "done", text = "Someone saw that. Heat +%d." % e.heat})
+			"investigation":
+				_emit({ev = "done", text = [
+					"",
+					"Fixer: word is the cops are asking about stolen cars round here. Keep it down.",
+					"There's an unmarked car watching the garage. Lie low, or pay the shark's cop (R at the shark).",
+					"Fixer: someone's talking to the police. One more push and they'll raid you.",
+				][e.step]})
+			"raid":
+				for id: int in e.car_ids:
+					var car := _car_of_sim(id)
+					if car != null:
+						var slot: int = car.get_meta("slot")
+						_emit({ev = "removed", car = String(car.name)})
+						if slot >= 0:
+							_emit(_new_car(slot))
+				_emit({ev = "done", text = "POLICE RAID! They took %d stolen car(s) and $%d of parts. The garage is sealed until day %d." % [
+					e.car_ids.size(), e.parts, e.until / HustlerConfig.MINUTES_PER_DAY + 1]})
 			"revinned":
 				var car := _car_of_sim(e.id)
 				if car != null:
@@ -584,6 +616,7 @@ func _sim_view() -> Dictionary:
 		due = sim.installment_due(),
 		due_day = week_end + 1, has_printer = s.has_printer, has_motel_room = s.has_motel_room,
 		has_hacking_tool = s.has_hacking_tool, tool_for_sale = sim.hacking_tool_for_sale(), layer_won = s.layer_won,
+		heat = s.heat, investigation = s.investigation, sealed_until = s.garage_sealed_until, bribe_price = sim.bribe_price(),
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
@@ -615,6 +648,7 @@ func load_snapshot(world: Dictionary) -> void:
 		_spawn_car(entry)
 	view = world.view
 	_show_printer()
+	_show_watchers()
 	day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 
 
@@ -670,6 +704,7 @@ func apply_event(event: Dictionary) -> void:
 		"view":
 			view = event.view
 			_show_printer()
+			_show_watchers()
 			day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 		"refused":
 			_say("Can't: %s" % event.reason)
@@ -739,6 +774,22 @@ func _spawn_car(entry: Dictionary) -> void:
 	_show_parts_off(car)
 
 
+## From surveillance on, an unmarked police car sits across from the garage. It isn't in `cars`,
+## so nobody can take it.
+func _show_watchers() -> void:
+	var unmarked := get_node_or_null("Unmarked")
+	if view.investigation < 2:
+		if unmarked != null:
+			unmarked.queue_free()
+		return
+	if unmarked == null:
+		unmarked = CarBuilder.build(&"sedan", 4242)
+		unmarked.name = "Unmarked"
+		unmarked.freeze = true
+		add_child(unmarked)
+		unmarked.global_transform = Transform3D(Basis(Vector3.UP, 0.0), Greybox.GARAGE_AT + Vector3(9, 0.6, 2))
+
+
 ## The printer stands in the garage once bought; its lamp burns while it prints.
 func _show_printer() -> void:
 	var printer := get_node_or_null("Printer")
@@ -785,6 +836,11 @@ func _nearest_stolen(at: Vector3) -> Car:
 	return best
 
 
+static func _heat_bar(heat: int) -> String:
+	var cells := heat / 10
+	return "[%s%s]" % ["#".repeat(cells), ".".repeat(10 - cells)]
+
+
 ## A re-VINned car parked on the dealer's lot.
 func _revinned_on_lot() -> Car:
 	for car: Car in cars.get_children():
@@ -828,6 +884,10 @@ func _hud_text() -> String:
 		lines.append("The fixer sells a hacking tool: $%d (R at the fixer)" % config.hacking_tool_price)
 	if view.offer >= 0:
 		lines.append("Fence offers $%d for the parts   F: deal   R: push for more" % view.offer)
+	var sealed: String = "   GARAGE SEALED until day %d" % (view.sealed_until / HustlerConfig.MINUTES_PER_DAY + 1) if view.sealed_until > view.minute else ""
+	lines.append("Heat %s %d/100, %s%s" % [_heat_bar(view.heat), view.heat, INVESTIGATION[view.investigation], sealed])
+	if view.investigation > 0:
+		lines.append("The shark's cop can lose paperwork: $%d (R at the shark, once a day)" % view.bribe_price)
 	if view.layer_won:
 		lines.append("Hustler layer done. The Operator layer comes next (not built yet).")
 	if view.job_active:
