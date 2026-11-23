@@ -12,7 +12,8 @@ var config: HustlerConfig
 var state: HustlerState
 ## What happened since presentation last looked: {ev: "part_off", id, part, value},
 ## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
-## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}. Presentation
+## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
+## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -298,15 +299,25 @@ func pay_debt(amount: int) -> String:
 func _start_new_day() -> void:
 	if state.has_motel_room:
 		state.has_motel_room = _try_pay(config.motel_rent_per_day)
+		if not state.has_motel_room:
+			events.append({ev = "rent_unpaid", what = "motel room"})
 	if state.has_garage:
 		state.has_garage = _try_pay(config.garage_rent_per_day)
+		if not state.has_garage:
+			events.append({ev = "rent_unpaid", what = "garage"})
 	if state.day() % HustlerConfig.DAYS_PER_WEEK == 0:
 		_collect_installment()
+	elif (state.day() + 1) % HustlerConfig.DAYS_PER_WEEK == 0 and installment_due() > 0:
+		events.append({ev = "installment_soon", due = installment_due(), day = state.day() + 2})
+
+
+## What the shark will collect at the end of this week, after what was paid already.
+func installment_due() -> int:
+	return maxi(0, mini(config.weekly_installment, state.debt_balance + state.debt_paid_this_week) - state.debt_paid_this_week)
 
 
 ## Whatever the player paid this week counts; the loan shark takes the rest of the installment
-## in one go or adds the penalty. Escalation beyond that (beating, car taken) is presentation's
-## job, driven by missed_payments.
+## in one go, or adds the penalty and sends his men (_shark_collects).
 func _collect_installment() -> void:
 	var due := mini(config.weekly_installment, state.debt_balance + state.debt_paid_this_week) - state.debt_paid_this_week
 	state.debt_paid_this_week = 0
@@ -317,6 +328,22 @@ func _collect_installment() -> void:
 		return
 	state.debt_balance += state.debt_balance * config.missed_payment_penalty_percent / 100
 	state.missed_payments += 1
+	_shark_collects()
+
+
+## The shark's men come for a missed payment, harder each time: the cash in hand (it doesn't
+## count against the debt), from the second miss the newest stolen car too, from the third the
+## printer. There is no game over: the debt can still be paid.
+func _shark_collects() -> void:
+	var taken := {ev = "shark_collected", missed = state.missed_payments, cash = state.dirty_cash, car_id = -1, printer = false}
+	state.dirty_cash = 0
+	if state.missed_payments >= 2 and not state.stolen_cars.is_empty():
+		taken.car_id = state.stolen_cars.pop_back().id
+	if state.missed_payments >= 3 and state.has_printer:
+		state.has_printer = false
+		state.batch = {}
+		taken.printer = true
+	events.append(taken)
 
 
 func _try_pay(amount: int) -> bool:

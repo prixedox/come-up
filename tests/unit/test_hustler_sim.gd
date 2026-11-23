@@ -58,7 +58,7 @@ func test_week_end_cant_pay_adds_penalty() -> void:
 	sim.advance(7 * DAY)
 	assert_eq(sim.state.debt_balance, 6000)
 	assert_eq(sim.state.missed_payments, 1)
-	assert_eq(sim.state.dirty_cash, 1000 - 7 * 40)
+	assert_eq(sim.state.dirty_cash, 0, "the shark's men took the %d left after rent" % (1000 - 7 * 40))
 
 
 func test_last_small_balance_collects_only_what_is_owed() -> void:
@@ -319,3 +319,48 @@ func test_a_fence_who_walks_off_wont_deal_for_an_hour() -> void:
 	sim.advance(sim.config.fence_sulk_minutes)
 	assert_eq(sim.fence_offer(), "", "back after his hour")
 	assert_eq(sim.state.parts_value, 1000, "the parts were never sold")
+
+
+func _miss_a_payment(sim: HustlerSim) -> void:
+	sim.state.dirty_cash = 50
+	sim.advance(DAY * 7 - sim.state.minute % (DAY * 7))
+
+
+func test_the_shark_takes_more_with_each_missed_payment() -> void:
+	var sim := _sim()
+	sim.state.lockpick_level = 2
+	sim.state.has_motel_room = false
+	sim.steal_car(Tier.JUNKER)
+	sim.steal_car(Tier.MID)
+	sim.state.has_printer = true
+	_miss_a_payment(sim)
+	var visit: Dictionary = sim.events.filter(func(e: Dictionary) -> bool: return e.ev == "shark_collected")[-1]
+	assert_eq([visit.missed, visit.cash, visit.car_id, visit.printer], [1, 50, -1, false], "first: the cash")
+	assert_eq(sim.state.dirty_cash, 0)
+	var newest: int = sim.state.stolen_cars[-1].id
+	_miss_a_payment(sim)
+	visit = sim.events.filter(func(e: Dictionary) -> bool: return e.ev == "shark_collected")[-1]
+	assert_eq(visit.car_id, newest, "second: the newest stolen car")
+	assert_eq(sim.state.stolen_cars.size(), 1)
+	assert_true(sim.state.has_printer)
+	_miss_a_payment(sim)
+	visit = sim.events.filter(func(e: Dictionary) -> bool: return e.ev == "shark_collected")[-1]
+	assert_true(visit.printer, "third: the printer")
+	assert_false(sim.state.has_printer)
+	assert_gt(sim.state.debt_balance, 5000, "and the debt still grows")
+
+
+func test_the_shark_reminds_a_day_before_the_installment() -> void:
+	var sim := _sim(0)
+	sim.state.has_motel_room = false
+	sim.advance(DAY * 6)
+	var soon := sim.events.filter(func(e: Dictionary) -> bool: return e.ev == "installment_soon")
+	assert_eq(soon.size(), 1)
+	assert_eq(soon[0].due, 1000)
+	assert_eq(soon[0].day, 8, "shown as day 8, when he collects")
+
+
+func test_unpaid_rent_is_announced() -> void:
+	var sim := _sim(0)
+	sim.advance(DAY)
+	assert_eq(sim.events[0], {ev = "rent_unpaid", what = "motel room"})

@@ -303,6 +303,22 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [e.pay, e.title]})
 			"batch_done":
 				_emit({ev = "done", text = "The printer is done: $%d of fake cash at %d%% quality. Sell it at the fence." % [e.face_value, roundi(e.quality * 100)]})
+			"rent_unpaid":
+				_emit({ev = "done", text = "Couldn't pay the %s's rent at midnight: it's gone." % e.what})
+			"installment_soon":
+				_emit({ev = "done", text = "Shark: $%d by day %d, or my boys come round." % [e.due, e.day]})
+			"shark_collected":
+				var what := ["$%d in cash" % e.cash]
+				var car := _car_of_sim(e.car_id) if e.car_id >= 0 else null
+				if car != null:
+					what.append("a stolen car")
+					var slot: int = car.get_meta("slot")
+					_emit({ev = "removed", car = String(car.name)})
+					if slot >= 0:
+						_emit(_new_car(slot))
+				if e.printer:
+					what.append("the printer")
+				_emit({ev = "done", text = "Missed payment %d: the shark's men took %s. The debt grew by %d%%." % [e.missed, ", ".join(what), config.missed_payment_penalty_percent]})
 			"fence_walked":
 				_emit({ev = "done", text = "The fence has had enough of you and walks off. He deals again at %s." % _clock(e.until)})
 			"job_failed":
@@ -411,7 +427,7 @@ func _sim_view() -> Dictionary:
 	return {minute = s.minute, cash = s.dirty_cash, debt = s.debt_balance, parts = s.parts_value,
 		stolen = s.stolen_cars.size(), has_garage = s.has_garage, lockpick = s.lockpick_level,
 		thefts_to_next = next_level - s.thefts if next_level != null else 0,
-		due = maxi(0, mini(config.weekly_installment, s.debt_balance + s.debt_paid_this_week) - s.debt_paid_this_week),
+		due = sim.installment_due(),
 		due_day = week_end + 1, has_printer = s.has_printer,
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
@@ -544,6 +560,8 @@ func _spawn_car(entry: Dictionary) -> void:
 func _show_printer() -> void:
 	var printer := get_node_or_null("Printer")
 	if not view.get("has_printer", false):
+		if printer != null:
+			printer.queue_free()
 		return
 	if printer == null:
 		printer = Greybox.printer()

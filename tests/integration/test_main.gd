@@ -216,3 +216,15 @@ func test_a_car_on_the_garage_floor_strips_as_in_the_garage() -> void:
 	assert_eq(main.view.working[String(car.name)].part, "wheels")
 	main.host_op({op = "strip_stop", car = String(car.name)}, 1)
 	assert_eq(main.sim.stolen_car(id).working_until, -1)
+
+
+func test_the_sharks_men_take_a_stolen_car_on_the_second_miss() -> void:
+	var car := _junker()
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	main.sim.state.missed_payments = 1
+	main.sim.state.has_motel_room = false
+	main.sim.advance(HustlerConfig.MINUTES_PER_DAY * 7 - main.sim.state.minute)
+	await wait_physics_frames(2)
+	assert_false(is_instance_valid(car) and car.is_inside_tree(), "the car is gone")
+	assert_eq(main.cars.get_child_count(), Greybox.SLOTS.size(), "and its slot refilled")
+	assert_string_contains(main._message, "Missed payment 2")

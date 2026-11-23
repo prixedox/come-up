@@ -40,8 +40,8 @@ Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
 ## 2. Hustler, playable start to end
 
 Debt and shark
-- [ ] Shark escalation on missed payments: warning call, beating (lose cash/time), car taken (ECONOMY.md)
-- [ ] Shark phone message before each installment is due
+- [x] Shark escalation on missed payments: cash taken, then a stolen car, then the printer; no game over (decided 2026-11-23)
+- [x] Shark reminder a day before each installment (message; phone in milestone 7)
 - [ ] Win state for the layer: debt cleared, garage rented, printer running; show it
 
 Chop shop

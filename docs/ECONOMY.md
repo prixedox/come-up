@@ -135,3 +135,11 @@ A batch's quality comes from three hand-done steps, each scored 0..1: paper (pic
 until the wear sits in a band). Quality = 0.3 + 0.7 × the average, so the floor is 0.3 (decided
 2026-11-23). At the floor the printer pays back in 2.3 real hours, accepted; at 0.5 in 2.0 h; at
 1.0 in 1.3 h.
+
+## The shark's escalation (2026-11-23)
+
+A missed installment still adds 20% to the debt. Then his men come, harder each time: first they take
+the cash in hand (it doesn't count against the debt), from the second miss also the newest stolen car,
+from the third also the printer. There is no game over: the debt can always still be paid (decided
+2026-11-23; revisit after the playtest). He sends a reminder one in-game day before he collects.
+Normal play in the balance report never misses a payment.
