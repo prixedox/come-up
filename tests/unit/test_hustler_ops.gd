@@ -11,24 +11,24 @@ func _sim() -> HustlerSim:
 func test_unknown_or_malformed_request_is_refused() -> void:
 	var sim := _sim()
 	for op in [{}, {op = 3}, {op = "print_money"}]:
-		assert_ne(HustlerOps.apply(sim, op, &"lidovka"), "", str(op))
+		assert_ne(HustlerOps.apply(sim, op, &"beater"), "", str(op))
 	assert_eq(sim.state.stolen_cars.size(), 0)
 
 
 func test_steal_uses_the_tier_of_the_car_the_host_found() -> void:
 	var sim := _sim()
-	assert_eq(HustlerOps.apply(sim, {op = "steal", car = "Car1"}, &"lidovka"), "")
+	assert_eq(HustlerOps.apply(sim, {op = "steal", car = "Car1"}, &"beater"), "")
 	assert_eq(sim.state.stolen_cars, [Tier.JUNKER] as Array[int])
-	assert_ne(HustlerOps.apply(sim, {op = "steal", car = "Car2"}, &"hranatka"), "", "mid tier needs lockpick 2")
+	assert_ne(HustlerOps.apply(sim, {op = "steal", car = "Car2"}, &"sedan"), "", "mid tier needs lockpick 2")
 	assert_ne(HustlerOps.apply(sim, {op = "steal", car = "Nope"}, &""), "")
 
 
 func test_strip_then_sell_turns_a_car_into_cash() -> void:
 	var sim := _sim()
 	var cash := sim.state.dirty_cash
-	HustlerOps.apply(sim, {op = "steal", car = "Car1"}, &"dvoutaktka")
+	HustlerOps.apply(sim, {op = "steal", car = "Car1"}, &"estate")
 	assert_ne(HustlerOps.apply(sim, {op = "strip", car = "Car9"}, &""), "")
-	assert_eq(HustlerOps.apply(sim, {op = "strip", car = "Car1"}, &"dvoutaktka"), "")
+	assert_eq(HustlerOps.apply(sim, {op = "strip", car = "Car1"}, &"estate"), "")
 	assert_eq(HustlerOps.apply(sim, {op = "sell"}, &""), "")
 	assert_gt(sim.state.dirty_cash, cash)
 
@@ -67,3 +67,12 @@ func test_the_fence_buys_parts_and_fake_cash_together() -> void:
 	assert_eq(sim.state.dirty_cash, cash + 60 + 450)
 	assert_eq(sim.state.parts_value, 0)
 	assert_true(sim.state.fake_cash.is_empty())
+
+
+func test_every_car_kind_has_a_tier_and_a_valid_spec() -> void:
+	assert_true(CityCars.register_all())
+	for kind: StringName in HustlerOps.CAR_TIERS:
+		assert_true(kind in CarSpecs.kinds(), str(kind))
+	for kind: StringName in Main.STREET_KINDS:
+		assert_true(HustlerOps.CAR_TIERS.has(kind), str(kind))
+	assert_eq(Main.STREET_KINDS.size(), Main.STREET_WEIGHTS.size())

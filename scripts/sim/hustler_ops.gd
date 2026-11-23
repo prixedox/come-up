@@ -3,11 +3,14 @@ extends RefCounted
 ## Turns a player's request (sent over the network by a guest, or made by the host) into a
 ## Hustler command. Requests from guests are untrusted, so every field is checked here.
 
-## Car kinds parked in the greybox and the tier each one counts as.
+## Car kinds parked in the greybox (CityCars) and the tier each one counts as.
 const CAR_TIERS := {
-	&"dvoutaktka": HustlerConfig.CarTier.JUNKER,
-	&"lidovka": HustlerConfig.CarTier.JUNKER,
-	&"hranatka": HustlerConfig.CarTier.MID,
+	&"beater": HustlerConfig.CarTier.JUNKER,
+	&"estate": HustlerConfig.CarTier.JUNKER,
+	&"sedan": HustlerConfig.CarTier.MID,
+	&"van": HustlerConfig.CarTier.MID,
+	&"suv": HustlerConfig.CarTier.PREMIUM,
+	&"coupe": HustlerConfig.CarTier.PREMIUM,
 }
 const OPS: Array[String] = ["steal", "strip", "sell", "rent_garage", "pay_debt", "buy_printer", "print"]
 ## shortcut: every batch is mid quality until the print minigame (paper, drying, aging) exists;
