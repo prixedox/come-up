@@ -85,9 +85,9 @@ func test_every_car_kind_has_a_tier_and_a_valid_spec() -> void:
 	assert_true(CityCars.register_all())
 	for kind: StringName in HustlerOps.CAR_TIERS:
 		assert_true(kind in CarSpecs.kinds(), str(kind))
-	for kind: StringName in Main.STREET_KINDS:
+	for kind: StringName in Places.STREET_KINDS:
 		assert_true(HustlerOps.CAR_TIERS.has(kind), str(kind))
-	assert_eq(Main.STREET_KINDS.size(), Main.STREET_WEIGHTS.size())
+	assert_eq(Places.STREET_KINDS.size(), Places.MIXED.size())
 
 
 func test_a_request_that_is_the_current_job_completes_it() -> void:

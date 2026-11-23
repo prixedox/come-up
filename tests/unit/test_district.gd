@@ -41,6 +41,7 @@ func test_street_slots_are_on_the_road_and_apart() -> void:
 	var l := District.layout()
 	var slots := District.places().slots
 	assert_gt(slots.size(), 15, "a district needs a street full of cars to choose from")
+	assert_eq(District.places().slot_mix.size(), slots.size())
 	for i in slots.size():
 		var at := _flat(slots[i].origin)
 		var on_road := false
@@ -54,3 +55,22 @@ func test_street_slots_are_on_the_road_and_apart() -> void:
 func test_the_dealer_lot_reaches_the_showroom_mark() -> void:
 	var p := District.places()
 	assert_lt(_flat(p.dealer).distance_to(District.DEALER_LOT.get_center()), p.dealer_lot)
+
+
+func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
+	var p := District.places()
+	var premium := func(mix: PackedFloat32Array) -> float:
+		var total := 0.0
+		for w in mix:
+			total += w
+		return (mix[4] + mix[5]) / total
+	var avenue := -1
+	var flats := -1
+	for i in p.slots.size():
+		var at := p.slots[i].origin
+		if is_equal_approx(absf(at.x - District.AVENUE_X), 4.5) and at.z < District.MAIN_Z:
+			avenue = i
+		elif absf(at.z - District.SIDE_STREETS[0]) < 4.0:
+			flats = i
+	assert_true(avenue >= 0 and flats >= 0, "slots on the avenue and a side street")
+	assert_gt(premium.call(p.slot_mix[avenue]), 3.0 * premium.call(p.slot_mix[flats]))

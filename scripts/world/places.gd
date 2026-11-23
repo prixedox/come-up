@@ -8,6 +8,10 @@ extends RefCounted
 const REACH := 4.0
 ## Stolen cars the garage floor holds for stripping or a new VIN.
 const GARAGE_CARS := 2
+## The kinds parked on the street, and how often each parks where nobody is better or worse off:
+## mostly cheap cars, a few worth working up to. Neighbourhoods weight them their own way.
+const STREET_KINDS: Array[StringName] = [&"beater", &"estate", &"sedan", &"van", &"suv", &"coupe"]
+const MIXED: Array[float] = [3, 3, 2, 2, 1, 1]
 
 var spawn := Vector3.ZERO
 ## The garage door's mark; the floor a car stands on to be worked "in the garage".
@@ -24,6 +28,8 @@ var dealer_lot := 9.0
 var drops: Array[Vector3] = []
 ## Where street cars park; a car taken from a slot is replaced in the same slot.
 var slots: Array[Transform3D] = []
+## Per slot, how often each of STREET_KINDS parks there.
+var slot_mix: Array[PackedFloat32Array] = []
 ## Where cars stolen before a save are parked again on loading, in order.
 var stolen_parking: Array[Transform3D] = []
 ## The printer against the garage's back wall, and the unmarked police car watching the garage.

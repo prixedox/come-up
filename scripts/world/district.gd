@@ -33,9 +33,11 @@ const SHOWROOM := Rect2(335, 212, 40, 12)
 const DEALER_LOT := Rect2(332, 234, 56, 40)
 ## The unmarked police car stands at the kerb across the main road from the garage.
 const UNMARKED_AT := Vector3(124, 0.6, MAIN_Z - 5)
-## Kerbside parking: a car this far from the road's middle, every SLOT_GAP along it, sides offset.
-const KERB_OFFSET := 5.0
-const SLOT_GAP := 24.0
+## Who parks where, as weights over Places.STREET_KINDS: shoppers' sedans and vans on the main
+## road, old cars by the flats on the side streets, the money on the avenue's north end.
+const MAIN_MIX: Array[float] = [1, 1, 4, 3, 0.5, 0.5]
+const FLATS_MIX: Array[float] = [4, 4, 1.5, 1, 0.2, 0.2]
+const RICH_MIX: Array[float] = [0, 0.5, 2, 0.5, 3, 3]
 ## No kerbside parking this close to a crossing street's middle.
 const JUNCTION_CLEAR := 14.0
 ## Cars stand with their nose along +Z turned by the yaw, so PI/2 faces +X.
@@ -83,15 +85,10 @@ static func _make_places() -> Places:
 	for park in PARKS:
 		var c := _cell(park).get_center()
 		p.drops.append(Vector3(c.x, 0, c.y))
-	for side: int in [-1, 1]:
-		var z: float = MAIN_Z + KERB_OFFSET * side
-		var x := 12.0 + (SLOT_GAP / 2.0 if side < 0 else 0.0)
-		while x < SIZE - 12.0:
-			var at := Vector3(x, 0.6, z)
-			if not _near_junction(x) and at.distance_to(UNMARKED_AT) > 8.0:
-				# Right-hand traffic: the south kerb's cars face east, the north kerb's west.
-				p.slots.append(Transform3D(Basis(Vector3.UP, EAST_YAW * side), at))
-			x += SLOT_GAP
+	_kerb(p, true, MAIN_Z, Vector2(12, SIZE - 12), 5.0, 24.0, MAIN_MIX)
+	for street in SIDE_STREETS:
+		_kerb(p, true, street, Vector2(12, SIZE - 12), 3.3, 30.0, FLATS_MIX)
+	_kerb(p, false, AVENUE_X, Vector2(12, MAIN_Z), 4.5, 24.0, RICH_MIX)
 	for i in 8:
 		var at := Vector3(128 + 3.5 * (i % 4), 0.6, 214 + 10 * floori(i / 4.0))
 		p.stolen_parking.append(Transform3D(Basis.IDENTITY, at))
@@ -100,9 +97,26 @@ static func _make_places() -> Places:
 	return p
 
 
-static func _near_junction(x: float) -> bool:
+## Parking slots at both kerbs of the street along X (`along_x`) or Z at `at`, from span.x to
+## span.y, `offset` from its middle, every `gap` with the sides staggered, clear of junctions.
+static func _kerb(p: Places, along_x: bool, at: float, span: Vector2, offset: float, gap: float, mix: Array[float]) -> void:
+	for side: int in [-1, 1]:
+		var d := span.x + (gap / 2.0 if side < 0 else 0.0)
+		while d < span.y:
+			var pos := Vector3(d, 0.6, at + offset * side) if along_x else Vector3(at + offset * side, 0.6, d)
+			if not _near_junction(d) and pos.distance_to(UNMARKED_AT) > 8.0:
+				# Right-hand traffic: east-west streets' south kerb faces east, north-south streets'
+				# west kerb faces south (+Z, yaw 0).
+				var yaw := EAST_YAW * side if along_x else (0.0 if side < 0 else PI)
+				p.slots.append(Transform3D(Basis(Vector3.UP, yaw), pos))
+				p.slot_mix.append(PackedFloat32Array(mix))
+			d += gap
+
+
+## Every crossing in the district is at 80, 200 or 320 along either axis.
+static func _near_junction(d: float) -> bool:
 	for street in SIDE_STREETS + [AVENUE_X]:
-		if absf(x - street) < JUNCTION_CLEAR:
+		if absf(d - street) < JUNCTION_CLEAR:
 			return true
 	return false
 

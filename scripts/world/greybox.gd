@@ -42,6 +42,7 @@ static func places() -> Places:
 	p.drops = DROPS.duplicate()
 	for at in SLOTS:
 		p.slots.append(Transform3D(Basis(Vector3.UP, CAR_YAW), at))
+		p.slot_mix.append(PackedFloat32Array(Places.MIXED))
 	for i in 8:
 		p.stolen_parking.append(Transform3D(Basis(Vector3.UP, CAR_YAW), LOADED_STOLEN_AT + Vector3(0, 0, LOADED_STOLEN_GAP * i)))
 	p.printer = Transform3D(Basis.IDENTITY, GARAGE_AT + Vector3(2.6, 0, -9.2))

@@ -12,9 +12,6 @@ const MESSAGE_S := 4.0
 const KIND_OF_TIER := {
 	HustlerConfig.CarTier.JUNKER: &"beater", HustlerConfig.CarTier.MID: &"sedan", HustlerConfig.CarTier.PREMIUM: &"suv",
 }
-## How often each kind is parked on the street: mostly cheap cars, a few worth working up to.
-const STREET_KINDS: Array[StringName] = [&"beater", &"estate", &"sedan", &"van", &"suv", &"coupe"]
-const STREET_WEIGHTS: Array[float] = [3, 3, 2, 2, 1, 1]
 ## Everyone is one of these MakeHuman people (assets/people/specs, made with the engine's
 ## tools/people/make_person.py) instead of the engine's built-in low-poly bodies.
 const PEOPLE: Array[PackedScene] = [
@@ -609,7 +606,7 @@ func _emit(event: Dictionary) -> void:
 
 func _new_car(slot: int) -> Dictionary:
 	_next_car += 1
-	return {ev = "spawn", name = "Car%d" % _next_car, kind = STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(STREET_WEIGHTS))],
+	return {ev = "spawn", name = "Car%d" % _next_car, kind = Places.STREET_KINDS[_rng.rand_weighted(places.slot_mix[slot])],
 		seed = _rng.randi() % 100000, slot = slot,
 		xform = places.slots[slot], stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
 
