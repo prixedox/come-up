@@ -104,13 +104,19 @@ func test_remote_driver_freezes_the_car_until_parked() -> void:
 	assert_false(main.puppets.has(2))
 
 
+## A junker parked in a street slot. The street is random: with none there, slot 0's car is
+## swapped for a beater.
 func _junker() -> Car:
 	for car: Car in main.cars.get_children():
-		if HustlerOps.CAR_TIERS[car.kind] == HustlerConfig.CarTier.JUNKER:
+		if HustlerOps.CAR_TIERS[car.kind] == HustlerConfig.CarTier.JUNKER and not car.has_meta("stolen"):
 			return car
-	var car: Car = main.cars.get_child(0)
-	main.sim.state.lockpick_level = 3
-	return car
+	var old: Car = main.cars.get_child(0)
+	var entry := main._new_car(old.get_meta("slot"))
+	entry.kind = &"beater"
+	main.cars.remove_child(old)
+	old.queue_free()
+	main._spawn_car(entry)
+	return main._find_car(entry.name)
 
 
 func test_paying_the_shark_takes_the_cash_off_the_debt() -> void:
