@@ -32,6 +32,11 @@ const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an infor
 var config := HustlerConfig.new()
 ## Where everything is in the world this game is played in.
 var places: Places
+## The district's townspeople; null in the greybox. Each player has their own: nothing about
+## them is sent between players yet.
+var population: Population
+## What townspeople saw: thefts they witness will land here (milestone 3's witnesses).
+var crime_log := CrimeLog.new()
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -101,6 +106,11 @@ func _ready() -> void:
 	# E at a locked car picks the lock first; the seat only takes E once it's open.
 	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
+	if not use_greybox:
+		var layout := District.layout()
+		# An empty lane graph: Population would also drive traffic, which isn't decided yet (4.9).
+		population = Population.spawn(layout, WalkGraph.from_layout(layout), LaneGraph.new(), 2026, cars, player, crime_log)
+		add_child(population)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Label.new()

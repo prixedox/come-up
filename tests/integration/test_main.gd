@@ -400,3 +400,19 @@ func test_a_raid_takes_the_stolen_cars_and_seals_the_garage() -> void:
 func _on_garage_floor(across: float) -> Vector3:
 	var middle := main.places.garage_floor.get_center()
 	return Vector3(middle.x + across, 0.6, middle.y)
+
+
+func test_the_game_starts_in_the_district_with_townspeople_walking() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	assert_not_null(m.get_node_or_null("District"))
+	assert_eq(m.cars.get_child_count(), m.places.slots.size(), "a car at every kerb slot")
+	assert_eq(m.population.traffic.size(), 0, "no traffic until it is decided")
+	var start: Array = m.population.pedestrians.map(func(p: Node3D) -> Vector3: return p.global_position)
+	await wait_physics_frames(300)
+	var walked: Array = range(start.size()).filter(func(i: int) -> bool:
+		return m.population.pedestrians[i].global_position.distance_to(start[i]) > 1.0)
+	assert_gt(walked.size(), start.size() / 2, "townspeople walk the pavements")

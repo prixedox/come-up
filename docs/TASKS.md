@@ -93,7 +93,7 @@ Fixer (tutorial)
 - [x] Procedural district from the engine's city tools instead of the greybox (`District`; stand-in shop boxes for the pub, motel and showroom until the engine's modern buildings land)
 - [x] Places from data: fence, shark, garage, motel, fixer, printer shop (`Places`, filled by `District` and `Greybox`)
 - [x] Parked cars spread over streets, mix by neighbourhood (rich streets park premium cars): 78 kerb slots; sedans and vans on the main road, old cars on the side streets, premium on the avenue's north end. `CarSleeper` left out: its radii (300/360 m) put nothing to sleep in a 400 m district, and it follows one player; revisit with co-op streaming (4.7)
-- [ ] Pedestrians (engine population)
+- [x] Pedestrians (engine population): 32 townspeople on the district's pavements, each player's own (not synced); no traffic yet (empty lane graph until 4.9)
 - [x] Save holds where stolen cars were left (save version 8: kind, seed and `[x, z, yaw]` per stolen car; older saves park them by the garage; a car left in a street slot takes the slot over on loading)
 - [?] AI traffic: DESIGN.md cuts it from the prototype; decide for the slice
 
