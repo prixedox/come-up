@@ -301,6 +301,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
 			"job_paid":
 				_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [e.pay, e.title]})
+			"batch_done":
+				_emit({ev = "done", text = "The printer is done: $%d of fake cash at %d%% quality. Sell it at the fence." % [e.face_value, roundi(e.quality * 100)]})
 			"fence_walked":
 				_emit({ev = "done", text = "The fence has had enough of you and walks off. He deals again at %s." % _clock(e.until)})
 			"job_failed":
@@ -440,6 +442,7 @@ func load_snapshot(world: Dictionary) -> void:
 	for entry: Dictionary in world.cars:
 		_spawn_car(entry)
 	view = world.view
+	_show_printer()
 
 
 ## A change the host made (or a message only for us).
@@ -472,6 +475,7 @@ func apply_event(event: Dictionary) -> void:
 				_working_car = ""
 		"view":
 			view = event.view
+			_show_printer()
 		"refused":
 			_say("Can't: %s" % event.reason)
 			if event.op.get("op") == "strip" and event.op.get("car") == _working_car:
@@ -534,6 +538,17 @@ func _spawn_car(entry: Dictionary) -> void:
 	cars.add_child(car)
 	car.global_transform = entry.xform
 	_show_parts_off(car)
+
+
+## The printer stands in the garage once bought; its lamp burns while it prints.
+func _show_printer() -> void:
+	var printer := get_node_or_null("Printer")
+	if not view.get("has_printer", false):
+		return
+	if printer == null:
+		printer = Greybox.printer()
+		add_child(printer)
+	printer.get_node("Lamp").visible = view.printing_until >= 0
 
 
 ## Hides what has been stripped off `car`; parts without a mesh of their own (seats, engine) show

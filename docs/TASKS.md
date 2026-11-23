@@ -54,8 +54,8 @@ Chop shop
 
 Counterfeit
 - [x] Print minigame: paper, drying, aging set the quality (floor 0.3)
-- [ ] A finished batch tells the player (message or phone), even when far away
-- [ ] Printer visible in the garage once bought
+- [x] A finished batch tells every player, wherever they are (message; phone in milestone 7)
+- [x] Printer visible in the garage once bought; its lamp burns while printing
 
 Motel and time
 - [ ] Motel room in the world (sim already charges $40/day): sleep to skip time, lose it if unpaid

@@ -12,7 +12,7 @@ var config: HustlerConfig
 var state: HustlerState
 ## What happened since presentation last looked: {ev: "part_off", id, part, value},
 ## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
-## {ev: "fence_walked", until}. Presentation
+## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -50,6 +50,7 @@ func advance(minutes: int) -> void:
 				_part_off(car)
 		if not state.batch.is_empty() and state.minute >= state.batch.ready_at_minute:
 			state.fake_cash.append({face_value = config.print_batch_face_value, quality = state.batch.quality})
+			events.append({ev = "batch_done", face_value = config.print_batch_face_value, quality = state.batch.quality})
 			state.batch = {}
 		if state.minute % HustlerConfig.MINUTES_PER_DAY == 0:
 			_start_new_day()

@@ -58,6 +58,31 @@ static func build() -> Node3D:
 	return root
 
 
+## The printer, against the garage's back wall; its lamp ("Lamp") burns while a batch prints.
+static func printer() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Printer"
+	root.position = GARAGE_AT + Vector3(2.6, 0, -9.2)
+	_box(root, Vector3(0, 0.55, 0), Vector3(1.6, 1.1, 0.9), Color("3d4145"))
+	_box(root, Vector3(0, 1.15, 0.1), Vector3(1.3, 0.1, 0.5), Color("e8e4da"))
+	var lamp := MeshInstance3D.new()
+	lamp.name = "Lamp"
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.07
+	bulb.height = 0.14
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("4cff6a")
+	glow.emission_enabled = true
+	glow.emission = Color("4cff6a")
+	glow.emission_energy_multiplier = 3.0
+	bulb.material = glow
+	lamp.mesh = bulb
+	lamp.position = Vector3(0.6, 1.15, 0.46)
+	lamp.visible = false
+	root.add_child(lamp)
+	return root
+
+
 static func in_garage(at: Vector3) -> bool:
 	return GARAGE_FLOOR.has_point(Vector2(at.x, at.z))
 

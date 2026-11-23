@@ -151,9 +151,13 @@ func test_a_printed_batch_sells_to_the_fence() -> void:
 		main.host_op(op, 1)
 	assert_true(main.view.has_printer)
 	assert_gt(main.view.printing_until, main.view.minute)
+	var printer := main.get_node("Printer")
+	assert_true(printer.get_node("Lamp").visible, "the lamp burns while it prints")
 	main.sim.advance(main.config.print_batch_minutes)
 	await wait_physics_frames(70)
 	assert_eq(main.view.printing_until, -1, "the batch is done")
+	assert_string_contains(main._message, "The printer is done")
+	assert_false(printer.get_node("Lamp").visible)
 	assert_eq(main.view.fake_cash, main.config.print_batch_face_value)
 	var cash: int = main.view.cash
 	main.host_op({op = "sell"}, 1)
