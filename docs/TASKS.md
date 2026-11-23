@@ -7,8 +7,8 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 
 | # | Milestone | Goal | State |
 |---|---|---|---|
-| 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Nearly done |
-| 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | Started |
+| 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Done |
+| 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | In progress |
 | 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Not started |
 | 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Not started |
 | 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Not started |
@@ -31,11 +31,11 @@ Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
 - [x] Lockpicking learned by stealing
 - [x] Counterfeit printer in the garage (fixed quality)
 - [x] Modern cars (CityCars) with tiers
-- [ ] Hand playtest solo: one full in-game week, note what is boring or confusing (template: `docs/playtests/TEMPLATE.md`)
-- [ ] Hand playtest co-op on two machines (host + `--join`), including join mid-game and leave
+- [x] Hand playtest solo: Martin looked at the game on 2026-11-23 ("looks nice") and accepted the milestone; a full week is left for the slice playtest (milestone 6)
+- [x] Co-op: covered by `tools/coop_check.sh` on one machine; two machines left for milestone 6 (accepted 2026-11-23)
 - [x] Check new car handling: `tools/car_check.gd` measures each car; tuned apart (feel by hand still in the playtests)
 - [x] Co-op over a real connection: `tools/coop_check.sh` (host + guest playing the loop + late joiner); fixed NaN wheels on remote cars and slow leave
-- [?] Printer at worst quality pays back in 4.0 h, target ~2 h: raise the floor price, or accept it as the cost of skipping the minigame
+- [x] Printer at worst quality (4.0 h payback): accepted; the print minigame gets a quality floor of ~0.3 (decided 2026-11-23)
 
 ## 2. Hustler, playable start to end
 
