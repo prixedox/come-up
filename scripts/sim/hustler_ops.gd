@@ -9,7 +9,10 @@ const CAR_TIERS := {
 	&"lidovka": HustlerConfig.CarTier.JUNKER,
 	&"hranatka": HustlerConfig.CarTier.MID,
 }
-const OPS: Array[String] = ["steal", "strip", "sell", "rent_garage", "pay_debt"]
+const OPS: Array[String] = ["steal", "strip", "sell", "rent_garage", "pay_debt", "buy_printer", "print"]
+## shortcut: every batch is mid quality until the print minigame (paper, drying, aging) exists;
+## then the request carries the quality it scored.
+const PRINT_QUALITY := 0.5
 
 
 ## `car_kind` is the kind of the car the request names, looked up by the host, or &"" when
@@ -28,7 +31,14 @@ static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> Stri
 				return "no stolen car to strip by the name %s" % str(op.get("car"))
 			return sim.strip_car(CAR_TIERS[car_kind])
 		"sell":
-			return sim.sell_parts(0.0)
+			# The fence takes whatever is in hand: parts and fake cash alike.
+			if sim.state.parts_value == 0 and sim.state.fake_cash.is_empty():
+				return "Nothing to sell."
+			if sim.state.parts_value > 0:
+				sim.sell_parts(0.0)
+			if not sim.state.fake_cash.is_empty():
+				sim.sell_fake_cash()
+			return ""
 		"pay_debt":
 			# Everything in hand, up to what's owed: the amount is the host's to work out.
 			if sim.state.debt_balance == 0:
@@ -36,5 +46,13 @@ static func apply(sim: HustlerSim, op: Dictionary, car_kind: StringName) -> Stri
 			if sim.state.dirty_cash == 0:
 				return "No cash to pay with."
 			return sim.pay_debt(mini(sim.state.dirty_cash, sim.state.debt_balance))
+		"buy_printer":
+			if not sim.state.has_garage:
+				return "The printer needs a rented garage to stand in."
+			return sim.buy_printer()
+		"print":
+			if not sim.state.has_garage:
+				return "The printer is in the garage, and the garage isn't rented."
+			return sim.start_print_batch(PRINT_QUALITY)
 		_:
 			return sim.rent_garage()

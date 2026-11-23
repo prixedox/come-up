@@ -118,8 +118,8 @@ func _physics_process(delta: float) -> void:
 	hud.text = _hud_text()
 
 
-## F on foot: sell to the fence, pay the loan shark, rent the garage, or strip the nearest
-## stolen car.
+## F on foot: sell to the fence, pay the loan shark, rent the garage, strip the nearest
+## stolen car, or work the printer in the garage.
 func act() -> void:
 	var at := player.global_position
 	if _flat(at, Greybox.FENCE_AT) <= Greybox.REACH:
@@ -132,8 +132,20 @@ func act() -> void:
 		var car := _nearest_stolen(at)
 		if car:
 			Net.request_op({op = "strip", car = String(car.name)})
+		elif _flat(at, Greybox.GARAGE_AT) <= Greybox.REACH:
+			_work_printer()
 		else:
-			_say("Nothing to do here. Steal a car (E), strip it (F), sell parts at the fence (F), pay the loan shark (F).")
+			_say("Nothing to do here. Steal a car (E), strip it (F), sell parts and fake cash at the fence (F), "
+				+ "pay the loan shark (F), print fake cash in the garage (F).")
+
+
+func _work_printer() -> void:
+	if not view.get("has_printer", false):
+		Net.request_op({op = "buy_printer"})
+	elif view.get("printing_until", -1) >= 0:
+		_say("Still printing: ready at %s." % _clock(view.printing_until))
+	else:
+		Net.request_op({op = "print"})
 
 
 func _on_entered(car: Car) -> void:
@@ -170,7 +182,11 @@ func host_op(op: Dictionary, peer: int) -> void:
 				_emit(_new_car(slot))
 			Net.tell(peer, {ev = "done", text = "Stripped: $%d of parts." % sim.state.parts_value})
 		"sell":
-			Net.tell(peer, {ev = "done", text = "Sold the parts."})
+			Net.tell(peer, {ev = "done", text = "The fence paid $%d." % (sim.state.dirty_cash - cash_before)})
+		"buy_printer":
+			Net.tell(peer, {ev = "done", text = "Printer bought. F at the garage prints a batch of fake cash."})
+		"print":
+			Net.tell(peer, {ev = "done", text = "Printing: ready at %s." % _clock(sim.state.batch.ready_at_minute)})
 		"rent_garage":
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
 		"pay_debt":
@@ -268,7 +284,9 @@ func _sim_view() -> Dictionary:
 		stolen = s.stolen_cars.size(), has_garage = s.has_garage, lockpick = s.lockpick_level,
 		thefts_to_next = next_level - s.thefts if next_level != null else 0,
 		due = maxi(0, mini(config.weekly_installment, s.debt_balance + s.debt_paid_this_week) - s.debt_paid_this_week),
-		due_day = week_end + 1}
+		due_day = week_end + 1, has_printer = s.has_printer,
+		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
+		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0)}
 
 
 # --- every player -------------------------------------------------------------------
@@ -389,17 +407,24 @@ func _hud_text() -> String:
 		return "Joining..."
 	var minute: int = view.minute
 	var lines := [
-		"Day %d  %02d:%02d" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, minute / 60 % 24, minute % 60],
+		"Day %d  %s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute)],
 		"Dirty cash $%d   Debt $%d   Due by day %d: $%d" % [view.cash, view.debt, view.due_day, view.due],
 		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
 		"Parts $%d   Stolen cars waiting %d   Garage %s" % [view.parts, view.stolen, "yes" if view.has_garage else "no"],
 	]
+	if view.has_printer:
+		var printing: String = "printing, ready at %s" % _clock(view.printing_until) if view.printing_until >= 0 else "idle"
+		lines.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
 	if Net.role != Net.Role.OFFLINE:
 		lines.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
 	if _message_s > 0.0:
 		lines.append("")
 		lines.append(_message)
 	return "\n".join(lines)
+
+
+static func _clock(minute: int) -> String:
+	return "%02d:%02d" % [minute / 60 % 24, minute % 60]
 
 
 func _add_environment() -> void:

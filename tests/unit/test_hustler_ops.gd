@@ -43,3 +43,27 @@ func test_paying_the_shark_hands_over_cash_up_to_the_balance() -> void:
 	assert_eq(HustlerOps.apply(sim, {op = "pay_debt"}, &""), "")
 	assert_eq(sim.state.debt_balance, 0)
 	assert_eq(sim.state.dirty_cash, 9000 - 4800)
+
+
+func test_the_printer_stands_in_the_rented_garage() -> void:
+	var sim := _sim()
+	sim.state.dirty_cash = 5000
+	assert_ne(HustlerOps.apply(sim, {op = "buy_printer"}, &""), "", "no garage yet")
+	assert_ne(HustlerOps.apply(sim, {op = "print"}, &""), "")
+	assert_eq(HustlerOps.apply(sim, {op = "rent_garage"}, &""), "")
+	assert_ne(HustlerOps.apply(sim, {op = "print"}, &""), "", "no printer yet")
+	assert_eq(HustlerOps.apply(sim, {op = "buy_printer"}, &""), "")
+	assert_eq(HustlerOps.apply(sim, {op = "print"}, &""), "")
+	assert_ne(HustlerOps.apply(sim, {op = "print"}, &""), "", "one batch at a time")
+
+
+func test_the_fence_buys_parts_and_fake_cash_together() -> void:
+	var sim := _sim()
+	assert_ne(HustlerOps.apply(sim, {op = "sell"}, &""), "", "nothing to sell")
+	sim.state.parts_value = 100
+	sim.state.fake_cash.append({face_value = 1000, quality = 1.0})
+	var cash := sim.state.dirty_cash
+	assert_eq(HustlerOps.apply(sim, {op = "sell"}, &""), "")
+	assert_eq(sim.state.dirty_cash, cash + 60 + 450)
+	assert_eq(sim.state.parts_value, 0)
+	assert_true(sim.state.fake_cash.is_empty())

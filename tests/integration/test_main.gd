@@ -123,3 +123,19 @@ func test_an_unreadable_save_is_kept_aside_and_a_new_game_starts() -> void:
 	var aside := Array(DirAccess.get_files_at("user://")).filter(func(f: String) -> bool: return f.contains(".unreadable-"))
 	assert_eq(aside.size(), 1, "the broken save is kept, not overwritten")
 	assert_push_error_count(2)
+
+
+func test_a_printed_batch_sells_to_the_fence() -> void:
+	main.sim.state.dirty_cash = 5000
+	for op in ["rent_garage", "buy_printer", "print"]:
+		main.host_op({op = op}, 1)
+	assert_true(main.view.has_printer)
+	assert_gt(main.view.printing_until, main.view.minute)
+	main.sim.advance(main.config.print_batch_minutes)
+	await wait_physics_frames(70)
+	assert_eq(main.view.printing_until, -1, "the batch is done")
+	assert_eq(main.view.fake_cash, main.config.print_batch_face_value)
+	var cash: int = main.view.cash
+	main.host_op({op = "sell"}, 1)
+	assert_gt(main.view.cash, cash)
+	assert_eq(main.view.fake_cash, 0)
