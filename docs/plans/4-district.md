@@ -52,6 +52,8 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
   (cars there are simulated by the host). Test with 2 players at opposite ends.
 
 ### 4.8 Performance pass
+- 2026-11-23: 32 townspeople cost ~0.45 ms each per frame headless (engine `Pedestrian`, same with engine bodies);
+  reported to the engine session. `tools/coop_check.sh` pauses them until fixed.
 - Profile with 4 players, rain, night. Watch body animation (see the gait-clip cache bug, 2026-11-23),
   car count, shadow casters.
 
