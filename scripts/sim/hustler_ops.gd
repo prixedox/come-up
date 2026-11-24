@@ -37,7 +37,13 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"steal":
 			if not CAR_TIERS.has(car.get("kind", &"")):
 				return "no car to steal by the name %s" % str(op.get("car"))
-			return sim.steal_car(CAR_TIERS[car.kind])
+			# The stealing player's townspeople say whether anyone saw; a world without any leaves it to chance.
+			# shortcut: the host trusts the player's word; fine among friends, not for strangers' games.
+			if not op.has("seen"):
+				return sim.steal_car(CAR_TIERS[car.kind])
+			if not op.seen is bool:
+				return "seen must be true or false, got %s" % str(op.seen)
+			return sim.steal_car_witnessed(CAR_TIERS[car.kind], op.seen)
 		"strip":
 			if not car.has("id"):
 				return "no stolen car to strip by the name %s" % str(op.get("car"))

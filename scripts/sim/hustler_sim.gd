@@ -65,20 +65,49 @@ func advance(minutes: int) -> void:
 			_start_new_day()
 
 
+## A theft where no townspeople could look (the greybox, balance runs): it is seen by chance,
+## witness_percent of the time.
 func steal_car(tier: HustlerConfig.CarTier) -> String:
+	var err := _cant_steal(tier)
+	if err != "":
+		return err
+	_take_car(tier)
+	_rng.state = state.rng_state
+	var seen := _rng.randi_range(1, 100) <= config.witness_percent
+	state.rng_state = _rng.state
+	_after_theft(tier, seen)
+	return ""
+
+
+## A theft the stealing player's townspeople saw or didn't (`seen`): no dice.
+func steal_car_witnessed(tier: HustlerConfig.CarTier, seen: bool) -> String:
+	var err := _cant_steal(tier)
+	if err != "":
+		return err
+	_take_car(tier)
+	_after_theft(tier, seen)
+	return ""
+
+
+func _cant_steal(tier: HustlerConfig.CarTier) -> String:
 	var car: Dictionary = config.car_tiers[tier]
 	if state.lockpick_level < car.lockpick_level:
 		return "Needs lockpick level %d." % car.lockpick_level
 	if car.needs_hacking_tool and not state.has_hacking_tool:
 		return "Needs a hacking tool."
+	return ""
+
+
+func _take_car(tier: HustlerConfig.CarTier) -> void:
+	var car: Dictionary = config.car_tiers[tier]
 	state.stolen_cars.append({id = state.next_car_id, tier = tier, value = _roll(car.min_part_value, car.max_part_value),
 		parts_off = 0, working_until = -1, place = Place.ALLEY, work = "strip", revinned = false, kind = "", seed = 0, at = []})
 	state.next_car_id += 1
 	state.thefts += 1
+
+
+func _after_theft(tier: HustlerConfig.CarTier, seen: bool) -> void:
 	var heat: int = config.heat_per_theft[tier]
-	_rng.state = state.rng_state
-	var seen := _rng.randi_range(1, 100) <= config.witness_percent
-	state.rng_state = _rng.state
 	if seen:
 		heat += heat * config.witness_extra_percent / 100
 		events.append({ev = "seen", heat = heat})
@@ -86,7 +115,6 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
 			and state.thefts >= config.thefts_for_lockpick[state.lockpick_level + 1]:
 		state.lockpick_level += 1
-	return ""
 
 
 func stolen_car(id: int) -> Dictionary:

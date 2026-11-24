@@ -64,8 +64,8 @@ var heat_alley_part := 2
 var heat_whole_car_sale := 3
 ## Per batch of fake cash sold, at quality 0; better fakes draw less (× (1 - quality)).
 var heat_fake_batch := 6
-## shortcut: a theft is seen at this fixed chance until the district's pedestrians (milestone 4) can
-## actually see it; a seen theft adds witness_extra_percent more heat.
+## Where no townspeople can look (the greybox, balance runs) a theft is seen at this chance; in the
+## district the townspeople decide. A seen theft adds witness_extra_percent more heat.
 var witness_percent := 20
 var witness_extra_percent := 100
 ## Daily decay of heat, and on a day without any crime (lying low).

@@ -25,6 +25,9 @@ const PEOPLE: Array[PackedScene] = [
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R}
 ## Seconds of fiddling with a premium car's lock before it opens.
 const HACK_S := 8.0
+## How far a townsperson notices a car being broken into, and where their eyes are.
+const WITNESS_RANGE := 30.0
+const EYE_HEIGHT := 1.6
 ## Cars parked again from a save are put down this high and settle onto their wheels.
 const PUT_DOWN_Y := 0.6
 const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
@@ -343,8 +346,26 @@ func _hold_still(on: bool) -> void:
 
 
 func _on_entered(car: Car) -> void:
-	if not car.has_meta("stolen"):
-		Net.request_op({op = "steal", car = String(car.name)})
+	if car.has_meta("stolen"):
+		return
+	var op := {op = "steal", car = String(car.name)}
+	if population != null:
+		op.seen = witnessed(car)
+	Net.request_op(op)
+
+
+## Whether any of this player's townspeople can see `car`: within WITNESS_RANGE, with nothing of
+## the world (walls, buildings) between their eyes and the car.
+func witnessed(car: Car) -> bool:
+	var space := get_world_3d().direct_space_state
+	var target := car.global_position + Vector3.UP
+	for person: Pedestrian in population.pedestrians:
+		var eyes := person.global_position + Vector3.UP * EYE_HEIGHT
+		if eyes.distance_to(target) > WITNESS_RANGE:
+			continue
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, target, Layers.WORLD)).is_empty():
+			return true
+	return false
 
 
 # --- host ---------------------------------------------------------------------------

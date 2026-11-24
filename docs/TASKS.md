@@ -87,7 +87,7 @@ Fixer (tutorial)
 
 - [x] Decide the district: a European modern city (Martin, 2026-11-23)
 - [x] Ask the engine session for modern European buildings (2026-11-23; delivered in engine 0b774e9: perimeter block, motel, car wash, workshop, scrapyard, dealer)
-- [ ] Witnesses with real sight lines (from milestone 3)
+- [x] Witnesses with real sight lines (from milestone 3): a theft is seen when one of the stealing player's townspeople is within 30 m with nothing of the world between; the host takes the player's word (co-op among friends). Worlds without townspeople keep the 20% roll
 - [ ] Police chases at high heat (from milestone 3)
 
 - [x] Procedural district from the engine's city tools instead of the greybox (`District`: the engine's modern blocks on the main road and avenue, a workshop as the garage, car wash, scrapyard, motel and car dealer; the pub is still the engine's old shop box)

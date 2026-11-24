@@ -24,6 +24,19 @@ func test_steal_uses_the_tier_of_the_car_the_host_found() -> void:
 	assert_ne(HustlerOps.apply(sim, {op = "steal", car = "Nope"}, {}), "")
 
 
+func test_a_theft_the_townspeople_saw_or_missed_skips_the_dice() -> void:
+	var sim := _sim()
+	sim.config.witness_percent = 100
+	assert_eq(HustlerOps.apply(sim, {op = "steal", car = "Car1", seen = false}, {kind = &"beater"}), "")
+	assert_eq(sim.state.heat, 2, "nobody looked, whatever the odds")
+	sim.config.witness_percent = 0
+	assert_eq(HustlerOps.apply(sim, {op = "steal", car = "Car2", seen = true}, {kind = &"beater"}), "")
+	assert_eq(sim.state.heat, 2 + 4, "seen: double heat")
+	assert_eq(sim.events[-1], {ev = "seen", heat = 4})
+	assert_ne(HustlerOps.apply(sim, {op = "steal", car = "Car3", seen = "maybe"}, {kind = &"beater"}), "")
+	assert_eq(sim.state.thefts, 2, "a malformed claim steals nothing")
+
+
 func test_strip_then_sell_turns_a_car_into_cash() -> void:
 	var sim := _sim()
 	var cash := sim.state.dirty_cash

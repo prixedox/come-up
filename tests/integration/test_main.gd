@@ -416,3 +416,28 @@ func test_the_game_starts_in_the_district_with_townspeople_walking() -> void:
 	var walked: Array = range(start.size()).filter(func(i: int) -> bool:
 		return m.population.pedestrians[i].global_position.distance_to(start[i]) > 1.0)
 	assert_gt(walked.size(), start.size() / 2, "townspeople walk the pavements")
+
+
+func test_a_theft_is_seen_only_by_townspeople_in_sight() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	for person: Pedestrian in m.population.pedestrians:
+		person.process_mode = Node.PROCESS_MODE_DISABLED
+		person.global_position = Vector3(5, 0, 5)
+	var car: Car = m.cars.get_child(0)
+	await wait_physics_frames(2)
+	assert_false(m.witnessed(car), "everyone far away in the park")
+	var witness: Pedestrian = m.population.pedestrians[0]
+	witness.global_position = car.global_position + Vector3(6, 0, 0)
+	await wait_physics_frames(2)
+	assert_true(m.witnessed(car), "someone on the pavement beside it")
+	# The workshop's wall stands between a person inside it and the street.
+	var inside := Vector3(m.places.garage_floor.get_center().x, 0.2, m.places.garage_floor.get_center().y)
+	witness.global_position = inside
+	var parked := Transform3D(Basis.IDENTITY, Vector3(inside.x, 0.6, District.WORKSHOP.end.y + 6))
+	car.global_transform = parked
+	await wait_physics_frames(2)
+	assert_false(m.witnessed(car), "a wall hides the car")
