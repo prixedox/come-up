@@ -42,6 +42,9 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
 ### 4.5 Pedestrians
 - `Population.spawn(layout, walk, lanes, seed, cars, player, crime_log)` with Come Up's MakeHuman people.
 - They hear crimes (`hear`) and witness thefts (milestone 3.2).
+- 2026-11-24: open problem for witnesses. Each player has their own townspeople, and Population moves its walkers
+  to wherever its one player is. So the host's walkers are never near a guest's theft. Witnesses need townspeople the
+  host simulates around every player, synced or at least decided by the host.
 
 ### 4.6 Save
 - Stolen cars: save `{tier, kind, seed, xform}` per car; reload parks them where they were.
@@ -58,6 +61,12 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
 - 2026-11-23: 32 townspeople cost ~0.45 ms each per frame headless (engine `Pedestrian`, same with engine bodies);
   reported to the engine session. Engine 0b774e9 cut it to ~10 ms for the crowd here (shared, loaded
   machine); what is left is walker physics, ~35 us each. The engine offers a physics LOD for far walkers if needed.
+- 2026-11-24, first windowed run on the dev machine (Intel UHD 620, 1600x900, vsync off): 60-100 ms a frame
+  at every GraphicsQuality level, though LOW cuts draw calls from ~2,100 to ~600. So it was CPU-bound, but the
+  machine was busy with other jobs (load 5+ on 8 cores) and on/off A/B readings swung by +-50 ms between rounds.
+  Only the 32 townspeople cost something every round (10-55 ms). Redo the measurements on an idle machine before
+  changing anything. Likely steps: fewer townspeople (`Population.spawn(..., pedestrians)`), and apply
+  `GraphicsQuality` from `Settings` (Come Up doesn't do this yet; it needs a settings screen to choose the level).
 - Profile with 4 players, rain, night. Watch body animation (see the gait-clip cache bug, 2026-11-23),
   car count, shadow casters.
 
