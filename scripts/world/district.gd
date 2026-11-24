@@ -51,6 +51,8 @@ const UNMARKED_AT := Vector3(124, 0.6, MAIN_Z - 5)
 const MAIN_MIX: Array[float] = [1, 1, 4, 3, 0.5, 0.5]
 const FLATS_MIX: Array[float] = [4, 4, 1.5, 1, 0.2, 0.2]
 const RICH_MIX: Array[float] = [0, 0.5, 2, 0.5, 3, 3]
+## Where buses stop on the main road: by the industry, the square and the dealer.
+const BUS_STOPS_X: Array[float] = [45.0, 245.0, 365.0]
 ## No kerbside parking this close to a crossing street's middle.
 const JUNCTION_CLEAR := 14.0
 ## Cars stand with their nose along +Z turned by the yaw, so PI/2 faces +X.
@@ -170,8 +172,20 @@ static func _make_layout() -> EstateLayout:
 	_square(l, rng)
 	_dealer(l, rng)
 	l.spawn = places().spawn
-	LayoutKit.add_lamps(l, range(l.roads.size()), &"lamp", 30.0)
+	_bus_stops(l)
+	# Today's LED lamps on the main road and the avenue, the old lanterns on the side streets.
+	LayoutKit.add_lamps(l, [0, 1], &"modern_lamp", 30.0)
+	LayoutKit.add_lamps(l, range(2, l.roads.size()), &"lamp", 30.0)
 	return l
+
+
+## Bus stops on the main road's south pavement, open towards the road, each with a bin.
+static func _bus_stops(l: EstateLayout) -> void:
+	var z := MAIN_Z + MAIN_WIDTH / 2.0 + GroundBuilder.PAVEMENT_WIDTH / 2.0 + 0.2
+	for x in BUS_STOPS_X:
+		# A shelter is open towards its local +Z; turned half round, that faces the road to the north.
+		LayoutKit.place(l, &"bus_stop", Vector2(x, z), PI, 0.0)
+		LayoutKit.place(l, &"bin", Vector2(x + 3.5, z), 0.0, 0.0)
 
 
 ## Rows of houses round the edge of city block `r`, one per side, each facing its street.

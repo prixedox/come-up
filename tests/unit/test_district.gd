@@ -82,3 +82,10 @@ func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
 			flats = i
 	assert_true(avenue >= 0 and flats >= 0, "slots on the avenue and a side street")
 	assert_gt(premium.call(p.slot_mix[avenue]), 3.0 * premium.call(p.slot_mix[flats]))
+
+
+func test_the_main_road_has_bus_stops_and_modern_lamps() -> void:
+	var kinds := District.layout().props.map(func(p: Dictionary) -> StringName: return p.kind)
+	assert_eq(kinds.count(&"bus_stop"), District.BUS_STOPS_X.size(), "every bus stop found room")
+	assert_gt(kinds.count(&"modern_lamp"), 10)
+	assert_gt(kinds.count(&"lamp"), 10, "the side streets keep their lanterns")
