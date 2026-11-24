@@ -48,6 +48,9 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
 - VERSION bump and migration from the "parked by the garage" save.
 
 ### 4.7 Co-op and streaming
+- 2026-11-24: done without streaming. The 400 m district is built whole on every player (WorldBuilder.build,
+  ~5 s); WorldStreamer's 300/360 m radii would keep it all loaded anyway, so streaming waits for a bigger
+  city. `tools/coop_check.sh` now has the guest steal the car farthest from the host (~310 m) and passes.
 - Each player streams cells around themselves; the host must keep cells loaded near every player
   (cars there are simulated by the host). Test with 2 players at opposite ends.
 

@@ -82,11 +82,15 @@ func _guest() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
 	if not _check(main.cars.get_child_count() == main.places.slots.size(), "a car per street slot"): return
+	# The car farthest from where the host stands: the two players at opposite ends of the world,
+	# so nothing works only because both are near each other.
 	var car: Car = null
 	for c: Car in main.cars.get_children():
-		if HustlerOps.CAR_TIERS[c.kind] != HustlerConfig.CarTier.PREMIUM:
+		if HustlerOps.CAR_TIERS[c.kind] != HustlerConfig.CarTier.PREMIUM and (car == null
+				or c.global_position.distance_to(main.places.spawn) > car.global_position.distance_to(main.places.spawn)):
 			car = c
 	if not _check(car != null, "a car the host's lockpick level can open"): return
+	print("guest steals %s, %.0f m from the host" % [car.name, car.global_position.distance_to(main.places.spawn)])
 	main.player.teleport(car.door_point(Car.LEFT) + Vector3.UP * 0.1)
 	await _frames(2)
 	# The lockpick minigame is the player's hands; the check is about what follows over the network.
