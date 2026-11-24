@@ -11,6 +11,11 @@ const PITCH_MIN_DEG := -60.0
 const PITCH_MAX_DEG := 35.0
 const MOUSE_RADIANS_PER_PIXEL := 0.0025
 const FOLLOW_RATE := 12.0
+## A target that moves further than this in one physics frame, and SNAP_JUMP times further than in
+## the frame before, was teleported: the view jumps with it instead of gliding across the map, and
+## the jump does not count as speed. A fast ship moves far every frame and is never snapped.
+const SNAP_DISTANCE := 10.0
+const SNAP_JUMP := 5.0
 const FOV_DEG := 70.0
 ## Auto-align: after this long without mouse input, ease back behind a moving target.
 const ALIGN_IDLE_S := 1.5
@@ -25,6 +30,9 @@ const FOV_RATE := 3.0
 ## Shake: trauma decays per second; the offset grows with its square so small knocks stay small.
 const SHAKE_DECAY := 2.5
 const SHAKE_METRES := 0.18
+## How fast a punch's sideways nudge and its narrowed view ease back (see punch).
+const PUNCH_DECAY := 12.0
+const FOV_KICK_DECAY := 10.0
 
 ## Over-the-shoulder framing while aiming.
 const AIM_HEIGHT := 1.55
@@ -72,8 +80,13 @@ var _arm: SpringArm3D
 var _target: Node3D
 var _idle_s := 0.0
 var _last_target_pos := Vector3.ZERO
+var _last_step := 0.0
 var _trauma := 0.0
 var _shake_time := 0.0
+var _punch := 0.0
+var _fov_kick := 0.0
+## The kick taken off camera.fov last frame, added back before easing so it never builds up.
+var _fov_kick_shown := 0.0
 ## Set in first person: whose eyes the view rides.
 var _eyes: Player
 var _fp_aim := false
@@ -211,6 +224,13 @@ func shake(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
 
 
+## A landed blow: the view jumps `sideways` metres along the camera's right (negative is left)
+## and narrows by `fov_kick_deg`, both easing back. Kicks add up; shake still plays on top.
+func punch(sideways: float, fov_kick_deg: float) -> void:
+	_punch += sideways
+	_fov_kick += fov_kick_deg
+
+
 ## The field of view for a target moving at `speed` m/s.
 static func fov_for_speed(speed: float) -> float:
 	return FOV_DEG + SPEED_FOV_DEG * clampf((speed - SLOW_SPEED) / (FAST_SPEED - SLOW_SPEED), 0.0, 1.0)
@@ -240,8 +260,7 @@ func _process(delta: float) -> void:
 	_eye_offset = raw if not _eye_offset.is_finite() else _eye_offset.lerp(raw, 1.0 - exp(-FP_EYE_STEADY * delta))
 	var lean := Vector3(0, 0, -FP_LEAN_DOWN * maxf(-sin(pitch), 0.0))
 	global_position = feet + turn * (_eye_offset + lean)
-	var fov := FP_AIM_FOV_DEG if _fp_aim else FOV_DEG
-	camera.fov = lerpf(camera.fov, fov, 1.0 - exp(-FP_AIM_FOV_RATE * delta))
+	_ease_fov(FP_AIM_FOV_DEG if _fp_aim else FOV_DEG, FP_AIM_FOV_RATE, delta)
 	_shake(delta)
 
 
@@ -250,10 +269,14 @@ func _physics_process(delta: float) -> void:
 	if _target == null or is_first_person():
 		return
 	var goal := _target.global_position + Vector3.UP * target_height
+	var step := _target.global_position.distance_to(_last_target_pos)
+	if step > SNAP_DISTANCE and step > _last_step * SNAP_JUMP:
+		follow(_target)
+	_last_step = step
 	global_position = global_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	var speed := (_target.global_position - _last_target_pos).length() / delta
 	_last_target_pos = _target.global_position
-	camera.fov = lerpf(camera.fov, fov_for_speed(speed), 1.0 - exp(-FOV_RATE * delta))
+	_ease_fov(fov_for_speed(speed), FOV_RATE, delta)
 	_shake(delta)
 	_idle_s += delta
 	if _chasing:
@@ -275,10 +298,20 @@ func _turn_to_lock(delta: float) -> void:
 	yaw += angle_difference(yaw, atan2(-to.x, -to.z)) * (1.0 - exp(-LOCK_RATE * delta))
 
 
+## Eases the field of view toward `goal`, then takes off what is left of a punch's kick.
+func _ease_fov(goal: float, rate: float, delta: float) -> void:
+	var base := camera.fov + _fov_kick_shown
+	base = lerpf(base, goal, 1.0 - exp(-rate * delta))
+	_fov_kick *= exp(-FOV_KICK_DECAY * delta)
+	_fov_kick_shown = _fov_kick
+	camera.fov = base - _fov_kick
+
+
 func _shake(delta: float) -> void:
 	_trauma = maxf(_trauma - SHAKE_DECAY * delta, 0.0)
 	_shake_time += delta
 	var k := _trauma * _trauma * SHAKE_METRES
 	# Two detuned sines per axis wobble irregularly without a noise texture.
-	camera.h_offset = k * (sin(_shake_time * 37.0) + 0.5 * sin(_shake_time * 61.0))
+	_punch *= exp(-PUNCH_DECAY * delta)
+	camera.h_offset = k * (sin(_shake_time * 37.0) + 0.5 * sin(_shake_time * 61.0)) + _punch
 	camera.v_offset = k * (sin(_shake_time * 43.0 + 1.3) + 0.5 * sin(_shake_time * 71.0))
