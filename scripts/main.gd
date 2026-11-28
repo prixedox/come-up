@@ -30,6 +30,9 @@ const WITNESS_RANGE := 30.0
 const EYE_HEIGHT := 1.6
 ## Cars parked again from a save are put down this high and settle onto their wheels.
 const PUT_DOWN_Y := 0.6
+## Light traffic: this many cars driven by townspeople, started this far apart.
+const TRAFFIC := 8
+const TRAFFIC_GAP := 30.0
 const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
 
 var config := HustlerConfig.new()
@@ -136,6 +139,8 @@ func _ready() -> void:
 		_park_loaded_stolen_cars()
 		for slot in places.slots.size():
 			_fill_slot(slot)
+		if population != null:
+			_add_traffic(LaneGraph.from_layout(District.layout()))
 		view = _sim_view()
 		day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 	if DisplayServer.get_name() != "headless":
@@ -193,6 +198,8 @@ func _physics_process(delta: float) -> void:
 			Net.request_op({op = "stop_work", car = _working_car})
 			_working_car = ""
 			_say("Stopped stripping: stay by the car to keep working.")
+	if population != null:
+		Net.send_traffic(delta, _traffic_moves())
 	var driving := seat.car
 	var facing := player.facing()
 	Net.send_state(delta, player.global_position, atan2(-facing.x, -facing.z),
@@ -273,7 +280,8 @@ func second_action() -> void:
 ## picked by this player, and (premium) not hacked. null when E can just open a door.
 func _locked_car_at_door() -> Car:
 	for car: Car in cars.get_children():
-		if car.has_meta("stolen") or car.has_meta("unlocked"):
+		# A car in traffic has its driver's door open to a carjacker.
+		if car.has_meta("stolen") or car.has_meta("unlocked") or car.has_meta("traffic"):
 			continue
 		for side: int in [Car.LEFT, Car.RIGHT]:
 			if _flat(player.global_position, car.door_point(side)) <= CarSeat.ENTER_REACH:
@@ -307,7 +315,7 @@ func _pick(car: Car) -> void:
 func _nearest_locked(at: Vector3) -> Car:
 	for car: Car in cars.get_children():
 		if HustlerOps.CAR_TIERS.get(car.kind) == HustlerConfig.CarTier.PREMIUM and not car.has_meta("stolen") \
-				and not car.has_meta("hacked") and _flat(at, car.global_position) <= STRIP_REACH:
+				and not car.has_meta("hacked") and not car.has_meta("traffic") and _flat(at, car.global_position) <= STRIP_REACH:
 			return car
 	return null
 
@@ -346,6 +354,8 @@ func _hold_still(on: bool) -> void:
 
 
 func _on_entered(car: Car) -> void:
+	# A guest's copy of a traffic car stood frozen while the host moved it.
+	car.freeze = false
 	if car.has_meta("stolen"):
 		return
 	var op := {op = "steal", car = String(car.name)}
@@ -376,9 +386,9 @@ func host_op(op: Dictionary, peer: int) -> void:
 	var car: Car = _find_car(car_name) if car_name is String else null
 	var target := {}
 	if car != null and op.get("op") in ["steal", "hack"] and not car.has_meta("stolen"):
-		target = {kind = car.kind}
+		target = {kind = car.kind, carjack = car.has_meta("carjack")}
 	if op.get("op") == "steal" and target.has("kind") and HustlerOps.CAR_TIERS[car.kind] == HustlerConfig.CarTier.PREMIUM \
-			and not car.has_meta("hacked"):
+			and not car.has_meta("hacked") and not car.has_meta("carjack"):
 		Net.tell(peer, {ev = "refused", reason = "The lock needs hacking first (F by the car).", op = op})
 		return
 	# Stripping needs the car stolen, parked and nobody in it.
@@ -645,7 +655,8 @@ func snapshot() -> Dictionary:
 	for car: Car in cars.get_children() + driven.get_children():
 		list.append({name = String(car.name), kind = car.kind, seed = car.get_meta("seed"), slot = car.get_meta("slot"),
 			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
-			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned")})
+			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned"),
+			traffic = car.has_meta("carjack"), driven_by_town = car.has_meta("traffic")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -670,6 +681,49 @@ func _new_car(slot: int) -> Dictionary:
 	return {ev = "spawn", name = "Car%d" % _next_car, kind = Places.STREET_KINDS[_rng.rand_weighted(places.slot_mix[slot])],
 		seed = _rng.randi() % 100000, slot = slot,
 		xform = places.slots[slot], stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
+
+
+## Host: TRAFFIC cars in the main road's mix on the district's lanes, each driven by the engine's
+## TrafficDriver. They are street cars like the parked ones, marked `carjack`: stealing one pulls
+## its driver out.
+func _add_traffic(lanes: LaneGraph) -> void:
+	var order := range(lanes.lanes.size())
+	_shuffle(order)
+	var placed: Array[Vector2] = []
+	for lane: int in order:
+		if placed.size() == TRAFFIC:
+			break
+		var info: Dictionary = lanes.lanes[lane]
+		var at: Vector2 = info.points[info.points.size() / 2]
+		if placed.any(func(q: Vector2) -> bool: return q.distance_to(at) < TRAFFIC_GAP):
+			continue
+		placed.append(at)
+		_next_car += 1
+		var entry := {ev = "spawn", name = "Traffic%d" % _next_car, seed = _rng.randi() % 100000, slot = -1,
+			kind = Places.STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(District.MAIN_MIX))],
+			xform = Transform3D(Basis(Vector3.UP, atan2(-info.dir.x, -info.dir.y)), Vector3(at.x, WorldBuilder.PARKED_DROP, at.y)),
+			stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false, traffic = true, driven_by_town = true}
+		_spawn_car(entry)
+		var car: Car = cars.get_node(entry.name)
+		TrafficDriver.attach(car, lanes, lane, entry.seed, population.junction_locks, BodyMesh.build(entry.seed)).keep_clear_of = player
+		population.traffic.append(car)
+
+
+func _shuffle(list: Array) -> void:
+	for i in list.size():
+		var j := _rng.randi_range(i, list.size() - 1)
+		var t: Variant = list[i]
+		list[i] = list[j]
+		list[j] = t
+
+
+## Host: [name, transform, velocity] of every car a townsperson still drives.
+func _traffic_moves() -> Array:
+	var moves := []
+	for car: Car in cars.get_children():
+		if car.has_meta("traffic"):
+			moves.append([String(car.name), car.global_transform, car.linear_velocity])
+	return moves
 
 
 func _sim_view() -> Dictionary:
@@ -782,6 +836,19 @@ func apply_event(event: Dictionary) -> void:
 			_say(event.text)
 
 
+## Guest: where the host's traffic is now. The velocity is kept on the frozen copy so a car going
+## too fast can't be jumped into, as on the host.
+func on_traffic(moves: Array) -> void:
+	for move: Variant in moves:
+		if not (move is Array and move.size() == 3 and move[0] is String and move[1] is Transform3D and move[2] is Vector3):
+			continue
+		var car := cars.get_node_or_null(NodePath(move[0])) as Car
+		if car == null or car == seat.car or not car.has_meta("traffic") or not (move[1] as Transform3D).is_finite():
+			continue
+		car.global_transform = move[1]
+		car.linear_velocity = move[2]
+
+
 ## Another player's body and, while they drive, their car.
 func on_peer_state(peer: int, pos: Vector3, yaw: float, car_name: String, car_xform: Transform3D) -> void:
 	if not puppets.has(peer):
@@ -799,12 +866,26 @@ func on_peer_state(peer: int, pos: Vector3, yaw: float, car_name: String, car_xf
 	if car == null or car == seat.car:
 		return
 	if car.get_parent() == cars:
+		_take_from_town(car)
 		# Static, not kinematic: a kinematic VehicleBody3D that settled on its wheels turns them NaN
 		# once moved by hand.
 		car.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 		car.freeze = true
 		car.reparent(driven)
 	car.global_transform = car_xform
+
+
+## Another player pulled the town's driver out of `car`: on the host its TrafficDriver stops
+## (and unseats its driver), elsewhere the copy's driver goes.
+func _take_from_town(car: Car) -> void:
+	if not car.has_meta("traffic"):
+		return
+	car.remove_meta("traffic")
+	var driver := car.get_node_or_null("TrafficDriver")
+	if driver != null:
+		driver.queue_free()
+	else:
+		car.unseat(Car.LEFT)
 
 
 func on_peer_parked(_peer: int, car_name: String, xform: Transform3D) -> void:
@@ -835,8 +916,17 @@ func _spawn_car(entry: Dictionary) -> void:
 		car.set_meta("hacked", true)
 	if entry.revinned:
 		car.set_meta("revinned", true)
+	if entry.get("traffic", false):
+		car.set_meta("carjack", true)
 	cars.add_child(car)
 	car.global_transform = entry.xform
+	if entry.get("driven_by_town", false) and not Net.is_host_or_offline():
+		# The host drives it; this copy only follows (static freeze: see on_peer_state).
+		car.set_meta("traffic", true)
+		car.occupied = true
+		car.seat(BodyMesh.build(entry.seed), Car.LEFT)
+		car.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+		car.freeze = true
 	_show_parts_off(car)
 
 

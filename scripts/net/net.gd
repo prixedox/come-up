@@ -17,6 +17,7 @@ var role := Role.OFFLINE
 ## Set on a guest once the host's world has arrived.
 var joined := false
 var _send_timer := 0.0
+var _traffic_timer := 0.0
 
 
 func _ready() -> void:
@@ -146,6 +147,23 @@ func _state(pos: Vector3, yaw: float, car_name: String, car_xform: Transform3D) 
 			or not car_xform.is_finite() or car_xform.origin.length() > MAX_COORD:
 		return
 	_call_main("on_peer_state", [multiplayer.get_remote_sender_id(), pos, yaw, car_name, car_xform])
+
+
+## Host, SEND_RATE times a second: where the town's own drivers have taken their cars, as
+## [name, transform, velocity] each.
+func send_traffic(delta: float, moves: Array) -> void:
+	if role != Role.HOST:
+		return
+	_traffic_timer -= delta
+	if _traffic_timer > 0.0:
+		return
+	_traffic_timer = 1.0 / SEND_RATE
+	_traffic.rpc(moves)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _traffic(moves: Array) -> void:
+	_call_main("on_traffic", [moves])
 
 
 ## Getting out of a car: where it was left, sent reliably so it doesn't stay frozen elsewhere.

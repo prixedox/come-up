@@ -409,8 +409,9 @@ func test_the_game_starts_in_the_district_with_townspeople_walking() -> void:
 	add_child_autofree(m)
 	await wait_physics_frames(2)
 	assert_not_null(m.get_node_or_null("District"))
-	assert_eq(m.cars.get_child_count(), m.places.slots.size(), "a car at every kerb slot")
-	assert_eq(m.population.traffic.size(), 0, "no traffic until it is decided")
+	assert_eq(m.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack")).size(), m.places.slots.size(),
+		"a car at every kerb slot")
+	assert_eq(m.population.traffic.size(), Main.TRAFFIC, "light traffic on the lanes")
 	var start: Array = m.population.pedestrians.map(func(p: Node3D) -> Vector3: return p.global_position)
 	await wait_physics_frames(300)
 	var walked: Array = range(start.size()).filter(func(i: int) -> bool:
@@ -441,3 +442,48 @@ func test_a_theft_is_seen_only_by_townspeople_in_sight() -> void:
 	car.global_transform = parked
 	await wait_physics_frames(2)
 	assert_false(m.witnessed(car), "a wall hides the car")
+
+
+func test_traffic_drives_the_district_and_a_carjack_needs_no_lock_but_is_seen() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var traffic: Array = m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("traffic"))
+	assert_eq(traffic.size(), Main.TRAFFIC)
+	var start: Array = traffic.map(func(c: Car) -> Vector3: return c.global_position)
+	await wait_physics_frames(600)
+	var moved: Array = range(traffic.size()).filter(func(i: int) -> bool:
+		return traffic[i].global_position.distance_to(start[i]) > 20.0)
+	assert_gt(moved.size(), traffic.size() / 2, "the town's drivers get somewhere in ten seconds")
+	# A premium car, whose lock would otherwise need hacking, taken from a driver who stopped.
+	var car: Car = traffic[0]
+	car.kind = &"coupe"
+	car.get_node("TrafficDriver").process_mode = Node.PROCESS_MODE_DISABLED
+	car.launch(Vector3.ZERO)
+	await wait_physics_frames(2)
+	m.player.global_position = car.door_point(Car.LEFT)
+	m.seat.use()
+	await wait_physics_frames(2)
+	assert_eq(m.seat.car, car, "no lock between the player and the wheel")
+	assert_false(car.has_meta("traffic"))
+	assert_null(car.get_node_or_null("TrafficDriver"), "the driver is out")
+	# What _on_entered asks for; Net hands it to the scene's Main, which in a test is not `m`.
+	m.host_op({op = "steal", car = String(car.name), seen = false}, 1)
+	assert_true(car.has_meta("stolen"))
+	var base: int = m.config.heat_per_theft[HustlerConfig.CarTier.PREMIUM]
+	assert_eq(m.sim.state.heat, base + base * m.config.witness_extra_percent / 100, "the driver saw")
+
+
+## A guest's copies of the host's traffic follow the host's updates; nothing else does.
+func test_traffic_updates_move_only_the_towns_cars() -> void:
+	var traffic: Car = main.cars.get_child(0)
+	var parked: Car = main.cars.get_child(1)
+	traffic.set_meta("traffic", true)
+	var to := Transform3D(Basis.IDENTITY, Vector3(3, 0.6, 3))
+	var parked_at := parked.global_transform
+	main.on_traffic([[String(traffic.name), to, Vector3(4, 0, 0)], [String(parked.name), to, Vector3.ZERO], ["Car9999", to, Vector3.ZERO], "junk", [1, 2]])
+	assert_eq(traffic.global_transform, to)
+	assert_eq(traffic.linear_velocity, Vector3(4, 0, 0))
+	assert_eq(parked.global_transform, parked_at, "a parked car is not the town's to move")

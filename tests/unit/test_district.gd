@@ -76,7 +76,7 @@ func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
 	var flats := -1
 	for i in p.slots.size():
 		var at := p.slots[i].origin
-		if is_equal_approx(absf(at.x - District.AVENUE_X), 4.5) and at.z < District.MAIN_Z:
+		if is_equal_approx(absf(at.x - District.AVENUE_X), District.AVENUE_PARKING) and at.z < District.MAIN_Z:
 			avenue = i
 		elif absf(at.z - District.SIDE_STREETS[0]) < 4.0:
 			flats = i
@@ -89,3 +89,17 @@ func test_the_main_road_has_bus_stops_and_modern_lamps() -> void:
 	assert_eq(kinds.count(&"bus_stop"), District.BUS_STOPS_X.size(), "every bus stop found room")
 	assert_gt(kinds.count(&"modern_lamp"), 10)
 	assert_gt(kinds.count(&"lamp"), 10, "the side streets keep their lanterns")
+
+
+func test_traffic_can_reach_every_lane_and_passes_the_parked_cars() -> void:
+	CityCars.register_all()
+	var lanes := LaneGraph.from_layout(District.layout())
+	assert_true(lanes.is_strongly_connected())
+	var widest := 0.0
+	for kind in Places.STREET_KINDS:
+		widest = maxf(widest, CarSpecs.get_spec(kind).body.x)
+	for road: Dictionary in District.layout().roads:
+		assert_true(road.has("lane_offset"))
+	for pair: Vector2 in [Vector2(District.MAIN_LANE, District.MAIN_PARKING), Vector2(District.AVENUE_LANE, District.AVENUE_PARKING),
+			Vector2(District.SIDE_LANE, District.SIDE_PARKING)]:
+		assert_gte(pair.y - pair.x, widest + TrafficDriver.PARKED_CLEARANCE, "lane %.2f, parking %.2f" % [pair.x, pair.y])

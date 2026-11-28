@@ -16,6 +16,16 @@ const AVENUE_WIDTH := 12.0
 const SIDE_STREETS: Array[float] = [80.0, 320.0]
 const SIDE_WIDTH := 9.0
 const ROW_DEPTH := 12.0
+## Where traffic drives, from each street's middle, and where cars park at its kerbs: a lane
+## sits a parked car's half width, a moving car's and 0.2 m in from the parked cars, so traffic
+## passes them without stopping (engine TrafficDriver.PARKED_CLEARANCE).
+const MAIN_LANE := 2.8
+const MAIN_PARKING := 5.0
+const AVENUE_LANE := 2.4
+const AVENUE_PARKING := 4.8
+const SIDE_LANE := 1.25
+## Out by the 9 m side streets' kerbs, for room between oncoming cars and the parked ones.
+const SIDE_PARKING := 3.45
 ## City blocks between the streets, kept off the pavements: [low, high] along each axis.
 ## Columns run west to east, bands north to south; index 2 of each lies south/east of the middle.
 const COLUMNS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 191), Vector2(209, 312.5), Vector2(327.5, 394)]
@@ -100,10 +110,10 @@ static func _make_places() -> Places:
 	for park in PARKS:
 		var c := _cell(park).get_center()
 		p.drops.append(Vector3(c.x, 0, c.y))
-	_kerb(p, true, MAIN_Z, Vector2(12, SIZE - 12), 5.0, 24.0, MAIN_MIX)
+	_kerb(p, true, MAIN_Z, Vector2(12, SIZE - 12), MAIN_PARKING, 24.0, MAIN_MIX)
 	for street in SIDE_STREETS:
-		_kerb(p, true, street, Vector2(12, SIZE - 12), 3.3, 30.0, FLATS_MIX)
-	_kerb(p, false, AVENUE_X, Vector2(12, MAIN_Z), 4.5, 24.0, RICH_MIX)
+		_kerb(p, true, street, Vector2(12, SIZE - 12), SIDE_PARKING, 30.0, FLATS_MIX)
+	_kerb(p, false, AVENUE_X, Vector2(12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
 	for i in 8:
 		var at := Vector3(128 + 3.5 * (i % 4), 0.6, 214 + 10 * floori(i / 4.0))
 		p.stolen_parking.append(Transform3D(Basis.IDENTITY, at))
@@ -151,11 +161,11 @@ static func _cell(cell: Vector2i) -> Rect2:
 static func _make_layout() -> EstateLayout:
 	var l := EstateLayout.new()
 	l.size = Vector2(SIZE, SIZE)
-	l.roads.append({from = Vector2(0, MAIN_Z), to = Vector2(SIZE, MAIN_Z), width = MAIN_WIDTH})
-	l.roads.append({from = Vector2(AVENUE_X, 0), to = Vector2(AVENUE_X, SIZE), width = AVENUE_WIDTH})
+	l.roads.append({from = Vector2(0, MAIN_Z), to = Vector2(SIZE, MAIN_Z), width = MAIN_WIDTH, lane_offset = MAIN_LANE})
+	l.roads.append({from = Vector2(AVENUE_X, 0), to = Vector2(AVENUE_X, SIZE), width = AVENUE_WIDTH, lane_offset = AVENUE_LANE})
 	for at in SIDE_STREETS:
-		l.roads.append({from = Vector2(0, at), to = Vector2(SIZE, at), width = SIDE_WIDTH})
-		l.roads.append({from = Vector2(at, 0), to = Vector2(at, SIZE), width = SIDE_WIDTH})
+		l.roads.append({from = Vector2(0, at), to = Vector2(SIZE, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
+		l.roads.append({from = Vector2(at, 0), to = Vector2(at, SIZE), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	for c in COLUMNS.size():

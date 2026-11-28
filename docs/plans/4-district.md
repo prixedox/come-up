@@ -73,6 +73,13 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
 ### 4.9 `[?]` AI traffic
 - DESIGN.md cut it from the prototype. The engine has `TrafficDriver`/`LaneGraph`. Traffic makes chases
   (milestone 3) and stealing from a running car possible. Recommend: light traffic in the slice.
+- 2026-11-28: done as recommended (no answer from Martin after two asks, so the default). The engine's
+  traffic builds only its 1991 kinds, so Come Up spawns its own street kinds and attaches `TrafficDriver`.
+  Engine 09338d4 made the district drivable: lanes cut at + crossings, three-point turns at dead ends,
+  a per-road `lane_offset`. Lanes sit far enough in that traffic passes the kerb-parked cars
+  (`District.*_LANE`/`*_PARKING`; the avenue's parking moved out to 4.8 m for the wide SUVs).
+  The host drives; guests get [name, transform, velocity] per car 20 times a second and keep a
+  frozen copy. Engine recycling moves traffic toward the host only, so a guest far away sees less.
 
 ## Order
 4.1 → 4.2 (start early, it's the long pole) → 4.3 → 4.4 → 4.6 → 4.5 → 4.7 → 4.8 → 4.9.
