@@ -12,6 +12,16 @@ const PICKUP_KINDS: Array[StringName] = [
 	&"knife", &"bat", &"crowbar", &"pistol", &"sokol", &"shotgun", &"vosa", &"samopal", &"bolt_rifle",
 	&"molotov", &"grenade", &"ammo", &"armour",
 ]
+## What a pickup may be: ammo, armour or any weapon WeaponSpecs knows but fists, a game's
+## registered weapons included.
+static func pickup_kinds() -> Array[StringName]:
+	var out: Array[StringName] = [&"ammo", &"armour"]
+	for id in WeaponSpecs.order():
+		if id != &"fists":
+			out.append(id)
+	return out
+
+
 ## Flat marks lying on the ground: they never collide, so they may lie on roads.
 const DECAL_KINDS: Array[StringName] = [&"litter", &"puddle", &"oil", &"crack", &"patch", &"dirt"]
 ## What a road or a paved area is surfaced with; roads without `surface` are asphalt.
@@ -32,7 +42,7 @@ var parking: Array[Rect2] = []
 var props: Array[Dictionary] = []
 ## {kind: StringName, pos: Vector2, rot: float, seed: int}: cars standing on roads or in lots.
 var parked: Array[Dictionary] = []
-## {kind: StringName (one of PICKUP_KINDS), pos: Vector2}
+## {kind: StringName (one of pickup_kinds()), pos: Vector2}
 var pickups: Array[Dictionary] = []
 ## {kind: StringName (one of DECAL_KINDS), pos: Vector2, rot: float, size: Vector2, seed: int}:
 ## size is across and along the decal's own axes, rot turns it about Y.
@@ -47,7 +57,15 @@ var areas: Array[Dictionary] = []
 ## being the yaw a person standing there looks along (0 looks towards -Z).
 var places: Dictionary = {}
 var spawn := Vector3.ZERO
+## The height of the ground, or null for a flat layout at y = 0. Grade it with this layout's roads
+## (terrain.grade(roads)) before building.
+var terrain: TerrainShape
 var chimney := Vector2.ZERO
+
+
+## The ground's height at `xz`: 0 on a flat layout.
+func height_at(xz: Vector2) -> float:
+	return 0.0 if terrain == null else terrain.height_at(xz)
 
 
 static func segment_rect(seg: Dictionary, grow: float = 0.0) -> Rect2:
@@ -141,8 +159,8 @@ func validate() -> String:
 				return "parked car %d is %.1f m from parked car %d; keep them %.0f m apart" % [i, gap, j, PARKED_MIN_GAP]
 	for i in pickups.size():
 		var pk: Dictionary = pickups[i]
-		if not pk.kind in PICKUP_KINDS:
-			return "pickup %d has unknown kind '%s', expected one of %s" % [i, pk.kind, PICKUP_KINDS]
+		if not pk.kind in pickup_kinds():
+			return "pickup %d has unknown kind '%s', expected one of %s" % [i, pk.kind, pickup_kinds()]
 		if not is_point_free(pk.pos, 0.5):
 			return "pickup %d (%s) at %s is in a building, road or parking lot, or off the estate" % [i, pk.kind, pk.pos]
 	for i in decals.size():
