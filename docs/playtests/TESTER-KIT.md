@@ -22,6 +22,7 @@ what confuses you is exactly what we want to hear.
 | C / H | Crew: who the fixer knows / sign them on (at the fixer); C elsewhere gives your worker orders |
 | H at the flat | Start a cook |
 | 1-6, wheel, left / right mouse, R | Pick a weapon, fire, aim, reload |
+| Tab | Phone: your messages and the work on offer (jobs, heists) |
 | F8 | Graphics quality: LOW, MEDIUM, HIGH |
 | Esc | Menu: settings (mouse, volume, music, fullscreen, graphics), save and quit |
 

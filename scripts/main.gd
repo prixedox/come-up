@@ -32,7 +32,9 @@ const PEOPLE: Array[PackedScene] = [
 
 ## Come Up's own keys beside the engine's: act (F) does what the place offers, second (G) its
 ## other offer (push the fence, buy from the fixer).
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB}
+## The phone keeps this many messages.
+const INBOX := 12
 ## Come Up's names for the engine's weapons (the engine's own are Hradov's Czech).
 const WEAPON_NAMES := {
 	&"fists": "Fists", &"bat": "Baseball bat", &"knife": "Knife", &"crowbar": "Crowbar", &"pistol": "Pistol",
@@ -132,6 +134,9 @@ var day_cycle: DayCycle
 var weather := Weather.new()
 var music: Music
 var pause_menu: PauseMenu
+var phone: Phone
+## Messages for the phone, newest first.
+var inbox: Array[String] = []
 var _station := 0
 var settings := Settings.new()
 ## Host and offline: the playtest log of this session (milestone 6.3).
@@ -219,6 +224,8 @@ func _ready() -> void:
 	add_child(overlay)
 	hud = Hud.new()
 	overlay.add_child(hud)
+	phone = Phone.new()
+	overlay.add_child(phone)
 	pause_menu = PauseMenu.new()
 	overlay.add_child(pause_menu)
 	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)
@@ -258,6 +265,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		act()
 	elif event.is_action_pressed("quality"):
 		cycle_quality()
+	elif event.is_action_pressed("phone"):
+		phone.toggle()
 	elif event.is_action_pressed("radio") and seat.car != null:
 		_station = (_station + 1) % STATIONS.size()
 		_say(STATION_NAMES[STATIONS[_station]])
@@ -329,6 +338,8 @@ func _physics_process(delta: float) -> void:
 		driving.name if driving else "", driving.global_transform if driving else Transform3D.IDENTITY)
 	_message_s -= delta
 	hud.refresh(_hud_sections())
+	if phone.visible:
+		phone.refresh(phone_jobs(), inbox)
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
@@ -1236,6 +1247,9 @@ func _sim_view() -> Dictionary:
 			out[id] = sim.heist_blocker(id)
 			return out, {}),
 		van_next_prep = sim.next_prep("van"),
+		heist_next = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
+			out[id] = sim.next_prep(id)
+			return out, {}),
 		has_flat = s.has_flat, stock = s.stock.duplicate(true), flat = {plants = s.plants.size(),
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
@@ -1528,8 +1542,29 @@ func _cars_in_garage() -> int:
 
 ## Messages arriving together (a sale and the job it completed) are shown together.
 func _say(text: String) -> void:
+	inbox.push_front("%s  %s" % [_clock(view.minute), text] if view.has("minute") else text)
+	inbox.resize(mini(inbox.size(), INBOX))
 	_message = text if _message_s <= 0.0 else _message + "\n" + text
 	_message_s = MESSAGE_S
+
+
+## The phone's work list: the fixer's job, then each heist and what it still needs.
+func phone_jobs() -> Array[String]:
+	if view.is_empty():
+		return []
+	var jobs: Array[String] = []
+	if view.job_active:
+		jobs.append("Fixer: %s. %s" % [view.job_title, view.job_brief])
+	else:
+		jobs.append("Fixer: has work for you (F at the fixer).")
+	for id: String in Heists.LIST:
+		var blocker: String = view.heist_blockers.get(id, "")
+		var next: String = view.get("heist_next", {}).get(id, "")
+		var line := "%s: %s" % [Heists.name_of(id), "ready." if blocker == "" else blocker]
+		if next != "":
+			line += " %s" % Heists.PREPS[next].brief
+		jobs.append(line)
+	return jobs
 
 
 ## Everything the HUD shows, by section (see Hud.refresh).

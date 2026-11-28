@@ -710,3 +710,15 @@ func test_the_menu_pauses_a_solo_game_and_applies_its_settings() -> void:
 	assert_eq(main.settings.quality, Settings.Quality.LOW)
 	menu.close()
 	assert_false(get_tree().paused)
+
+
+func test_the_phone_keeps_messages_and_lists_the_work() -> void:
+	main._emit({ev = "view", view = main._sim_view()})
+	for i in Main.INBOX + 3:
+		main._say("message %d" % i)
+	assert_eq(main.inbox.size(), Main.INBOX)
+	assert_string_ends_with(main.inbox[0], "message %d" % (Main.INBOX + 2), "newest first")
+	var jobs := main.phone_jobs()
+	assert_string_starts_with(jobs[0], "Fixer:")
+	assert_eq(jobs.size(), 1 + Heists.LIST.size())
+	assert_true(jobs.any(func(l: String) -> bool: return l.contains(Heists.PREPS.van_route.brief)), "the van's next prep")
