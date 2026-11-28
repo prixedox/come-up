@@ -136,6 +136,13 @@ var seed_price := 30
 var grow_minutes := real_minutes(30)
 var water_minutes := real_minutes(8)
 var drought_per_minute := 0.002
+## A corner dealer (crew task "deal") sells a unit every deal_minutes at the player's pace (scaled
+## like any worker's) and keeps dealer_cut_percent of it; robbed_percent of the time someone takes
+## what they carry (robbed_units).
+var deal_minutes := real_minutes(1)
+var dealer_cut_percent := 20
+var robbed_percent := 3
+var robbed_units := 4
 ## From this heat on, a buyer may be an undercover cop, undercover_percent of the deals.
 var undercover_heat := 25
 var undercover_percent := 8

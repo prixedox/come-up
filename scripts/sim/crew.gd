@@ -2,15 +2,15 @@ class_name Crew
 extends RefCounted
 ## Crew members as plain data (DESIGN.md pillar 3, people not machines): skills for the work they
 ## can be given, character traits that decide the trouble they cause, and a record of past arrests.
-## {id: int, name: String, seed: int (their look), steal, strip, print, drive: float 0..1,
+## {id: int, name: String, seed: int (their look), steal, strip, print, drive, deal: float 0..1,
 ##  loyalty, greed, nerve: float 0..1, record: int, wage: int ($ a day), task: one of TASKS,
 ##  progress: float 0..1, how far the current piece of work has got, jailed_until: int (in-game minute
 ##  their bail runs out and they talk, -1 when free), days: int (days worked), raise_asked: bool}
 
-const SKILLS: Array[String] = ["steal", "strip", "print", "drive"]
+const SKILLS: Array[String] = ["steal", "strip", "print", "drive", "deal"]
 const TRAITS: Array[String] = ["loyalty", "greed", "nerve"]
 ## What a worker can be told to do; "" is waiting for orders.
-const TASKS: Array[String] = ["", "steal", "strip", "print"]
+const TASKS: Array[String] = ["", "steal", "strip", "print", "deal"]
 const FIRST_NAMES: Array[String] = [
 	"Dario", "Mick", "Tomas", "Leon", "Vince", "Andre", "Kasia", "Nina", "Rosa", "Petra", "Jules", "Marek",
 	"Ozzy", "Sam", "Lina", "Rafa", "Ivo", "Dee", "Kurt", "Mila",

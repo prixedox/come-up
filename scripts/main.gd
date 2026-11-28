@@ -36,7 +36,7 @@ const DEAL_UNITS := 2
 const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
 const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "strip": "stripping in the garage",
-	"print": "running the printer"}
+	"print": "running the printer", "deal": "dealing on the corner"}
 ## The player's settings (graphics quality for now), kept between games.
 const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
@@ -758,6 +758,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
 			"laundered":
 				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
+			"dealer_robbed":
+				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
 			"cooked":
 				_emit({ev = "done", text = "The cook's done: %d %s at %d%% quality." % [e.units, Drugs.name_of(e.product), roundi(e.quality * 100)]})
 			"undercover":

@@ -19,7 +19,7 @@ var state: HustlerState
 ## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "crew_arrested", crew, bail},
 ## {ev: "crew_talked", crew}, {ev: "crew_skimmed", crew, what, amount}, {ev: "crew_raise", crew, amount},
 ## {ev: "crew_quit", crew}, {ev: "hospital", bill}, {ev: "cooked", product, units, quality},
-## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "dealer_robbed", crew, product, units}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -646,6 +646,14 @@ func _work(person: Dictionary) -> void:
 				person.progress = 0.0
 				car.place = Place.GARAGE
 				_part_off(car)
+		"deal":
+			var product := _best_stock()
+			if product == "":
+				return
+			person.progress += pace(person.deal) / config.deal_minutes
+			if person.progress >= 1.0:
+				person.progress = 0.0
+				_corner_sale(person, product)
 		"print":
 			if state.has_printer and state.batch.is_empty() and not garage_sealed():
 				start_print_batch(config.worker_print_quality + config.worker_print_quality_span * person.print)
@@ -808,6 +816,42 @@ func _add_stock(product: String, units: int, quality: float) -> void:
 	lot.quality = (lot.quality * lot.units + quality * units) / (lot.units + units)
 	lot.units += units
 	state.stock[product] = lot
+
+
+## The product in hand that fetches the most a unit, or "".
+func _best_stock() -> String:
+	var best := ""
+	for product: String in state.stock:
+		if best == "" or Drugs.unit_price(product, state.stock[product].quality) > Drugs.unit_price(best, state.stock[best].quality):
+			best = product
+	return best
+
+
+## A corner dealer's sale: their cut kept, or robbed, or an undercover buyer and a cell.
+func _corner_sale(person: Dictionary, product: String) -> void:
+	var lot: Dictionary = state.stock[product]
+	if _roll(1, 100) <= config.robbed_percent:
+		var units := mini(config.robbed_units, lot.units)
+		lot.units -= units
+		if lot.units == 0:
+			state.stock.erase(product)
+		events.append({ev = "dealer_robbed", crew = person.id, product = product, units = units})
+		return
+	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent:
+		person.jailed_until = state.minute + config.bail_hours * 60
+		person.record += 1
+		lot.units -= 1
+		if lot.units == 0:
+			state.stock.erase(product)
+		_add_heat(Drugs.PRODUCTS[product].heat)
+		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
+		return
+	lot.units -= 1
+	var price := Drugs.unit_price(product, lot.quality)
+	if lot.units == 0:
+		state.stock.erase(product)
+	_earn("drugs", price - price * config.dealer_cut_percent / 100)
+	_add_heat(Drugs.PRODUCTS[product].heat)
 
 
 ## Sells `units` of `product` to a townsperson. Past undercover_heat a buyer may be a cop: then the

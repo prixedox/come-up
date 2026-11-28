@@ -84,3 +84,47 @@ func test_the_racket_survives_a_save_and_unpaid_rent_loses_the_flat() -> void:
 	sim.advance(HustlerConfig.MINUTES_PER_DAY - sim.state.minute % HustlerConfig.MINUTES_PER_DAY)
 	assert_false(sim.state.has_flat)
 	assert_true(sim.state.plants.is_empty())
+
+
+func test_a_corner_dealer_sells_product_slower_than_the_player_and_keeps_a_cut() -> void:
+	var sim := _sim()
+	sim.config.robbed_percent = 0
+	sim.state.layer_won = true
+	sim._new_candidates()
+	sim.hire(0)
+	var dealer: Dictionary = sim.state.crew[0]
+	dealer.deal = 1.0
+	dealer.task = "deal"
+	sim._add_stock("chalk", 5, 1.0)
+	var cash := sim.state.dirty_cash
+	sim.advance(ceili(sim.config.deal_minutes / sim.pace(1.0)) * 5 + 5)
+	assert_false(sim.state.stock.has("chalk"), "all five sold")
+	var price := Drugs.unit_price("chalk", 1.0)
+	assert_eq(sim.state.dirty_cash - cash, 5 * (price - price * sim.config.dealer_cut_percent / 100))
+
+
+func test_a_corner_dealer_can_be_robbed() -> void:
+	var sim := _sim()
+	sim.config.robbed_percent = 100
+	sim.state.layer_won = true
+	sim._new_candidates()
+	sim.hire(0)
+	sim.state.crew[0].task = "deal"
+	sim._add_stock("moss", 10, 0.5)
+	sim.advance(ceili(sim.config.deal_minutes / sim.pace(0.2)) + 1)
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "dealer_robbed"))
+	assert_eq(sim.state.stock.moss.units, 10 - sim.config.robbed_units)
+
+
+func test_a_version_12_crew_learns_to_deal_at_average() -> void:
+	var sim := _sim()
+	sim.state.layer_won = true
+	sim._new_candidates()
+	sim.hire(0)
+	var d := sim.state.to_dict()
+	d.version = 12
+	for person: Dictionary in d.crew + d.candidates:
+		person.erase("deal")
+	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
+	assert_not_null(s)
+	assert_eq(s.crew[0].deal, 0.5)
