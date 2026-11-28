@@ -22,3 +22,5 @@ a controller, audio for everything, Steam, exports, playtests.
   settings button on the title (Esc in the game has them), a backdrop.
 - 17.3 first pass: `Pad` gives every action a controller button or axis (left stick, triggers, face buttons,
   shoulders, d-pad, Back, Start). Right-stick look asked of the engine.
+- 17.4 first pass: `WorkSounds`, the printer's clack and the cook's bubbling as synthesised loops, heard at the
+  garage and the flat while they work, for every player.

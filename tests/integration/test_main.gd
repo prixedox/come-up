@@ -873,3 +873,15 @@ func test_a_front_is_shaken_down_at_gunpoint_and_city_hall_sells_officials() -> 
 	assert_string_contains(main._prompt(), "police captain")
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_true(main.boss_desk.city_lines().any(func(l: String) -> bool: return l.begins_with("The Docks")))
+
+
+func test_the_printer_and_the_bench_are_heard_while_they_work() -> void:
+	main.view = main._sim_view().merged({printing_until = 600, flat = {cooking = ""}}, true)
+	main.work_sounds._process(0.1)
+	assert_true(main.work_sounds.playing(WorkSounds.PRINTER))
+	assert_false(main.work_sounds.playing(WorkSounds.COOK))
+	main.view = main._sim_view().merged({printing_until = -1, flat = {cooking = "chalk"}}, true)
+	main.work_sounds._process(0.1)
+	assert_false(main.work_sounds.playing(WorkSounds.PRINTER))
+	assert_true(main.work_sounds.playing(WorkSounds.COOK))
+	assert_gt(SoundBank.stream(WorkSounds.COOK).data.size(), 0)

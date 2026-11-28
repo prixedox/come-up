@@ -87,6 +87,7 @@ var shipment_job: ShipmentJob
 var club_job: ClubJob
 var bank_job: BankJob
 var boss_desk: BossDesk
+var work_sounds: WorkSounds
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -170,6 +171,7 @@ func _ready() -> void:
 	CityWeapons.register_all()
 	AudioBuses.ensure()
 	# The engine's sounds synthesise on a worker while the world builds; nothing plays before the wait.
+	WorkSounds.register()
 	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
 	var score := WorkerThreadPool.add_task(SoundBank.warm_music)
 	_add_environment()
@@ -255,6 +257,9 @@ func _ready() -> void:
 	boss_desk = BossDesk.new()
 	boss_desk.setup(self)
 	add_child(boss_desk)
+	work_sounds = WorkSounds.new()
+	add_child(work_sounds)
+	work_sounds.setup(self)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Hud.new()
