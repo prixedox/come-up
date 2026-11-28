@@ -15,6 +15,7 @@ func _ready() -> void:
 	main.save_path = SAVE
 	get_tree().root.add_child(main)
 	await _frames(SETTLE_FRAMES)
+	main._load_around(STAND_AT)
 	main.player.teleport(STAND_AT)
 	await _frames(60)
 	for quality: Settings.Quality in [Settings.Quality.HIGH, Settings.Quality.MEDIUM, Settings.Quality.LOW]:

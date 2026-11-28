@@ -128,6 +128,9 @@ var _picking: LockPick
 var _picking_car := ""
 ## Sun, sky and night lights, set from the simulation's clock.
 var day_cycle: DayCycle
+## The streamed city and what fills its cells near the player; null in the greybox.
+var city: Node3D
+var streamer: WorldStreamer
 ## The host's weather; guests copy it from the view each second.
 var weather := Weather.new()
 var music: Music
@@ -169,7 +172,8 @@ func _ready() -> void:
 		add_child(Greybox.build())
 	else:
 		places = District.places()
-		add_child(District.build())
+		city = District.build()
+		add_child(city)
 	WorkerThreadPool.wait_for_task_completion(sounds)
 	WorkerThreadPool.wait_for_task_completion(score)
 	music = Music.new()
@@ -200,6 +204,11 @@ func _ready() -> void:
 	var sleeper := CarSleeper.new()
 	add_child(sleeper)
 	sleeper.setup(cars, player)
+	if city != null:
+		streamer = WorldStreamer.new()
+		add_child(streamer)
+		streamer.setup(District.layout(), city.get_node("Cells"), player)
+		_load_around(places.spawn)
 	camera.camera.make_current()
 	seat = CarSeat.new()
 	add_child(seat)
@@ -691,6 +700,7 @@ func _on_died() -> void:
 	Net.request_op({op = "hospital"})
 	if wanted != null:
 		wanted.clear()
+	_load_around(places.motel)
 	player.respawn_at(places.motel)
 
 
@@ -1235,6 +1245,7 @@ func _on_busted() -> void:
 		seat.force_exit(car.door_point(Car.LEFT))
 	Net.request_op({op = "busted", car = String(car.name) if car != null else ""})
 	wanted.clear()
+	_load_around(places.spawn)
 	player.teleport(places.spawn)
 
 
@@ -1807,6 +1818,12 @@ func _save_and_quit() -> void:
 	if sim != null:
 		save()
 	get_tree().quit()
+
+
+## Builds the city's cells around `at` now, before a player lands there (start, respawn, a jump).
+func _load_around(at: Vector3) -> void:
+	if streamer != null:
+		streamer.load_now(Vector2(at.x, at.z))
 
 
 ## The tense cue: the police are after us, or a holdup or the van is under way.

@@ -82,7 +82,7 @@ func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
 		var at := p.slots[i].origin
 		if is_equal_approx(absf(at.x - District.AVENUE_X), District.AVENUE_PARKING) and at.z < District.MAIN_Z:
 			avenue = i
-		elif absf(at.z - District.SIDE_STREETS[0]) < 4.0:
+		elif absf(at.z - District.SIDE_STREETS[0]) < 4.0 and at.x < District.EAST_X:
 			flats = i
 	assert_true(avenue >= 0 and flats >= 0, "slots on the avenue and a side street")
 	assert_gt(premium.call(p.slot_mix[avenue]), 3.0 * premium.call(p.slot_mix[flats]))

@@ -12,6 +12,8 @@ const VIEWS := {
 	"warehouse": [Vector3(78, 0.5, 262), Vector3(66, 1.0, 282)],
 	"club": [Vector3(105, 0.5, 318), Vector3(125, 1.0, 313)],
 	"bank": [Vector3(196, 0.5, 128), Vector3(209, 2.0, 141)],
+	"downtown": [Vector3(560, 0.5, 207), Vector3(640, 12.0, 160)],
+	"docks": [Vector3(530, 1.5, 252), Vector3(560, 6.0, 262)],
 }
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60
@@ -44,6 +46,7 @@ func _ready() -> void:
 		main.day_cycle.clock.minutes = fposmod(main.sim.state.minute, GameClock.DAY)
 		for view: String in VIEWS:
 			var spot: Array = VIEWS[view]
+			main._load_around(spot[0])
 			main.player.teleport(spot[0])
 			main.camera.global_position = spot[0] + Vector3(0, 1.8, 0)
 			await _frames(45)
