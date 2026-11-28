@@ -150,12 +150,17 @@ var _view_s := 0.0
 ## Which of the fixer's candidates C last showed (H signs them), or -1.
 ## Which worker C orders, an index into the crew (H away from the fixer steps it).
 var _shown_worker := 0
+## The save the title menu picked for the next Main, "" for the default or the command line's.
+static var chosen_save := ""
 var _shown_candidate := -1
 var _message := ""
 var _message_s := 0.0
 
 
 func _ready() -> void:
+	if chosen_save != "":
+		save_path = chosen_save
+		chosen_save = ""
 	# `-- --save=user://other.json` plays from another save: smoke tests and testers' second games.
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--save="):
@@ -270,7 +275,7 @@ func _ready() -> void:
 		_rng.seed = Time.get_ticks_usec()
 		sim = HustlerSim.new(config, _load_or_new_game())
 		# Only the player's own game is logged: tests, smoke runs and probes play from other saves.
-		if save_path == DEFAULT_SAVE:
+		if save_path in Title.SLOTS:
 			session_log.open()
 		session_log.write(sim.state.minute, {ev = "session_start", cash = sim.state.dirty_cash, debt = sim.state.debt_balance})
 		_park_loaded_stolen_cars()
@@ -1858,7 +1863,7 @@ func _sync_sky() -> void:
 
 ## The player's settings file; tests, probes and smoke runs keep their own beside their save.
 func _settings_path() -> String:
-	return SETTINGS_PATH if save_path == DEFAULT_SAVE else save_path.get_basename() + "_settings.cfg"
+	return SETTINGS_PATH if save_path in Title.SLOTS else save_path.get_basename() + "_settings.cfg"
 
 
 func _set_quality(quality: Settings.Quality) -> void:

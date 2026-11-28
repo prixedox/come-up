@@ -5,7 +5,7 @@ what confuses you is exactly what we want to hear.
 
 ## Starting
 - Linux: run `come-up-<version>.x86_64`. Windows: run `come-up-<version>.exe`.
-- Solo: just start it.
+- Solo: start it and pick Continue or New game. Host co-op and Join co-op are on the title menu too.
 - Co-op (up to 4): one player starts with `-- --host`, the others with `-- --join=<host's IP address>`
   (the host must let UDP port 24570 through their firewall or router).
 - A second game beside your first: add `-- --save=user://second.json`.

@@ -23,7 +23,7 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | In progress: weather, clouds, wet roads, settings screen done. Left: textures and markings (engine), interiors |
 | 15 | [Operator and Boss layers](plans/15-boss.md) | DESIGN.md phases 3–4 (after milestone 5) | First pass done: territory, two rivals, shakedowns, truces, lieutenants, City Hall, director. Left: rivals in the world, balance |
 | 16 | [Missions and story](plans/16-missions.md) | Contacts with mission chains that unlock rackets | Mostly done: fixer tutorial, Ruth (drugs) and Kovac (heists, unlocks each), an ending. Left: Dorn at the docks, contacts in the world |
-| 17 | [Release polish](plans/9-full-game.md) | Menus, slots, controller, Steam, exports | Not started |
+| 17 | [Release polish](plans/17-release.md) | Menus, slots, controller, Steam, exports | In progress: title menu and three save slots. Left: controller, Steam (needs Martin's app id), audio gaps |
 
 Full-game order (Martin, 2026-11-28): 4 → 5 → 9 → 10 → 11.1–11.3 → 12 → 6 → 7 + 14 → 11.4–11.8 → 13 → 16 → 15 → 17.
 See plans/9-full-game.md for what this changes in DESIGN.md (weapons, drugs at launch, realistic look).
