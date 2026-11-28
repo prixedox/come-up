@@ -89,6 +89,14 @@ func steal_car_witnessed(tier: HustlerConfig.CarTier, seen: bool) -> String:
 	return ""
 
 
+## Pulling a driver out of a running car: the door is open and the engine on, so no lock to beat,
+## but the driver saw it all.
+func carjack_car(tier: HustlerConfig.CarTier) -> String:
+	_take_car(tier)
+	_after_theft(tier, true)
+	return ""
+
+
 func _cant_steal(tier: HustlerConfig.CarTier) -> String:
 	var car: Dictionary = config.car_tiers[tier]
 	if state.lockpick_level < car.lockpick_level:

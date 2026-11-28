@@ -37,6 +37,15 @@ func test_a_theft_the_townspeople_saw_or_missed_skips_the_dice() -> void:
 	assert_eq(sim.state.thefts, 2, "a malformed claim steals nothing")
 
 
+func test_a_carjack_needs_no_lock_and_is_always_seen() -> void:
+	var sim := _sim()
+	sim.config.witness_percent = 0
+	assert_eq(HustlerOps.apply(sim, {op = "steal", car = "Traffic1", seen = false}, {kind = &"coupe", carjack = true}), "",
+		"a premium car with its engine running needs neither a hacking tool nor a picked lock")
+	assert_eq(sim.state.thefts, 1)
+	assert_eq(sim.events[-1].ev, "seen", "the driver saw, whatever the townspeople say")
+
+
 func test_strip_then_sell_turns_a_car_into_cash() -> void:
 	var sim := _sim()
 	var cash := sim.state.dirty_cash
