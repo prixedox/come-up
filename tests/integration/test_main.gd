@@ -780,3 +780,34 @@ func test_the_shipment_truck_comes_at_night_and_pays_at_the_garage() -> void:
 	main.host_op({op = "heist_finish", heist = "shipment", clean = 1.0}, 1)
 	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.shipment.take_min)
 	assert_null(main.cars.get_node_or_null(ShipmentJob.TRUCK), "the truck is gone")
+
+
+func test_the_club_needs_a_jacket_and_the_managers_keycard_then_a_drill_at_night() -> void:
+	var job := main.club_job
+	main.player.global_position = main.places.club
+	assert_eq(main._spot(), "club")
+	main.sim.state.dirty_cash = 1000
+	main.host_op({op = "heist_prep", heist = "club", prep = "disguise"}, 1)
+	assert_eq(main.sim.next_prep("club"), "keycard")
+	main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + 22 * 60
+	job._check_s = 0.0
+	job._host_tick(0.1)
+	var car := job.manager_car()
+	assert_not_null(car, "the manager parks at night")
+	car.set_meta("hacked", true)
+	# A premium car: what the late game brings by now.
+	main.sim.state.lockpick_level = 3
+	main.sim.state.has_hacking_tool = true
+	main.host_op({op = "steal", car = ClubJob.MANAGER_CAR}, 1)
+	assert_eq(main.sim.next_prep("club"), "", "the keycard came with the car")
+	main._emit({ev = "view", view = main._sim_view()})
+	job.act()
+	assert_true(job.drilling())
+	job._drill(ClubJob.DRILL_S / 2.0)
+	assert_true(job.drilling())
+	main.player.global_position = main.places.club + Vector3(20, 0, 0)
+	job._drill(0.1)
+	assert_false(job.drilling(), "walking off stops the drill")
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "heist_finish", heist = "club", clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.club.take_min)

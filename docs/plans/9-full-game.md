@@ -72,6 +72,10 @@ Progress 2026-11-28 (11.5): the warehouse shipment in the industry cell: buy the
 loader by day ($600), then from 20:00 a loaded truck stands in the yard; pick its lock (the alarm calls the
 police), drive it to the garage and leave it there. The take drops with the truck's damage. Not yet: the
 docks and containers (milestone 13), a real truck model (engine bikes and buses request).
+Progress 2026-11-28 (11.6): the club's counting room on the south side street: buy a bouncer's jacket by day
+($400), steal the manager's car outside at night (a premium car: lockpick 3 and the hacking tool) for the
+keycard, then drill the safe at the back door for 25 s at night; a gun out or police on you while drilling
+cuts the take to 60%. Not yet: the interior, staff who fight back.
 
 ### 12. More people, cars and weapons (content)
 Done when: the streets feel full and varied on the dev machine at LOW quality.

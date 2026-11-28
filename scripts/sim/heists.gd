@@ -18,12 +18,17 @@ const LIST := {
 		heat = 20, cooldown_days = 2, needs_gun = true, min_heat_free = 70},
 	"shipment": {name = "Warehouse shipment", preps = ["inside_info"], take_min = 4000, take_max = 9000,
 		heat = 15, cooldown_days = 2, needs_gun = false, min_heat_free = 80},
+	"club": {name = "Club counting room", preps = ["disguise", "keycard"], take_min = 5000, take_max = 11000,
+		heat = 18, cooldown_days = 3, needs_gun = false, min_heat_free = 60},
 }
 const PREPS := {
 	"van_route": {name = "Learn the van's route", brief = "Follow the van from a distance through its stops without being seen."},
 	"casing": {name = "Case the jeweller", brief = "Hang around the jeweller's window a while, looking like a customer."},
 	"inside_info": {name = "Inside info", price = 600,
 		brief = "Buy the night schedule from a loader at the warehouse, by day ($600)."},
+	"disguise": {name = "Bouncer's jacket", price = 400,
+		brief = "Buy a spare bouncer's jacket at the club's door, by day ($400)."},
+	"keycard": {name = "Manager's keycard", brief = "Steal the club manager's car outside at night: the keycard's in the glovebox."},
 	"getaway_car": {name = "Getaway car", brief = "Steal a fast car and park it by the garage, unseen."},
 }
 

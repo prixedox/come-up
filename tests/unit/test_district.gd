@@ -116,3 +116,9 @@ func test_every_street_kind_is_a_registered_car_with_a_tier_and_a_weight_in_each
 		assert_true(HustlerOps.CAR_TIERS.has(kind), kind)
 	for mix: Array[float] in [District.MAIN_MIX, District.FLATS_MIX, District.RICH_MIX, Places.MIXED]:
 		assert_eq(mix.size(), Places.STREET_KINDS.size())
+
+
+func test_the_club_managers_car_has_its_own_bit_of_kerb() -> void:
+	var p := District.places()
+	for slot: Transform3D in p.slots:
+		assert_gt(Vector2(slot.origin.x - p.club_car.x, slot.origin.z - p.club_car.z).length(), 6.0, "a parked car at %s" % slot.origin)

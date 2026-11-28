@@ -116,6 +116,9 @@ static func _make_places() -> Places:
 	p.jewels = Vector3(290, 0, BANDS[1].y + 1.5)
 	# In front of the warehouse in the industry cell (see _industry), by its yard.
 	p.warehouse = Vector3(COLUMNS[0].x + 61, 0, BANDS[2].x + 66)
+	# On the south side street, in the hustler's block's row, its manager parked at the kerb in front.
+	p.club = Vector3(120, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
+	p.club_car = Vector3(135, 0, SIDE_STREETS[1] - SIDE_PARKING)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:

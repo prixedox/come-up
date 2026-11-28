@@ -36,6 +36,9 @@ var store := Vector3.ZERO
 var jewels := Vector3.ZERO
 ## The warehouse yard's gate, where the night shipment truck stands.
 var warehouse := Vector3.ZERO
+## The club's back door to the counting room, and where its manager parks at night.
+var club := Vector3.ZERO
+var club_car := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].
