@@ -107,7 +107,7 @@ var _cooking: CookMinigame
 ## Seconds left aiming at the clerk before they empty the till, or -1 when no holdup is on.
 var _holdup_s := -1.0
 var _holdup_over := false
-var hud: Label
+var hud: Hud
 ## peer id -> {body: BodyMesh, car: String}
 var puppets := {}
 var _rng := RandomNumberGenerator.new()
@@ -191,13 +191,7 @@ func _ready() -> void:
 		add_child(van_job)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
-	hud = Label.new()
-	hud.position = Vector2(24, 20)
-	hud.add_theme_font_size_override("font_size", 20)
-	# Monospace, so the lockpick bar's cells line up.
-	var mono := SystemFont.new()
-	mono.font_names = PackedStringArray(["monospace"])
-	hud.add_theme_font_override("font", mono)
+	hud = Hud.new()
 	overlay.add_child(hud)
 	for action: StringName in GAME_KEYS:
 		if not InputMap.has_action(action):
@@ -304,7 +298,7 @@ func _physics_process(delta: float) -> void:
 	Net.send_state(delta, player.global_position, atan2(-facing.x, -facing.z),
 		driving.name if driving else "", driving.global_transform if driving else Transform3D.IDENTITY)
 	_message_s -= delta
-	hud.text = _hud_text()
+	hud.refresh(_hud_sections())
 
 
 ## F on foot: sell to the fence, pay the loan shark, take a job from the fixer, drop a package,
@@ -1428,11 +1422,6 @@ func _nearest_stolen(at: Vector3) -> Car:
 	return best
 
 
-static func _heat_bar(heat: int) -> String:
-	var cells := heat / 10
-	return "[%s%s]" % ["#".repeat(cells), ".".repeat(10 - cells)]
-
-
 ## A re-VINned car parked on the dealer's lot.
 func _revinned_on_lot() -> Car:
 	for car: Car in cars.get_children():
@@ -1452,72 +1441,87 @@ func _say(text: String) -> void:
 	_message_s = MESSAGE_S
 
 
-func _hud_text() -> String:
+## Everything the HUD shows, by section (see Hud.refresh).
+func _hud_sections() -> Dictionary:
 	if view.is_empty():
-		return "Joining..."
+		return {money = "Joining...", debt = "", clock = "", wanted = 0, heat = 0, heat_text = "", weapon = "", status = [],
+			action = [], message = ""}
 	var minute: int = view.minute
-	var lines := [
-		"Day %d  %s%s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute),
-			"   WANTED %s" % "*".repeat(wanted.stars) if wanted != null and wanted.stars > 0 else ""],
-		"Dirty cash $%d   Debt $%d   Due by day %d: $%d" % [view.cash, view.debt, view.due_day, view.due],
-		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
-		"Parts $%d   Stolen cars waiting %d   Garage %s   Motel room %s" % [view.parts, view.stolen,
-			"yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
+	var status: Array[String] = [
+		"Lockpick %d%s" % [view.lockpick, "  (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
+		"Parts $%d   Stolen cars waiting %d" % [view.parts, view.stolen],
+		"Garage %s   Motel room %s" % ["yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
 	]
+	var action: Array[String] = []
+	var weapon := ""
 	var held := arsenal.states[arsenal.current] as WeaponState
 	if arsenal.current != &"fists":
-		lines.append("%s%s" % [WEAPON_NAMES[arsenal.current], "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""])
+		weapon = "%s%s" % [WEAPON_NAMES[arsenal.current], "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""]
 	if _holdup_s >= 0.0:
-		lines.append("HOLDUP: keep the gun on the clerk, %d s" % ceili(_holdup_s))
+		action.append("HOLDUP: keep the gun on the clerk, %d s" % ceili(_holdup_s))
 	if _cooking != null:
-		lines.append("Cooking: %s %d/%d  %s  F when the needle is on the mark" % [CookMinigame.STEPS[mini(_cooking.step, 2)],
+		action.append("Cooking: %s %d/%d  %s  F when the needle is on the mark" % [CookMinigame.STEPS[mini(_cooking.step, 2)],
 			_cooking.step + 1, CookMinigame.STEPS.size(), PrintPanel.bar(_cooking.marker, Vector2(_cooking.target - 0.03, _cooking.target + 0.03))])
 	if view.get("has_flat", false):
 		var flat: Dictionary = view.flat
 		var cooking: String = "   cooking %s till %s" % [Drugs.name_of(flat.cooking), _clock(flat.ready_at)] if flat.cooking != "" else ""
-		lines.append("Flat: %d plants (%d ready, %d thirsty)%s" % [flat.plants, flat.ripe, flat.thirsty, cooking])
+		status.append("Flat: %d plants (%d ready, %d thirsty)%s" % [flat.plants, flat.ripe, flat.thirsty, cooking])
 	if not view.get("stock", {}).is_empty():
-		lines.append("Product: %s   (F by a townsperson to deal)" % ", ".join(view.stock.keys().map(func(p: String) -> String:
+		status.append("Product: %s   (F by a townsperson to deal)" % ", ".join(view.stock.keys().map(func(p: String) -> String:
 			return "%d %s (%d%%)" % [view.stock[p].units, Drugs.name_of(p), roundi(view.stock[p].quality * 100)])))
 	if view.get("has_front", false):
-		lines.append("Clean money $%d   Washing at the car wash $%d (F there: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
+		status.append("Clean money $%d   Washing $%d (F at the car wash: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
-		lines.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
+		status.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
 			return "%s, %s" % [p.name, "IN A CELL (C: bail)" if p.jailed else "%s (%d%%)%s" % [TASK_NAMES[p.task],
 				roundi(p.progress * 100), "  wants a raise (C)" if p.raise_asked else ""]])))
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
 		var left := maxi(0, work.until - view.minute)
-		lines.append("New VIN: %d s" % left if work.part == "new VIN" else "Taking the %s off: %d s" % [work.part, left])
+		action.append("New VIN: %d s" % left if work.part == "new VIN" else "Taking the %s off: %d s" % [work.part, left])
 	if _picking != null:
-		lines.append("Picking the lock: pin %d/%d  %s  E when the marker is in the window" % [_picking.pins_set + 1,
+		action.append("Picking the lock: pin %d/%d  %s  E when the marker is in the window" % [_picking.pins_set + 1,
 			_picking.pins, PrintPanel.bar(_picking.marker, Vector2(_picking.window_start, _picking.window_start + _picking.window))])
 	if not _hacking.is_empty():
-		lines.append("Hacking the lock: %d s" % ceili(_hacking.left))
+		action.append("Hacking the lock: %d s" % ceili(_hacking.left))
 	if view.tool_for_sale:
-		lines.append("The fixer sells a hacking tool: $%d (G at the fixer)" % config.hacking_tool_price)
+		status.append("The fixer sells a hacking tool: $%d (G at the fixer)" % config.hacking_tool_price)
 	if view.offer >= 0:
-		lines.append("Fence offers $%d for the parts   F: deal   G: push for more" % view.offer)
+		action.append("Fence offers $%d for the parts   F: deal   G: push for more" % view.offer)
 	var sealed: String = "   GARAGE SEALED until day %d" % (view.sealed_until / HustlerConfig.MINUTES_PER_DAY + 1) if view.sealed_until > view.minute else ""
-	lines.append("Heat %s %d/100, %s%s" % [_heat_bar(view.heat), view.heat, INVESTIGATION[view.investigation], sealed])
 	if view.investigation > 0:
-		lines.append("The shark's cop can lose paperwork: $%d (G at the shark, once a day)" % view.bribe_price)
-	if view.layer_won:
-		lines.append("Hustler layer done. The Operator layer comes next (not built yet).")
+		status.append("The shark's cop can lose paperwork: $%d (G at the shark, once a day)" % view.bribe_price)
 	if view.job_active:
 		var due: String = "   deliver by %s" % _clock(view.package_due) if view.package_due >= 0 else ""
-		lines.append("Job: %s%s" % [view.job_title, due])
+		status.append("Job: %s%s" % [view.job_title, due])
 	else:
-		lines.append("The fixer has work for you (F at the fixer)")
+		status.append("The fixer has work for you (F at the fixer)")
 	if view.has_printer:
 		var printing: String = "printing, ready at %s" % _clock(view.printing_until) if view.printing_until >= 0 else "idle"
-		lines.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
+		status.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
 	if Net.role != Net.Role.OFFLINE:
-		lines.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
-	if _message_s > 0.0:
-		lines.append("")
-		lines.append(_message)
-	return "\n".join(lines)
+		status.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
+	return {
+		money = "$%d" % view.cash,
+		debt = "Debt $%d   due by day %d: $%d" % [view.debt, view.due_day, view.due] if view.debt > 0 else "Debt paid",
+		clock = "Day %d  %s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute)],
+		wanted = wanted.stars if wanted != null else 0,
+		heat = view.heat,
+		heat_text = "Heat %d: %s%s" % [view.heat, INVESTIGATION[view.investigation], sealed],
+		weapon = weapon, status = status, action = action,
+		message = _message if _message_s > 0.0 else "",
+	}
+
+
+## The HUD's sections as plain text, top to bottom (what tests and logs read).
+func _hud_text() -> String:
+	var h := _hud_sections()
+	var lines: Array[String] = [h.money, h.debt, h.clock, "WANTED %s" % "*".repeat(h.wanted) if h.wanted > 0 else "",
+		h.heat_text, h.weapon]
+	lines.append_array(h.status)
+	lines.append_array(h.action)
+	lines.append(h.message)
+	return "\n".join(lines.filter(func(l: String) -> bool: return l != ""))
 
 
 static func _clock(minute: int) -> String:
