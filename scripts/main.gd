@@ -39,6 +39,9 @@ const WEAPON_NAMES := {
 	&"sokol": "Heavy pistol", &"shotgun": "Sawn-off shotgun", &"vosa": "Machine pistol", &"samopal": "Assault rifle",
 	&"bolt_rifle": "Hunting rifle", &"molotov": "Molotov", &"grenade": "Grenade",
 }
+## The car radio's dial, the same in every car; &"" is off.
+const STATIONS: Array[StringName] = [&"radio_pop", &"radio_brass", &""]
+const STATION_NAMES := {&"radio_pop": "Radio: Pop 101", &"radio_brass": "Radio: Brass FM", &"": "Radio off"}
 ## A getaway car counts when left this close to the garage.
 const GETAWAY_REACH := 15.0
 ## Holding up the corner shop: aim a gun at the till this long, within reach of the clerk.
@@ -127,6 +130,8 @@ var _picking_car := ""
 var day_cycle: DayCycle
 ## The host's weather; guests copy it from the view each second.
 var weather := Weather.new()
+var music: Music
+var _station := 0
 var settings := Settings.new()
 ## Host and offline: the playtest log of this session (milestone 6.3).
 var session_log := SessionLog.new()
@@ -150,6 +155,7 @@ func _ready() -> void:
 	AudioBuses.ensure()
 	# The engine's sounds synthesise on a worker while the world builds; nothing plays before the wait.
 	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
+	var score := WorkerThreadPool.add_task(SoundBank.warm_music)
 	_add_environment()
 	if use_greybox:
 		places = Greybox.places()
@@ -158,6 +164,10 @@ func _ready() -> void:
 		places = District.places()
 		add_child(District.build())
 	WorkerThreadPool.wait_for_task_completion(sounds)
+	WorkerThreadPool.wait_for_task_completion(score)
+	music = Music.new()
+	add_child(music)
+	music.choose = func() -> StringName: return Music.cue_for(false, _tense(), STATIONS[_station] if seat != null and seat.car != null else &"")
 	sfx = Sfx.new()
 	add_child(sfx)
 	var ground: EstateLayout = null if use_greybox else District.layout()
@@ -246,6 +256,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		act()
 	elif event.is_action_pressed("quality"):
 		cycle_quality()
+	elif event.is_action_pressed("radio") and seat.car != null:
+		_station = (_station + 1) % STATIONS.size()
+		_say(STATION_NAMES[STATIONS[_station]])
 	elif event.is_action_pressed("crew") and seat.car == null:
 		crew_action()
 	elif event.is_action_pressed("hire") and seat.car == null and _flat(player.global_position, places.flat) <= Places.REACH:
@@ -1667,6 +1680,7 @@ func _add_environment() -> void:
 	for problem in settings.problems:
 		push_warning("Main: %s" % problem)
 	GraphicsQuality.apply(settings.quality, get_viewport(), env, sun)
+	AudioBuses.set_music_volume(settings.music_volume)
 
 
 ## The clock and weather from the host's view, so every player sees the same sky.
@@ -1678,6 +1692,11 @@ func _sync_sky() -> void:
 	weather.overcast = sky.overcast
 	weather.rain = sky.rain
 	weather.kind = sky.kind
+
+
+## The tense cue: the police are after us, or a holdup or the van is under way.
+func _tense() -> bool:
+	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0)
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.

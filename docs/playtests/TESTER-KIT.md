@@ -15,6 +15,7 @@ what confuses you is exactly what we want to hear.
 |---|---|
 | WASD, mouse | Move, look |
 | Shift / Alt / Space | Sprint / walk / jump (handbrake in a car) |
+| Q | Car radio: next station or off |
 | E | Get in or out of a car; pick a lock (E again when the marker is in the window) |
 | F | Do what the place offers: sell, pay, take a job, strip a car, buy, deal, crack the van |
 | G | The place's second offer: haggle, buy from the fixer, next item at the gun dealer or the bench |
