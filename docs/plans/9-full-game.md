@@ -33,6 +33,14 @@ and co-op players see each other's shots and hits.
 - 9.5 Co-op: shots and hits are host-checked; guests see tracers and hits.
 - 9.6 Heat: gunfire and killings report to CrimeLog; wanted stars rise.
 
+Progress 2026-11-28: the gun dealer (GUNS mark, back of the block on the north side street) sells the
+engine's 11 weapons for dirty cash (G shows the next, F buys, F again buys a box of rounds); owned weapons
+are the crew's and kept in the save (v11), every player carries them. The engine's Arsenal is on each player
+(1-6, wheel, left mouse fires, right aims, R reloads); gunfire reaches the townspeople and the wanted level.
+Killed: wake at the motel, the hospital bill is 20% of the dirty cash. The second action moved from R to G
+(R is the engine's reload). Not yet: weapon names and modern kinds from the engine (9.3), armour,
+co-op hits (9.5: a guest's shots only hit on their own machine).
+
 ### 10. Drugs racket
 Done when: from a rented flat to a lab, a player can make three products of varying quality, sell them hand to
 hand to townspeople and through corner dealers, and lose stock to raids and robbers.

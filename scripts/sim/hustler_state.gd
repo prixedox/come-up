@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 10
+const VERSION := 11
 
 var version := VERSION
 var minute := 0
@@ -16,6 +16,8 @@ var clean_cash := 0
 ## daily capacity.
 var has_front := false
 var laundering := 0
+## Weapons bought from the gun dealer (WeaponSpecs ids), every player's to carry.
+var weapons: Array[String] = []
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -98,6 +100,7 @@ func to_dict() -> Dictionary:
 		investigation = investigation, garage_sealed_until = garage_sealed_until, bribed_day = bribed_day,
 		crew = crew.duplicate(true), candidates = candidates.duplicate(true), next_crew_id = next_crew_id,
 		clean_cash = clean_cash, has_front = has_front, laundering = laundering, crew_slots = crew_slots,
+		weapons = weapons.duplicate(),
 	}
 
 
@@ -127,6 +130,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 9:
 		# Versions 1-9 had no clean money or front.
 		d.merge({clean_cash = 0, has_front = false, laundering = 0, crew_slots = 1})
+	if int(version) <= 10:
+		# Versions 1-10 had no weapons.
+		d.merge({weapons = []})
 	if int(version) <= 4 and d.get("stolen_cars") is Array:
 		# Versions 1-4 had no re-VIN.
 		for car: Variant in d.stolen_cars:
@@ -202,6 +208,12 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
 			return null
 		s.earned[racket] = int(d.earned[racket])
+	if not (d.get("weapons") is Array and (d.weapons as Array).all(func(w: Variant) -> bool:
+			return w is String and HustlerConfig.new().weapon_prices.has(w))):
+		push_error("HustlerState: save field weapons is %s, expected names from the gun dealer's list" % str(d.get("weapons")))
+		return null
+	for w: String in d.weapons:
+		s.weapons.append(w)
 	for key: String in ["crew", "candidates"]:
 		if not d.get(key) is Array:
 			push_error("HustlerState: save field %s is %s, expected a list" % [key, str(d.get(key))])

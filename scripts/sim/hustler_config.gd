@@ -120,6 +120,15 @@ var front_fee_percent := 15
 ## A second worker needs a legitimate-looking business behind them: bought with clean money.
 var crew_slot_price := 2500
 var max_crew_slots := 3
+## The gun dealer's prices (dirty cash) by WeaponSpecs id, in the order he shows them, and a box
+## of rounds for a gun or a few more of a thrown weapon (its pickup_ammo).
+var weapon_prices := {
+	"bat": 80, "knife": 150, "crowbar": 120, "pistol": 1200, "sokol": 1800, "shotgun": 2500,
+	"vosa": 4000, "samopal": 7000, "bolt_rifle": 5000, "molotov": 300, "grenade": 600,
+}
+var ammo_price := 100
+## Killed: the hospital bill is this share of the dirty cash.
+var hospital_percent := 20
 ## From this heat on, a theft someone saw brings the police after the thief (a chase).
 var chase_heat := 50
 ## Caught by the police: they keep this share of the dirty cash and the car, and the heat rises.

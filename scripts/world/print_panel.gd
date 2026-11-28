@@ -1,6 +1,6 @@
 class_name PrintPanel
 extends PanelContainer
-## Shows a PrintMinigame and takes its keys: 1-3 pick the paper, F stops the drying, R rubs,
+## Shows a PrintMinigame and takes its keys: 1-3 pick the paper, F stops the drying, G rubs,
 ## F ends the aging, Esc gives up. Emits `finished` with the batch quality, or `cancelled`.
 
 signal finished(quality: float)
@@ -49,7 +49,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				game.stop_drying()
 			else:
 				game.finish_aging()
-		KEY_R:
+		KEY_G:
 			game.rub()
 		KEY_ESCAPE:
 			cancelled.emit()
@@ -71,7 +71,7 @@ func text() -> String:
 			lines.append("2/3 Drying. F to take the sheets off when the marker is in the zone.")
 			lines.append(bar(game.marker, Vector2(game.zone_start, game.zone_start + PrintMinigame.ZONE)))
 		PrintMinigame.Step.AGING:
-			lines.append("3/3 Aging. R to rub the bills, F when they look handled but not worn out.")
+			lines.append("3/3 Aging. G to rub the bills, F when they look handled but not worn out.")
 			lines.append(bar(game.wear, PrintMinigame.WEAR_BAND))
 	return "\n".join(lines)
 

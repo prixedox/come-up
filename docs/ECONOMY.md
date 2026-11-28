@@ -122,7 +122,7 @@ stay paid.
 
 ## Haggling (2026-11-23)
 
-The fence opens at the bottom of the haggle range (60% less 15%). Each push (R) raises it a third of
+The fence opens at the bottom of the haggle range (60% less 15%). Each push (G) raises it a third of
 the way to the top (+15%), but he may walk off instead: 15%, 35%, then 60%. A walk-off loses the
 offer and he won't deal for an in-game hour. Expected price as a share of the fair 60%, by pushes:
 0: 0.850, 1: 0.935, 2: 0.961, 3: 0.916. Two pushes is best on average; pushing to the top is a

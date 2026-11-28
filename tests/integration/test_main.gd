@@ -546,3 +546,30 @@ func test_the_car_wash_front_is_bought_and_fed_at_its_mark() -> void:
 	main.host_op({op = "launder", amount = Main.LAUNDER_STEP}, 1)
 	assert_eq(main.view.laundering, Main.LAUNDER_STEP)
 	assert_string_contains(main._hud_text(), "Clean money")
+
+
+func test_a_gun_bought_from_the_dealer_is_in_hand_with_rounds_and_death_costs_a_bill() -> void:
+	main.sim.state.dirty_cash = 5000
+	main.player.global_position = main.places.guns
+	main.second_action()
+	assert_string_contains(main._message, "Dealer:")
+	var id: String = main.config.weapon_prices.keys()[main._shown_weapon]
+	main.host_op({op = "buy_weapon", weapon = "pistol"}, 1)
+	assert_true(main.arsenal.states.has(&"pistol"), "every player carries what the crew owns")
+	var rounds: int = main.arsenal.states[&"pistol"].total()
+	assert_gt(rounds, 0)
+	main.host_op({op = "buy_ammo", weapon = "pistol"}, 1)
+	# The host tells the buyer through Net, which in a test reaches the scene's Main, not `main`.
+	main.apply_event({ev = "ammo", weapon = "pistol"})
+	assert_eq(main.arsenal.states[&"pistol"].total(), rounds + WeaponSpecs.get_spec(&"pistol").pickup_ammo)
+	main.arsenal.select(&"pistol")
+	assert_string_contains(main._hud_text(), "Pistol")
+	assert_ne(id, "")
+	var cash := main.sim.state.dirty_cash
+	main.player.take_damage(1000.0, null)
+	await wait_physics_frames(2)
+	assert_lt(main.player.global_position.distance_to(main.places.motel), 2.0, "patched up at the motel")
+	assert_false(main.player.health.is_dead())
+	# What _on_died asks for; Net hands ops to the scene's Main, which in a test is not `main`.
+	main.host_op({op = "hospital"}, 1)
+	assert_eq(main.sim.state.dirty_cash, cash - cash * main.config.hospital_percent / 100)

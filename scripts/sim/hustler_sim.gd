@@ -18,7 +18,7 @@ var state: HustlerState
 ## {ev: "candidates"} (the fixer has new people), {ev: "crew_stole", id, crew} (a worker brought a
 ## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "crew_arrested", crew, bail},
 ## {ev: "crew_talked", crew}, {ev: "crew_skimmed", crew, what, amount}, {ev: "crew_raise", crew, amount},
-## {ev: "crew_quit", crew}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## {ev: "crew_quit", crew}, {ev: "hospital", bill}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -573,7 +573,7 @@ func hire(index: int) -> String:
 	if index < 0 or index >= state.candidates.size():
 		return "Nobody by that number: the fixer has %d people this week." % state.candidates.size()
 	if state.crew.size() >= state.crew_slots:
-		return "You can run %d worker(s) for now: more need clean money behind them (R at the fixer)." % state.crew_slots
+		return "You can run %d worker(s) for now: more need clean money behind them (G at the fixer)." % state.crew_slots
 	if not _try_pay(config.crew_signing_fee):
 		return "Signing on costs $%d." % config.crew_signing_fee
 	var person: Dictionary = state.candidates.pop_at(index)
@@ -717,6 +717,35 @@ func _skim(person: Dictionary) -> void:
 		var cash := clampi(state.dirty_cash * config.skim_share / 100, 1, config.skim_max)
 		state.dirty_cash -= cash
 		events.append({ev = "crew_skimmed", crew = person.id, what = "cash", amount = cash})
+
+
+## Buys weapon `id` from the gun dealer; every player carries what the crew owns.
+func buy_weapon(id: String) -> String:
+	if not config.weapon_prices.has(id):
+		return "The dealer has no %s." % id
+	if id in state.weapons:
+		return "You have one already: buy rounds for it."
+	if not _try_pay(config.weapon_prices[id]):
+		return "That's $%d." % config.weapon_prices[id]
+	state.weapons.append(id)
+	return ""
+
+
+## A box of rounds for an owned weapon.
+func buy_ammo(id: String) -> String:
+	if not id in state.weapons:
+		return "Buy the weapon first."
+	if not _try_pay(config.ammo_price):
+		return "Rounds are $%d a box." % config.ammo_price
+	return ""
+
+
+## Patched up after being killed: the bill comes out of the dirty cash.
+func hospital() -> String:
+	var bill := state.dirty_cash * config.hospital_percent / 100
+	state.dirty_cash -= bill
+	events.append({ev = "hospital", bill = bill})
+	return ""
 
 
 ## Buys the car wash as a front, with dirty cash.

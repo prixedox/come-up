@@ -20,9 +20,15 @@ const PEOPLE: Array[PackedScene] = [
 	preload("res://assets/people/woman_casual.gltf"), preload("res://assets/people/woman_coat.gltf"),
 ]
 
-## Come Up's own keys beside the engine's: act (F) does what the place offers, second (R) its
+## Come Up's own keys beside the engine's: act (F) does what the place offers, second (G) its
 ## other offer (push the fence, buy from the fixer).
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H}
+## Come Up's names for the engine's weapons (the engine's own are Hradov's Czech).
+const WEAPON_NAMES := {
+	&"fists": "Fists", &"bat": "Baseball bat", &"knife": "Knife", &"crowbar": "Crowbar", &"pistol": "Pistol",
+	&"sokol": "Heavy pistol", &"shotgun": "Sawn-off shotgun", &"vosa": "Machine pistol", &"samopal": "Assault rifle",
+	&"bolt_rifle": "Hunting rifle", &"molotov": "Molotov", &"grenade": "Grenade",
+}
 ## Dirty cash handed to the car wash per F.
 const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
@@ -72,6 +78,9 @@ var driven: Node3D
 var player: Player
 var camera: FollowCamera
 var seat: CarSeat
+var arsenal: Arsenal
+## Which of the gun dealer's goods R last showed (F buys it), or -1.
+var _shown_weapon := -1
 var hud: Label
 ## peer id -> {body: BodyMesh, car: String}
 var puppets := {}
@@ -131,6 +140,10 @@ func _ready() -> void:
 	# E at a locked car picks the lock first; the seat only takes E once it's open.
 	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
+	arsenal = Arsenal.new()
+	player.add_child(arsenal)
+	arsenal.setup(player, camera, crime_log)
+	player.died.connect(_on_died)
 	if not use_greybox:
 		var layout := District.layout()
 		var walk := WalkGraph.from_layout(layout)
@@ -138,6 +151,7 @@ func _ready() -> void:
 		# An empty lane graph: Come Up drives its own traffic (_add_traffic), in its own kinds.
 		population = Population.spawn(layout, walk, LaneGraph.new(), 2026, cars, player, crime_log)
 		add_child(population)
+		arsenal.noise.connect(population.hear)
 		_add_police(walk)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
@@ -255,6 +269,8 @@ func act() -> void:
 			Net.request_op({op = "sell_car", car = String(car.name)})
 	elif _flat(at, places.motel) <= Places.REACH:
 		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
+	elif _flat(at, places.guns) <= Places.REACH:
+		_buy_shown_weapon()
 	elif _flat(at, places.front) <= Places.REACH:
 		if view.get("has_front", false):
 			Net.request_op({op = "launder", amount = mini(LAUNDER_STEP, view.cash)})
@@ -284,10 +300,10 @@ func act() -> void:
 			_work_printer()
 		else:
 			_say("Nothing to do here. The fixer has work (F). Pick a car's lock (E), strip it (F) or re-VIN it in "
-				+ "the garage (R), sell at the fence (F, R to haggle), print in the garage (F), pay the shark (F).")
+				+ "the garage (G), sell at the fence (F, G to haggle), print in the garage (F), pay the shark (F).")
 
 
-## R: at the fence push his offer up, at the risk of him walking off; at the fixer buy the
+## G: at the fence push his offer up, at the risk of him walking off; at the fixer buy the
 ## hacking tool.
 func second_action() -> void:
 	var at := player.global_position
@@ -296,6 +312,13 @@ func second_action() -> void:
 			_say("Ask the fence for an offer first (F).")
 		else:
 			Net.request_op({op = "push"})
+	elif _flat(at, places.guns) <= Places.REACH:
+		var goods: Array = config.weapon_prices.keys()
+		_shown_weapon = (_shown_weapon + 1) % goods.size()
+		var id: String = goods[_shown_weapon]
+		var owned: bool = id in view.get("weapons", [])
+		_say("Dealer: %s, %s. F: buy. G: next." % [WEAPON_NAMES[StringName(id)],
+			"a box of rounds $%d" % config.ammo_price if owned else "$%d" % config.weapon_prices[id]])
 	elif _flat(at, places.fixer) <= Places.REACH:
 		Net.request_op({op = "buy_tool" if view.tool_for_sale or not view.get("layer_won", false) else "buy_crew_slot"})
 	elif _flat(at, places.shark) <= Places.REACH:
@@ -344,6 +367,33 @@ func hire_action() -> void:
 		return
 	Net.request_op({op = "hire", index = _shown_candidate})
 	_shown_candidate = -1
+
+
+## F at the gun dealer: what R showed, or rounds for it once it's ours.
+func _buy_shown_weapon() -> void:
+	if _shown_weapon < 0:
+		_say("Dealer: G to see what I've got.")
+		return
+	var id: String = config.weapon_prices.keys()[_shown_weapon]
+	Net.request_op({op = "buy_ammo" if id in view.get("weapons", []) else "buy_weapon", weapon = id})
+
+
+## Every weapon the crew owns, in this player's hands too (with a full first load).
+func _arm_from_view() -> void:
+	for id: String in view.get("weapons", []):
+		if not arsenal.states.has(StringName(id)):
+			var spec := WeaponSpecs.get_spec(StringName(id))
+			arsenal.give(StringName(id), spec.get("mag", 0) + spec.get("pickup_ammo", 0))
+
+
+## Killed: patched up at the motel with a hospital bill, no longer wanted.
+func _on_died() -> void:
+	if seat.car != null:
+		seat.force_exit(seat.car.door_point(Car.LEFT))
+	Net.request_op({op = "hospital"})
+	if wanted != null:
+		wanted.clear()
+	player.respawn_at(places.motel)
 
 
 ## One line on a crew member: their best and worst sides and their record.
@@ -399,7 +449,7 @@ func _nearest_locked(at: Vector3) -> Car:
 
 func _start_hack(car: Car) -> void:
 	if not view.has_hacking_tool:
-		_say("This lock needs a hacking tool. The fixer sells one (R at the fixer, after a few jobs).")
+		_say("This lock needs a hacking tool. The fixer sells one (G at the fixer, after a few jobs).")
 		return
 	_hacking = {car = String(car.name), left = HACK_S}
 	_say("Hacking the lock: stay by the car.")
@@ -511,10 +561,10 @@ func host_op(op: Dictionary, peer: int) -> void:
 			var where := "in the garage" if target.place == HustlerSim.Place.GARAGE else "in the alley: slow, and parts get damaged"
 			Net.tell(peer, {ev = "done", text = "Taking the %s off %s." % [config.strip_parts[stolen.parts_off].name, where]})
 		"offer":
-			Net.tell(peer, {ev = "done", text = "Fence: $%d for the lot. F: deal. R: push for more, if you dare." % sim.offer()})
+			Net.tell(peer, {ev = "done", text = "Fence: $%d for the lot. F: deal. G: push for more, if you dare." % sim.offer()})
 		"push":
 			if sim.state.haggle_pushes > 0:
-				var more := "R: push again." if sim.state.haggle_pushes < config.haggle_walk_percent.size() else "That's his last word."
+				var more := "G: push again." if sim.state.haggle_pushes < config.haggle_walk_percent.size() else "That's his last word."
 				Net.tell(peer, {ev = "done", text = "Fence: fine, $%d. F: deal. %s" % [sim.offer(), more]})
 		"sell":
 			Net.tell(peer, {ev = "done", text = "The fence paid $%d." % (sim.state.dirty_cash - cash_before - job_pay)})
@@ -547,6 +597,13 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "The car wash is yours. F here hands it dirty cash to wash: up to $%d a night comes out clean, less %d%%." % [config.front_capacity, config.front_fee_percent]})
 		"launder":
 			Net.tell(peer, {ev = "done", text = "Handed over $%d to wash tonight." % int(op.amount)})
+		"buy_weapon":
+			Net.tell(peer, {ev = "done", text = "Dealer: the %s's yours. Keep it out of sight. (Number keys or the wheel to pick it.)" % WEAPON_NAMES[StringName(op.weapon)]})
+		"buy_ammo":
+			Net.tell(peer, {ev = "ammo", weapon = op.weapon})
+		"hospital":
+			var bill: int = cash_before - sim.state.dirty_cash
+			Net.tell(peer, {ev = "done", text = "You wake up at the motel. The doctor who doesn't ask questions took $%d." % bill})
 		"bail":
 			Net.tell(peer, {ev = "done", text = "Bail paid: %s is out, and owes you." % sim.crew_member(int(op.crew)).name})
 		"give_raise":
@@ -595,7 +652,7 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = [
 					"",
 					"Fixer: word is the cops are asking about stolen cars round here. Keep it down.",
-					"There's an unmarked car watching the garage. Lie low, or pay the shark's cop (R at the shark).",
+					"There's an unmarked car watching the garage. Lie low, or pay the shark's cop (G at the shark).",
 					"Fixer: someone's talking to the police. One more push and they'll raid you.",
 				][e.step]})
 			"raid":
@@ -903,7 +960,7 @@ func _sim_view() -> Dictionary:
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
-		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering}
+		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate()}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -929,6 +986,7 @@ func load_snapshot(world: Dictionary) -> void:
 	for entry: Dictionary in world.cars:
 		_spawn_car(entry)
 	view = world.view
+	_arm_from_view()
 	_show_printer()
 	_show_watchers()
 	day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
@@ -986,6 +1044,7 @@ func apply_event(event: Dictionary) -> void:
 				_working_car = ""
 		"view":
 			view = event.view
+			_arm_from_view()
 			_show_printer()
 			_show_watchers()
 			day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
@@ -995,6 +1054,10 @@ func apply_event(event: Dictionary) -> void:
 				_working_car = ""
 			if event.op.get("op") == "steal" and seat.car != null and seat.car.name == event.op.get("car"):
 				seat.force_exit(seat.car.door_point(Car.LEFT))
+		"ammo":
+			var spec := WeaponSpecs.get_spec(StringName(event.weapon))
+			arsenal.give(StringName(event.weapon), spec.get("pickup_ammo", 0))
+			_say("Dealer: a box for the %s." % WEAPON_NAMES[StringName(event.weapon)])
 		"chase":
 			if wanted != null:
 				wanted.report(Wanted.Crime.CARJACK)
@@ -1196,6 +1259,9 @@ func _hud_text() -> String:
 		"Parts $%d   Stolen cars waiting %d   Garage %s   Motel room %s" % [view.parts, view.stolen,
 			"yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
 	]
+	var held := arsenal.states[arsenal.current] as WeaponState
+	if arsenal.current != &"fists":
+		lines.append("%s%s" % [WEAPON_NAMES[arsenal.current], "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""])
 	if view.get("has_front", false):
 		lines.append("Clean money $%d   Washing at the car wash $%d (F there: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
@@ -1212,13 +1278,13 @@ func _hud_text() -> String:
 	if not _hacking.is_empty():
 		lines.append("Hacking the lock: %d s" % ceili(_hacking.left))
 	if view.tool_for_sale:
-		lines.append("The fixer sells a hacking tool: $%d (R at the fixer)" % config.hacking_tool_price)
+		lines.append("The fixer sells a hacking tool: $%d (G at the fixer)" % config.hacking_tool_price)
 	if view.offer >= 0:
-		lines.append("Fence offers $%d for the parts   F: deal   R: push for more" % view.offer)
+		lines.append("Fence offers $%d for the parts   F: deal   G: push for more" % view.offer)
 	var sealed: String = "   GARAGE SEALED until day %d" % (view.sealed_until / HustlerConfig.MINUTES_PER_DAY + 1) if view.sealed_until > view.minute else ""
 	lines.append("Heat %s %d/100, %s%s" % [_heat_bar(view.heat), view.heat, INVESTIGATION[view.investigation], sealed])
 	if view.investigation > 0:
-		lines.append("The shark's cop can lose paperwork: $%d (R at the shark, once a day)" % view.bribe_price)
+		lines.append("The shark's cop can lose paperwork: $%d (G at the shark, once a day)" % view.bribe_price)
 	if view.layer_won:
 		lines.append("Hustler layer done. The Operator layer comes next (not built yet).")
 	if view.job_active:
