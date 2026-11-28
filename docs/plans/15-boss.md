@@ -46,5 +46,8 @@ lieutenants and buys the people who could stop it. The player still goes into th
 - Raids you can fight: an angry rival now sends three armed men to the flat (else the garage) for four hours
   instead of hitting at once; the phone says where and by when. Met there and put down, they pay $200-700 off
   their bodies and calm the rival by 20; nobody home by then, they burn stock or rob cash as before. Save v18.
-- Not yet: corner dealers per district, truce offers
+- Corner dealers per district: C on a worker sets them dealing in the district the player stands in. Their sales
+  use that district's price, heat and undercover odds and the market, win it control like a hand-to-hand sale,
+  and on a rival's held ground get robbed twice as often. Save v19 (older crews deal in Old Town).
+- Not yet: truce offers
   the rival makes, the economy pass in ECONOMY.md.

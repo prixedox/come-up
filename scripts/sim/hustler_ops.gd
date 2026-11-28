@@ -175,7 +175,10 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"assign":
 			if not ((op.get("crew") is int or op.get("crew") is float) and op.get("task") in Crew.TASKS):
 				return "assign needs a crew id and one of %s, got %s / %s" % [Crew.TASKS, str(op.get("crew")), str(op.get("task"))]
-			return sim.assign(int(op.crew), op.task)
+			var district: Variant = op.get("district", "old_town")
+			if not district is String:
+				return "assign's district must be a part of town, got %s" % str(district)
+			return sim.assign(int(op.crew), op.task, district)
 		"hack":
 			# The hacked lock lives in the world, not the simulation; this only checks it may be done.
 			if CAR_TIERS.get(car.get("kind", &"")) != HustlerConfig.CarTier.PREMIUM:

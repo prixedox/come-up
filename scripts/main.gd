@@ -609,8 +609,10 @@ func crew_action() -> void:
 		Net.request_op({op = "give_raise", crew = worker.id})
 		return
 	var next: String = Crew.TASKS[(Crew.TASKS.find(worker.task) + 1) % Crew.TASKS.size()]
-	Net.request_op({op = "assign", crew = worker.id, task = next})
-	_say("%s: %s." % [worker.name, TASK_NAMES[next]])
+	var district := District.district_at(player.global_position) if city != null else "old_town"
+	Net.request_op({op = "assign", crew = worker.id, task = next, district = district})
+	var corner: String = " in %s" % Districts.name_of(district) if next == "deal" else ""
+	_say("%s: %s%s." % [worker.name, TASK_NAMES[next], corner])
 
 
 ## H at the fixer: sign the person C showed.
@@ -1382,7 +1384,7 @@ func _sim_view() -> Dictionary:
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
 		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
 		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until,
-		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress,
+		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
 		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(),
@@ -1780,7 +1782,7 @@ func _hud_sections() -> Dictionary:
 		status.append("Clean money $%d   Washing $%d (F at the car wash: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
 		status.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
-			return "%s, %s" % [p.name, "IN A CELL (C: bail)" if p.jailed else "%s (%d%%)%s" % [TASK_NAMES[p.task],
+			return "%s, %s" % [p.name, "IN A CELL (C: bail)" if p.jailed else "%s (%d%%)%s" % [TASK_NAMES[p.task] + (" in %s" % Districts.name_of(p.corner) if p.task == "deal" else ""),
 				roundi(p.progress * 100), "  wants a raise (C)" if p.raise_asked else ""]])))
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]

@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 18
+const VERSION := 19
 
 var version := VERSION
 var minute := 0
@@ -179,6 +179,12 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 17:
 		# Versions 1-17 had no raids.
 		d.merge({raid = {}})
+	if int(version) <= 18:
+		# Versions 1-18 dealt only in Old Town.
+		for key: String in ["crew", "candidates"]:
+			for person: Variant in d.get(key, []):
+				if person is Dictionary:
+					person.merge({corner = "old_town"})
 	if int(version) <= 12:
 		# Versions 1-12 had no dealing skill: everyone starts average at it.
 		for key: String in ["crew", "candidates"]:

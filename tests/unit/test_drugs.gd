@@ -147,3 +147,42 @@ func test_downtown_pays_more_and_is_watched_more_than_the_docks() -> void:
 	var sim := HustlerSim.new(HustlerConfig.new(), HustlerState.new())
 	sim.state.stock = {chalk = {units = 1, quality = 0.8}}
 	assert_ne(HustlerOps.apply(sim, {op = "sell_drug", product = "chalk", units = 1, district = "moon"}, {}), "")
+
+
+func test_a_corner_dealer_works_the_district_they_were_put_in() -> void:
+	var takes := {}
+	for district: String in ["old_town", "downtown"]:
+		var sim := _sim()
+		sim.config.robbed_percent = 0
+		sim.state.layer_won = true
+		sim._new_candidates()
+		sim.hire(0)
+		assert_eq(HustlerOps.apply(sim, {op = "assign", crew = sim.state.crew[0].id, task = "deal", district = district}, {}), "")
+		assert_eq(sim.state.crew[0].corner, district)
+		sim.state.crew[0].deal = 1.0
+		sim._add_stock("chalk", 5, 1.0)
+		var cash := sim.state.dirty_cash
+		var control: int = sim.state.territory[district].crew
+		sim.advance(ceili(sim.config.deal_minutes / sim.pace(1.0)) * 5 + 5)
+		takes[district] = sim.state.dirty_cash - cash
+		assert_gt(sim.state.territory[district].crew, control, "a corner wins the street over")
+	assert_gt(takes.downtown, takes.old_town)
+	var sim := _sim()
+	sim.state.layer_won = true
+	sim._new_candidates()
+	sim.hire(0)
+	assert_ne(HustlerOps.apply(sim, {op = "assign", crew = sim.state.crew[0].id, task = "deal", district = "moon"}, {}), "")
+
+
+func test_a_version_18_crew_deals_in_old_town() -> void:
+	var sim := _sim()
+	sim.state.layer_won = true
+	sim._new_candidates()
+	sim.hire(0)
+	var d := sim.state.to_dict()
+	d.version = 18
+	for person: Dictionary in d.crew + d.candidates:
+		person.erase("corner")
+	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
+	assert_not_null(s)
+	assert_eq(s.crew[0].corner, "old_town")

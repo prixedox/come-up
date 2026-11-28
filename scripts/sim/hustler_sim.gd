@@ -693,14 +693,19 @@ func hire(index: int) -> String:
 
 
 ## Sets what crew member `id` does: one of Crew.TASKS.
-func assign(id: int, task: String) -> String:
+## Gives crew member `id` work; a dealer works a corner in `district` (a Districts.LIST id).
+func assign(id: int, task: String, district := "old_town") -> String:
 	if not task in Crew.TASKS:
 		push_error("HustlerSim.assign: task %s, expected one of %s" % [task, Crew.TASKS])
 		return "No such work: %s." % task
+	if not district in Districts.LIST:
+		return "No part of town called %s." % district
 	var person := crew_member(id)
 	if person.is_empty():
 		return "Nobody in the crew by id %d." % id
 	person.task = task
+	if task == "deal":
+		person.corner = district
 	return ""
 
 
@@ -1011,14 +1016,17 @@ func _best_stock() -> String:
 ## A corner dealer's sale: their cut kept, or robbed, or an undercover buyer and a cell.
 func _corner_sale(person: Dictionary, product: String) -> void:
 	var lot: Dictionary = state.stock[product]
-	if _roll(1, 100) <= config.robbed_percent:
+	var where: Dictionary = Districts.LIST[person.corner]
+	# On a rival's held ground their boys rob a corner twice as often.
+	var robbed := config.robbed_percent * (2 if Empire.rival_holds(self, person.corner) else 1)
+	if _roll(1, 100) <= robbed:
 		var units := mini(config.robbed_units, lot.units)
 		lot.units -= units
 		if lot.units == 0:
 			state.stock.erase(product)
 		events.append({ev = "dealer_robbed", crew = person.id, product = product, units = units})
 		return
-	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent:
+	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		person.jailed_until = state.minute + config.bail_hours * 60
 		person.record += 1
 		lot.units -= 1
@@ -1028,11 +1036,13 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 		return
 	lot.units -= 1
-	var price := Drugs.unit_price(product, lot.quality)
+	var price := roundi(Drugs.unit_price(product, lot.quality) * where.price * Empire.market_mult(self, product))
 	if lot.units == 0:
 		state.stock.erase(product)
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
-	_add_heat(Drugs.PRODUCTS[product].heat)
+	var held := 0.7 if Empire.holds(self, person.corner) else 1.0
+	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held))
+	Empire.gain(self, person.corner, Empire.PER_UNIT)
 
 
 ## Sells `units` of `product` to a townsperson. Past undercover_heat a buyer may be a cop: then the

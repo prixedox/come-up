@@ -61,6 +61,11 @@ static func holds(sim: HustlerSim, district: String) -> bool:
 	return sim.state.territory.get(district, {crew = 0}).crew >= HOLD
 
 
+## Whether a rival holds `district` (only once the Boss layer has started).
+static func rival_holds(sim: HustlerSim, district: String) -> bool:
+	return sim.state.layer_won and sim.state.territory.get(district, {rival = 0}).rival >= HOLD
+
+
 static func bought(sim: HustlerSim, official: String) -> bool:
 	return sim.state.officials.get(official, -1) >= sim.state.day()
 
