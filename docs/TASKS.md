@@ -132,7 +132,7 @@ Fixer (tutorial)
 - [ ] ~~Toon/comic shading~~ Realistic look instead (Martin, 2026-11-28; plan 9 / milestone 14): textures and markings asked of the engine
 - [x] Real HUD: cash, debt, due date, heat, stars, weapon, prompts (`Hud`); phone messages wait for 7.3
 - [ ] Phone UI for messages and jobs
-- [ ] Sounds for lockpick, strip, sale, printer
+- [x] Sounds: the engine's Sfx was never in the tree (guns, steps, doors were silent); now it is, plus a till for money in, clicks on lock pins, metal knocks per part, stings for busted, killed and the layer won. Not yet: printer and cook loops, ambience (needs weather), music
 - [x] Interaction prompts near the fence, shark, garage and cars ("F: sell"), from the same `_spot` check as F
 
 ## 8. Engine requests

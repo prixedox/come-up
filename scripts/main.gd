@@ -108,6 +108,7 @@ var _cooking: CookMinigame
 var _holdup_s := -1.0
 var _holdup_over := false
 var hud: Hud
+var sfx: Sfx
 ## peer id -> {body: BodyMesh, car: String}
 var puppets := {}
 var _rng := RandomNumberGenerator.new()
@@ -144,6 +145,9 @@ func _ready() -> void:
 			save_path = arg.trim_prefix("--save=")
 	BodyMesh.use_people(PEOPLE)
 	CityCars.register_all()
+	AudioBuses.ensure()
+	# The engine's sounds synthesise on a worker while the world builds; nothing plays before the wait.
+	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
 	_add_environment()
 	if use_greybox:
 		places = Greybox.places()
@@ -151,6 +155,11 @@ func _ready() -> void:
 	else:
 		places = District.places()
 		add_child(District.build())
+	WorkerThreadPool.wait_for_task_completion(sounds)
+	sfx = Sfx.new()
+	add_child(sfx)
+	var ground: EstateLayout = null if use_greybox else District.layout()
+	sfx.setup(func(pos: Vector3) -> StringName: return GroundBuilder.footing(ground, pos) if ground != null else &"pavement")
 	cars = Node3D.new()
 	cars.name = "Cars"
 	add_child(cars)
@@ -597,6 +606,7 @@ func _arm_from_view() -> void:
 
 ## Killed: patched up at the motel with a hospital bill, no longer wanted.
 func _on_died() -> void:
+	Sfx.ui(&"sting_killed")
 	if seat.car != null:
 		seat.force_exit(seat.car.door_point(Car.LEFT))
 	Net.request_op({op = "hospital"})
@@ -641,6 +651,7 @@ func _pick(car: Car) -> void:
 		_picking_car = String(car.name)
 		return
 	_picking.press()
+	Sfx.ui(&"click")
 	if _picking.done():
 		car.set_meta("unlocked", true)
 		_picking = null
@@ -868,6 +879,7 @@ func _show_sim_events() -> void:
 			"part_off":
 				var car := _car_of_sim(e.id)
 				if car != null:
+					Sfx.at(&"impact_metal", car.global_position)
 					_emit({ev = "part_off", car = String(car.name), parts_off = e.parts_off})
 				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
 			"layer_won":
@@ -1126,6 +1138,7 @@ func _add_police(walk: WalkGraph) -> void:
 
 ## Caught: the police take the stolen car we sat in, fine us, and let us go by the garage.
 func _on_busted() -> void:
+	Sfx.ui(&"sting_caught")
 	var car := seat.car
 	if car != null:
 		seat.force_exit(car.door_point(Car.LEFT))
@@ -1247,6 +1260,7 @@ func apply_event(event: Dictionary) -> void:
 				car.set_meta("stolen", true)
 				car.set_meta("sim_id", event.id)
 		"layer_won":
+			Sfx.ui(&"sting_won")
 			var earned: Dictionary = event.earned
 			SummaryPanel.open(overlay, "\n".join([
 				"YOU MADE IT", "",
@@ -1287,6 +1301,9 @@ func apply_event(event: Dictionary) -> void:
 			if event.car == _working_car:
 				_working_car = ""
 		"view":
+			# Money coming in rings the till, for every player.
+			if event.view.get("cash", 0) > view.get("cash", 1 << 30):
+				Sfx.ui(&"till")
 			view = event.view
 			_arm_from_view()
 			_show_printer()
