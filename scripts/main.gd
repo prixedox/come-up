@@ -768,16 +768,23 @@ static func _describe(p: Dictionary) -> String:
 
 ## The car whose door the player stands at, when it is still locked to them: not stolen, not yet
 ## picked by this player, and (premium) not hacked. null when E can just open a door.
+## The car whose door is nearest the player, as CarSeat would pick it, if it is a locked one (to pick first).
 func _locked_car_at_door() -> Car:
+	var nearest: Car = null
+	var best := CarSeat.ENTER_REACH
 	for car: Car in cars.get_children():
-		# A car in traffic has its driver's door open to a carjacker; the money van is no car to take.
-		if car.has_meta("stolen") or car.has_meta("unlocked") or car.has_meta("traffic") or car.has_meta("armoured"):
+		if car.is_wrecked() or car.linear_velocity.length() > CarSeat.MAX_ENTER_SPEED:
 			continue
 		for side: int in [Car.LEFT, Car.RIGHT]:
-			if _flat(player.global_position, car.door_point(side)) <= CarSeat.ENTER_REACH:
-				var premium: bool = HustlerOps.CAR_TIERS.get(car.kind) == HustlerConfig.CarTier.PREMIUM
-				return null if premium and car.has_meta("hacked") else car
-	return null
+			var d := _flat(player.global_position, car.door_point(side))
+			if d <= best:
+				nearest = car
+				best = d
+	# A car in traffic has its driver's door open to a carjacker; the money van is no car to take.
+	if nearest == null or nearest.has_meta("stolen") or nearest.has_meta("unlocked") or nearest.has_meta("traffic") or nearest.has_meta("armoured"):
+		return null
+	var premium: bool = HustlerOps.CAR_TIERS.get(nearest.kind) == HustlerConfig.CarTier.PREMIUM
+	return null if premium and nearest.has_meta("hacked") else nearest
 
 
 ## E at a locked car: start picking, set the next pin, or say why this lock is beyond you.

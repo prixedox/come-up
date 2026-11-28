@@ -1017,3 +1017,28 @@ func test_the_world_stays_built_round_a_partner_far_away() -> void:
 		if not m.streamer.is_loaded(cell):
 			break
 	assert_false(m.streamer.is_loaded(cell), "and let go once they leave")
+
+
+func test_a_driver_stopped_beside_a_parked_car_can_still_be_carjacked() -> void:
+	var parked: Car = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack") and not c.has_meta("armoured"))[0]
+	var entry := {ev = "spawn", name = "Jacked", seed = 3, slot = -1, kind = &"sedan",
+		xform = parked.global_transform.translated(parked.global_basis.x * 3.2), stolen = false, sim_id = -1, parts_off = 0,
+		hacked = false, revinned = false, traffic = true, driven_by_town = true}
+	main._spawn_car(entry)
+	var car: Car = main.cars.get_node("Jacked")
+	car.set_meta("traffic", true)
+	await wait_physics_frames(20)
+	# A driver who has stopped.
+	car.launch(Vector3.ZERO)
+	await wait_physics_frames(2)
+	# Between the two cars, at the driver's door: the parked car's door is in reach too, but farther.
+	main.player.global_position = car.door_point(Car.LEFT) if _flat_d(car.door_point(Car.LEFT), parked) < _flat_d(car.door_point(Car.RIGHT), parked) else car.door_point(Car.RIGHT)
+	assert_lt(_flat_d(main.player.global_position, parked), CarSeat.ENTER_REACH, "the parked car is in reach")
+	assert_null(main._locked_car_at_door(), "the parked car's door is farther than the driver's")
+	main.seat.use()
+	await wait_physics_frames(2)
+	assert_eq(main.seat.car, car)
+
+
+func _flat_d(at: Vector3, car: Car) -> float:
+	return minf(Main._flat(at, car.door_point(Car.LEFT)), Main._flat(at, car.door_point(Car.RIGHT)))
