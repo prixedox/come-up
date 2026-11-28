@@ -81,15 +81,15 @@ func _host() -> void:
 func _guest() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
-	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("traffic"))
-	if not _check(main.cars.get_child_count() - town.size() == main.places.slots.size(), "a car per street slot"): return
+	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
+	if not _check(main.cars.get_child_count() - town.size() - 1 == main.places.slots.size(), "a car per street slot, and the money van"): return
 	if not _check(town.size() == main.TRAFFIC, "the host's traffic (%d cars)" % town.size()): return
 	var start: Array = town.map(func(c: Car) -> Vector3: return c.global_position)
 	await _frames(180)
 	var moved := range(town.size()).filter(func(i: int) -> bool: return town[i].global_position.distance_to(start[i]) > 5.0).size()
 	if not _check(moved > town.size() / 2, "the host's traffic drives on the guest (%d of %d moved)" % [moved, town.size()]): return
 	# Traffic isn't for stealing here: the guest takes a parked car.
-	var parked: Array = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack"))
+	var parked: Array = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack") and not c.has_meta("armoured"))
 	# The car farthest from where the host stands: the two players at opposite ends of the world,
 	# so nothing works only because both are near each other.
 	var car: Car = null
@@ -138,15 +138,15 @@ func _guest() -> void:
 func _rejoin() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
-	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("traffic"))
-	if not _check(main.cars.get_child_count() - town.size() == main.places.slots.size(), "a car per street slot"): return
+	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
+	if not _check(main.cars.get_child_count() - town.size() - 1 == main.places.slots.size(), "a car per street slot, and the money van"): return
 	if not _check(town.size() == main.TRAFFIC, "the host's traffic (%d cars)" % town.size()): return
 	var start: Array = town.map(func(c: Car) -> Vector3: return c.global_position)
 	await _frames(180)
 	var moved := range(town.size()).filter(func(i: int) -> bool: return town[i].global_position.distance_to(start[i]) > 5.0).size()
 	if not _check(moved > town.size() / 2, "the host's traffic drives on the guest (%d of %d moved)" % [moved, town.size()]): return
 	# Traffic isn't for stealing here: the guest takes a parked car.
-	var parked: Array = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack"))
+	var parked: Array = main.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack") and not c.has_meta("armoured"))
 	var stolen := main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen"))
 	if not _check(stolen.is_empty(), "the stripped car isn't in the late joiner's world"): return
 	if not _check(main.view.lockpick == 2 and main.view.cash > 200, "the late joiner sees the host's money and skill"): return

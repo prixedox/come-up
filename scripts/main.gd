@@ -29,6 +29,8 @@ const WEAPON_NAMES := {
 	&"sokol": "Heavy pistol", &"shotgun": "Sawn-off shotgun", &"vosa": "Machine pistol", &"samopal": "Assault rifle",
 	&"bolt_rifle": "Hunting rifle", &"molotov": "Molotov", &"grenade": "Grenade",
 }
+## A getaway car counts when left this close to the garage.
+const GETAWAY_REACH := 15.0
 ## Holding up the corner shop: aim a gun at the till this long, within reach of the clerk.
 const HOLDUP_S := 5.0
 ## How close a townsperson must be to buy, and how many units they take.
@@ -68,6 +70,8 @@ var lanes: LaneGraph
 ## chases come with milestone 9's combat sync). Null in the greybox.
 var wanted: Wanted
 var dispatch: PoliceDispatch
+## The armoured van heist's van and its jobs; null in the greybox.
+var van_job: VanJob
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -149,8 +153,9 @@ func _ready() -> void:
 	seat.setup(player, camera, cars)
 	seat.entered.connect(_on_entered)
 	# E at a locked car picks the lock first; the seat only takes E once it's open.
-	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null
+	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null or _armoured_at_door()
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
+	seat.exited.connect(_check_getaway_car)
 	arsenal = Arsenal.new()
 	player.add_child(arsenal)
 	arsenal.setup(player, camera, crime_log)
@@ -164,6 +169,9 @@ func _ready() -> void:
 		add_child(population)
 		arsenal.noise.connect(population.hear)
 		_add_police(walk)
+		van_job = VanJob.new()
+		van_job.setup(self)
+		add_child(van_job)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Label.new()
@@ -188,6 +196,7 @@ func _ready() -> void:
 			_fill_slot(slot)
 		if population != null:
 			_add_traffic(lanes)
+			van_job.spawn()
 		view = _sim_view()
 		day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 	if DisplayServer.get_name() != "headless":
@@ -279,7 +288,9 @@ func _physics_process(delta: float) -> void:
 ## rent the garage, strip the nearest stolen car, or work the printer in the garage.
 func act() -> void:
 	var at := player.global_position
-	if _flat(at, places.fixer) <= Places.REACH:
+	if van_job != null and van_job.at_back_doors():
+		van_job.act()
+	elif _flat(at, places.fixer) <= Places.REACH:
 		if view.get("job_active", false):
 			_say("Fixer: %s" % view.job_brief)
 		else:
@@ -461,6 +472,25 @@ func _start_cook() -> void:
 		_cooking = CookMinigame.new(_rng.randi())
 
 
+## Whether the player stands at the money van's door: E there does nothing but say so.
+func _armoured_at_door() -> bool:
+	var v := van_job.van() if van_job != null else null
+	if v == null:
+		return false
+	for side: int in [Car.LEFT, Car.RIGHT]:
+		if _flat(player.global_position, v.door_point(side)) <= CarSeat.ENTER_REACH:
+			_say("Armoured doors, locked from inside. Stop it, then crack the back (F).")
+			return true
+	return false
+
+
+## Prep "getaway_car": a stolen car left by the garage while the van job wants one.
+func _check_getaway_car(car: Car) -> void:
+	if car.has_meta("stolen") and _flat(car.global_position, places.garage) <= GETAWAY_REACH \
+			and view.get("van_next_prep", "") == "getaway_car":
+		Net.request_op({op = "heist_prep", heist = "van", prep = "getaway_car"})
+
+
 ## A townsperson close enough to deal with, or null.
 func _buyer_near(at: Vector3) -> Pedestrian:
 	if population == null:
@@ -517,8 +547,8 @@ static func _describe(p: Dictionary) -> String:
 ## picked by this player, and (premium) not hacked. null when E can just open a door.
 func _locked_car_at_door() -> Car:
 	for car: Car in cars.get_children():
-		# A car in traffic has its driver's door open to a carjacker.
-		if car.has_meta("stolen") or car.has_meta("unlocked") or car.has_meta("traffic"):
+		# A car in traffic has its driver's door open to a carjacker; the money van is no car to take.
+		if car.has_meta("stolen") or car.has_meta("unlocked") or car.has_meta("traffic") or car.has_meta("armoured"):
 			continue
 		for side: int in [Car.LEFT, Car.RIGHT]:
 			if _flat(player.global_position, car.door_point(side)) <= CarSeat.ENTER_REACH:
@@ -707,6 +737,13 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "The car wash is yours. F here hands it dirty cash to wash: up to $%d a night comes out clean, less %d%%." % [config.front_capacity, config.front_fee_percent]})
 		"launder":
 			Net.tell(peer, {ev = "done", text = "Handed over $%d to wash tonight." % int(op.amount)})
+		"heist_prep":
+			var next := sim.next_prep(op.heist)
+			_emit({ev = "done", text = "Prep done: %s. %s" % [Heists.PREPS[op.prep].name,
+				"Next: %s." % Heists.PREPS[next].name if next != "" else "%s is ready: go when you are." % Heists.name_of(op.heist)]})
+		"heist_finish":
+			if op.heist == "van" and van_job != null and van_job.van() != null:
+				_emit({ev = "removed", car = VanJob.VAN})
 		"rent_flat":
 			Net.tell(peer, {ev = "done", text = "The flat is yours at $%d a day. F: plant, water, cut. G: what the bench can cook, H: cook it." % config.flat_rent_per_day})
 		"sell_drug":
@@ -971,7 +1008,8 @@ func snapshot() -> Dictionary:
 		list.append({name = String(car.name), kind = car.kind, seed = car.get_meta("seed"), slot = car.get_meta("slot"),
 			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
 			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned"),
-			traffic = car.has_meta("carjack"), driven_by_town = car.has_meta("traffic")})
+			traffic = car.has_meta("carjack"), driven_by_town = car.has_meta("traffic"), armoured = car.has_meta("armoured"),
+			stopped = car.has_meta("stopped")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -1090,6 +1128,7 @@ func _sim_view() -> Dictionary:
 		heist_blockers = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.heist_blocker(id)
 			return out, {}),
+		van_next_prep = sim.next_prep("van"),
 		has_flat = s.has_flat, stock = s.stock.duplicate(true), flat = {plants = s.plants.size(),
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
@@ -1191,6 +1230,9 @@ func apply_event(event: Dictionary) -> void:
 			var spec := WeaponSpecs.get_spec(StringName(event.weapon))
 			arsenal.give(StringName(event.weapon), spec.get("pickup_ammo", 0))
 			_say("Dealer: a box for the %s." % WEAPON_NAMES[StringName(event.weapon)])
+		"van_stopped":
+			if van_job != null:
+				van_job.stopped()
 		"chase":
 			if wanted != null:
 				wanted.report(Wanted.Crime.CARJACK)
@@ -1281,6 +1323,10 @@ func _spawn_car(entry: Dictionary) -> void:
 		car.set_meta("revinned", true)
 	if entry.get("traffic", false):
 		car.set_meta("carjack", true)
+	if entry.get("armoured", false):
+		car.set_meta("armoured", true)
+	if entry.get("stopped", false):
+		car.set_meta("stopped", true)
 	cars.add_child(car)
 	car.global_transform = entry.xform
 	if entry.get("driven_by_town", false) and not Net.is_host_or_offline():

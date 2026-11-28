@@ -17,7 +17,7 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
 | 9 | [Weapons and combat](plans/9-full-game.md) | Buy, carry and use 8+ weapons; police and townspeople react | In progress: dealer, arsenal, death done; co-op hits, modern kinds left |
 | 10 | [Drugs racket](plans/9-full-game.md) | Grow and cook three products, sell on the street and through dealers | Mostly done: flat, grow, cook, street deals, corner dealers, undercover cops, stash raids. Left: demand by neighbourhood, rival dealers (with 15) |
-| 11 | [Heists](plans/9-full-game.md) | Six heist types with preps and finales, solo or co-op | Not started |
+| 11 | [Heists](plans/9-full-game.md) | Six heist types with preps and finales, solo or co-op | In progress: framework, corner shop holdup, armoured van done; 11.4-11.8 later in the order |
 | 12 | [People, cars, weapons](plans/9-full-game.md) | Full, varied streets | Not started |
 | 13 | [More districts](plans/9-full-game.md) | Three joined districts with streaming | Not started |
 | 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | Not started |

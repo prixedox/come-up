@@ -409,7 +409,7 @@ func test_the_game_starts_in_the_district_with_townspeople_walking() -> void:
 	add_child_autofree(m)
 	await wait_physics_frames(2)
 	assert_not_null(m.get_node_or_null("District"))
-	assert_eq(m.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack")).size(), m.places.slots.size(),
+	assert_eq(m.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack") and not c.has_meta("armoured")).size(), m.places.slots.size(),
 		"a car at every kerb slot")
 	assert_eq(m.population.traffic.size(), Main.TRAFFIC, "light traffic on the lanes")
 	var start: Array = m.population.pedestrians.map(func(p: Node3D) -> Vector3: return p.global_position)
@@ -450,7 +450,7 @@ func test_traffic_drives_the_district_and_a_carjack_needs_no_lock_but_is_seen() 
 	m.save_path = SAVE
 	add_child_autofree(m)
 	await wait_physics_frames(2)
-	var traffic: Array = m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("traffic"))
+	var traffic: Array = m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
 	assert_eq(traffic.size(), Main.TRAFFIC)
 	var start: Array = traffic.map(func(c: Car) -> Vector3: return c.global_position)
 	await wait_physics_frames(600)
@@ -514,6 +514,9 @@ func test_a_chase_sends_police_and_busted_costs_cash() -> void:
 
 func test_a_worker_hired_at_the_fixer_brings_stolen_cars_to_the_garage() -> void:
 	main.sim.state.layer_won = true
+	# Where the car turns up, not whether the worker gets caught (unit-tested on its own).
+	main.config.caught_percent = 0
+	main.config.caught_per_record = 0
 	main.sim.state.dirty_cash = 5000
 	main.sim._new_candidates()
 	main._emit({ev = "view", view = main._sim_view()})
@@ -631,3 +634,43 @@ func test_holding_up_the_corner_shop_at_gunpoint_empties_the_till() -> void:
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "heist_finish", heist = "store", clean = 1.0}, 1)
 	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.store.take_min)
+
+
+func test_the_money_van_is_tailed_stopped_and_cracked() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var van: Car = m.van_job.van()
+	assert_not_null(van, "the van drives the district")
+	assert_true(van.has_meta("traffic") and van.has_meta("armoured"))
+	m.player.global_position = van.door_point(Car.LEFT)
+	assert_true(m._armoured_at_door(), "no getting in")
+	# Tailing: too close is spotted, at a distance it counts.
+	m._emit({ev = "view", view = m._sim_view()})
+	assert_eq(m.view.van_next_prep, "van_route")
+	m.player.global_position = van.global_position + Vector3(VanJob.TAIL_NEAR + 10.0, 0, 0)
+	m.van_job._tail(van, VanJob.TAIL_S / 2.0)
+	assert_almost_eq(m.van_job.tail_s, VanJob.TAIL_S / 2.0, 0.01)
+	m.player.global_position = van.global_position + Vector3(2.0, 0, 0)
+	m.van_job._tail(van, VanJob.SPOTTED_S)
+	assert_eq(m.van_job.tail_s, 0.0, "made")
+	# Preps done (what the jobs ask for; Net hands ops to the scene's Main, which in a test is not `m`).
+	m.sim.state.weapons.append("pistol")
+	m.host_op({op = "heist_prep", heist = "van", prep = "van_route"}, 1)
+	m.host_op({op = "heist_prep", heist = "van", prep = "getaway_car"}, 1)
+	assert_eq(m.view.heist_blockers.van, "")
+	van.damage.health = VanJob.STOP_HEALTH - 1.0
+	await wait_physics_frames(2)
+	assert_true(van.has_meta("stopped"))
+	assert_false(van.has_meta("traffic"))
+	m.player.global_position = VanJob._back_of(van)
+	assert_true(m.van_job.at_back_doors())
+	m.act()
+	assert_eq(m.van_job.crack_s, VanJob.CRACK_S)
+	var cash := m.sim.state.dirty_cash
+	m.host_op({op = "heist_finish", heist = "van", clean = 1.0}, 1)
+	assert_gte(m.sim.state.dirty_cash - cash, Heists.LIST.van.take_min)
+	await wait_physics_frames(2)
+	assert_null(m.van_job.van(), "the emptied van is gone")
