@@ -10,8 +10,8 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Done |
 | 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | Done |
 | 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Done, but witnesses and chases land with milestone 4 (plan 3) |
-| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | In progress |
-| 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Not started |
+| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Done but 4.8 perf (walkers, with the engine session) |
+| 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Done (bodies for workers and the 1.5× balance open) |
 | 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Not started |
 | 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
 | 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
@@ -111,13 +111,13 @@ Fixer (tutorial)
 
 ## 5. Early Operator
 
-- [ ] Crew data: skill, loyalty, greed, nerve, record
-- [ ] Hire the first worker ($100/day + cut) to steal or strip at ~60% of the player's rate
-- [ ] Worker events: caught, steals from you, wants a raise
-- [ ] Clean vs dirty cash in the sim and HUD
-- [ ] First front (car wash or laundromat) with a daily laundering capacity
-- [ ] Hustler → Operator handover moment (layer change is the pitch)
-- [ ] Balance: player doing a job personally always earns more (pillar 1)
+- [x] Crew data: skill, loyalty, greed, nerve, record (`Crew`, save v9)
+- [x] Hire the first worker ($100/day) to steal, strip or print at 30-60% of the player's pace by skill (C/H at the fixer). Not yet: workers as bodies in the world, a cut
+- [x] Worker events: caught (bail or they talk), skims, wants a raise, walks out
+- [x] Clean vs dirty cash in the sim and HUD; clean money buys more worker slots
+- [x] First front: the car wash, $1,500 a night at 15% (save v10). Not yet: washing cars by hand for extra capacity
+- [x] Hustler → Operator handover: the win screen sends the player to the fixer and the car wash
+- [x] Balance: player doing a job personally always earns more (pillar 1). FAIL on player + 2 workers ≥ 1.5× solo (0.8×): heat brakes it, open question in ECONOMY.md
 
 ## 6. Vertical slice playtest
 
