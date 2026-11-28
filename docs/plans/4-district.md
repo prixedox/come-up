@@ -67,6 +67,10 @@ pedestrians, and the Hustler places (fence, shark, garage, motel, fixer) at real
   Only the 32 townspeople cost something every round (10-55 ms). Redo the measurements on an idle machine before
   changing anything. Likely steps: fewer townspeople (`Population.spawn(..., pedestrians)`), and apply
   `GraphicsQuality` from `Settings` (Come Up doesn't do this yet; it needs a settings screen to choose the level).
+- 2026-11-28, `tools/perf_probe.gd` (windowed, one run with A/B cases; load 4-5): HIGH 102-113 ms,
+  MEDIUM 66-98, LOW 39-59 (~650 draw calls). At LOW without townspeople 17 ms, shown but frozen 20-22,
+  16 walking 43. Walkers cost ~1.3 ms each per frame windowed (vs 35 us headless): reported to the engine
+  session. Come Up now applies GraphicsQuality from `user://settings.cfg` (Settings), F8 cycles it.
 - Profile with 4 players, rain, night. Watch body animation (see the gait-clip cache bug, 2026-11-23),
   car count, shadow casters.
 

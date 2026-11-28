@@ -22,7 +22,9 @@ const PEOPLE: Array[PackedScene] = [
 
 ## Come Up's own keys beside the engine's: act (F) does what the place offers, second (R) its
 ## other offer (push the fence, buy from the fixer).
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R, &"quality": KEY_F8}
+## The player's settings (graphics quality for now), kept between games.
+const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
 const HACK_S := 8.0
 ## How far a townsperson notices a car being broken into, and where their eyes are.
@@ -82,6 +84,9 @@ var _picking: LockPick
 var _picking_car := ""
 ## Sun, sky and night lights, set from the simulation's clock.
 var day_cycle: DayCycle
+var settings := Settings.new()
+var environment: Environment
+var sun: DirectionalLight3D
 var overlay: CanvasLayer
 var _view_s := 0.0
 var _message := ""
@@ -163,6 +168,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if captured else Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("act") and seat.car == null:
 		act()
+	elif event.is_action_pressed("quality"):
+		cycle_quality()
 	elif event.is_action_pressed("second") and seat.car == null:
 		second_action()
 	elif event.is_action_pressed("use") and seat.car == null and _locked_car_at_door() != null:
@@ -1128,6 +1135,7 @@ func _add_environment() -> void:
 	sky_mat.ground_horizon_color = Color("c4c8c8")
 	sky_mat.ground_bottom_color = Color("8c8a84")
 	var env := Environment.new()
+	environment = env
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.sky_material = sky_mat
@@ -1152,7 +1160,7 @@ func _add_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 35, 0)
 	sun.light_color = Color("fff1dc")
 	sun.light_energy = 1.0
@@ -1163,6 +1171,21 @@ func _add_environment() -> void:
 	day_cycle = DayCycle.new()
 	add_child(day_cycle)
 	day_cycle.setup(GameClock.new(config.start_minute), env, sun)
+	# A missing file is a first start; an unreadable one keeps the defaults and says why.
+	if FileAccess.file_exists(SETTINGS_PATH) and settings.load(SETTINGS_PATH) != OK:
+		push_error("Main: could not read %s, using default settings" % SETTINGS_PATH)
+	for problem in settings.problems:
+		push_warning("Main: %s" % problem)
+	GraphicsQuality.apply(settings.quality, get_viewport(), env, sun)
+
+
+## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.
+func cycle_quality() -> void:
+	settings.quality = (settings.quality + 1) % Settings.Quality.size() as Settings.Quality
+	GraphicsQuality.apply(settings.quality, get_viewport(), environment, sun)
+	if settings.save(SETTINGS_PATH) != OK:
+		push_error("Main: could not save %s" % SETTINGS_PATH)
+	_say("Graphics: %s (F8 to change)" % Settings.Quality.keys()[settings.quality])
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
