@@ -10,17 +10,17 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 1 | [Finish the prototype](plans/1-prototype.md) | Greybox loop playable by 2 people over the network, felt by hand | Done |
 | 2 | [Hustler, playable start to end](plans/2-hustler.md) | 0–5 h: from the debt to a paid-off shark, garage and printer | Done |
 | 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Done, but witnesses and chases land with milestone 4 (plan 3) |
-| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Done but 4.8 perf (walkers, with the engine session) |
+| 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Done; 4.8 perf: LOW at 31 ms under load after the engine's fixes and CarSleeper, 30 fps target not yet held |
 | 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Done (bodies for workers and the 1.5× balance open) |
 | 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Ready to run: builds, kit and log done; the playtests need testers |
-| 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
+| 7 | [Look and feel](plans/7-look-and-feel.md) | Realistic look (with 14), audio, UI that isn't a debug label | Mostly done: HUD, prompts, phone, menu and settings, sounds, ambience, music, weather. Left: printer and cook loops, the look (14.1) |
 | 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
-| 9 | [Weapons and combat](plans/9-full-game.md) | Buy, carry and use 8+ weapons; police and townspeople react | In progress: dealer, arsenal, death done; co-op hits, modern kinds left |
+| 9 | [Weapons and combat](plans/9-full-game.md) | Buy, carry and use 8+ weapons; police and townspeople react | Mostly done: dealer, arsenal, death, 18 weapons with English names. Left: co-op hits (9.5), armour, own meshes |
 | 10 | [Drugs racket](plans/9-full-game.md) | Grow and cook three products, sell on the street and through dealers | Mostly done: flat, grow, cook, street deals, corner dealers, undercover cops, stash raids. Left: demand by neighbourhood, rival dealers (with 15) |
-| 11 | [Heists](plans/9-full-game.md) | Six heist types with preps and finales, solo or co-op | In progress: framework, corner shop holdup, armoured van done; 11.4-11.8 later in the order |
-| 12 | [People, cars, weapons](plans/9-full-game.md) | Full, varied streets | Not started |
+| 11 | [Heists](plans/9-full-game.md) | Six heist types with preps and finales, solo or co-op | Done for the first district: shop holdup, armoured van, jeweller, warehouse shipment, club counting room, bank, crew on heists. Interiors (14.4), downtown bank (13) later |
+| 12 | [People, cars, weapons](plans/9-full-game.md) | Full, varied streets | In progress: 16 people models, 12 car kinds, traffic. Left: 20+ people, bikes and buses (engine) |
 | 13 | [More districts](plans/9-full-game.md) | Three joined districts with streaming | Not started |
-| 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | Not started |
+| 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | In progress: weather, clouds, wet roads, settings screen done. Left: textures and markings (engine), interiors |
 | 15 | Operator and Boss layers | DESIGN.md phases 3–4 (after milestone 5) | Not started |
 | 16 | [Missions and story](plans/9-full-game.md) | Contacts with mission chains that unlock rackets | Not started |
 | 17 | [Release polish](plans/9-full-game.md) | Menus, slots, controller, Steam, exports | Not started |
