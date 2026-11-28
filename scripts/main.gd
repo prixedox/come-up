@@ -271,6 +271,8 @@ func _ready() -> void:
 			var key := InputEventKey.new()
 			key.physical_keycode = GAME_KEYS[action]
 			InputMap.action_add_event(action, key)
+	for action in Pad.bind():
+		push_warning("Main: no action %s to give the controller" % action)
 	if Net.is_host_or_offline():
 		_rng.seed = Time.get_ticks_usec()
 		sim = HustlerSim.new(config, _load_or_new_game())

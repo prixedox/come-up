@@ -20,3 +20,5 @@ a controller, audio for everything, Steam, exports, playtests.
   Join with an address, Quit. Slot 1 is `user://save.json`; settings stay one file for every slot. The command line
   still goes straight into the game. `tools/title_shot.gd` screenshots the menu. Not yet: deleting a slot, a
   settings button on the title (Esc in the game has them), a backdrop.
+- 17.3 first pass: `Pad` gives every action a controller button or axis (left stick, triggers, face buttons,
+  shoulders, d-pad, Back, Start). Right-stick look asked of the engine.

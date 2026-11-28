@@ -24,6 +24,7 @@ what confuses you is exactly what we want to hear.
 | 1-6, wheel, left / right mouse, R | Pick a weapon, fire, aim, reload |
 | Tab | Phone: your messages, the fixer's job, Ruth's and Kovac's missions once they call, and each heist's state |
 | F8 | Graphics quality: LOW, MEDIUM, HIGH |
+| Controller | Left stick moves, triggers aim and fire, A jump, X act (F), B second (G), Y get in or out (E), shoulders weapons, d-pad reload / radio / crew / hire, Back phone, Start menu. Looking with the right stick isn't in yet: use the mouse |
 | Esc | Menu: settings (mouse, volume, music, fullscreen, graphics), save and quit |
 
 ## What to try
