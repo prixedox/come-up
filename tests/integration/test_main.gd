@@ -923,3 +923,28 @@ func test_dorn_hands_out_a_crate_at_the_docks_and_it_is_handed_over_at_its_drop(
 	main.host_op({op = "contraband_drop"}, 1)
 	assert_gt(main.sim.state.dirty_cash, cash)
 	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("crate handed over")))
+
+
+func test_raiders_wait_at_the_flat_and_beating_them_ends_the_raid() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	m.sim.state.has_flat = true
+	m.sim.state.raid = {rival = "varga", target = "flat", due = m.sim.state.minute + Empire.RAID_MINUTES}
+	m._emit({ev = "view", view = m._sim_view()})
+	assert_true(m.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Raid:")))
+	m.player.global_position = m.places.flat
+	m.raid_job._physics_process(0.1)
+	var raiders := m.raid_job.raiders()
+	assert_eq(raiders.size(), RaidJob.RAIDERS)
+	assert_true(raiders.all(func(g: Pedestrian) -> bool: return g.is_armed() and g.is_fighting()))
+	for g: Pedestrian in raiders:
+		g.take_damage(1000.0, m.player)
+	var cash := m.sim.state.dirty_cash
+	m.host_op({op = "raid_beaten"}, 1)
+	assert_gt(m.sim.state.dirty_cash, cash)
+	m._emit({ev = "view", view = m._sim_view()})
+	m.raid_job._physics_process(0.1)
+	assert_true(m.raid_job.raiders().is_empty(), "the raid's over")

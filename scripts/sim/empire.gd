@@ -8,6 +8,13 @@ extends RefCounted
 ## state.officials: {official id: paid until day}
 ## state.market: {product: {mult: float, until: day}}
 
+## state.raid: {rival, target: "flat" or "garage", due: minute} while a rival's men are on their way.
+
+## A raid comes within this many minutes of the morning it's sent; beaten, it calms the rival and pays what the
+## raiders carried.
+const RAID_MINUTES := 240
+const RAID_BEATEN_CALM := 20
+const RAID_POCKETS := Vector2i(200, 700)
 ## Control at which the crew holds a district.
 const HOLD := 60
 const RIVALS := {
@@ -201,8 +208,40 @@ static func _rival_turn(sim: HustlerSim, rival: String) -> void:
 		r.anger = mini(100, r.anger + 5)
 
 
-## A rival's hit: product burnt if there is any, else a cut of the dirty cash.
+## A rival's hit: men sent to the flat (else the garage) for RAID_MINUTES; met and put down there they
+## take nothing (raid_beaten), else, or with nowhere to raid, the loss lands at once.
 static func _hit(sim: HustlerSim, rival: String) -> void:
+	var target := "flat" if sim.state.has_flat else "garage" if sim.state.has_garage else ""
+	if target == "" or not sim.state.raid.is_empty():
+		_loot(sim, rival)
+		return
+	sim.state.raid = {rival = rival, target = target, due = sim.state.minute + RAID_MINUTES}
+	sim.events.append({ev = "raid_coming", rival = rival, target = target, due = sim.state.raid.due})
+
+
+## Called each minute: a raid nobody met takes its loot.
+static func raid_clock(sim: HustlerSim) -> void:
+	if not sim.state.raid.is_empty() and sim.state.minute > sim.state.raid.due:
+		var rival: String = sim.state.raid.rival
+		sim.state.raid = {}
+		_loot(sim, rival)
+
+
+## The raiders put down: their pockets, and their crew's nerve.
+static func raid_beaten(sim: HustlerSim) -> String:
+	if sim.state.raid.is_empty():
+		return "Nobody's raiding you."
+	var r: Dictionary = sim.state.rivals[sim.state.raid.rival]
+	r.anger = maxi(0, r.anger - RAID_BEATEN_CALM)
+	var take := sim._roll(RAID_POCKETS.x, RAID_POCKETS.y)
+	sim._earn("territory", take)
+	sim.events.append({ev = "raid_beaten", rival = sim.state.raid.rival, take = take})
+	sim.state.raid = {}
+	return ""
+
+
+## Product burnt if there is any, else a cut of the dirty cash.
+static func _loot(sim: HustlerSim, rival: String) -> void:
 	if not sim.state.stock.is_empty():
 		var product: String = sim.state.stock.keys()[0]
 		var lot: Dictionary = sim.state.stock[product]

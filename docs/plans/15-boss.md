@@ -43,5 +43,8 @@ lieutenants and buys the people who could stop it. The player still goes into th
 - Rivals in the world, first pass: two armed guards at each front (FrontGuards). A gun drawn near them, or a
   rival at anger 70+, starts the fight; a shakedown needs them down; new ones come 3 minutes after the player
   leaves. Each player's guards are their own (co-op hits with 9.5).
-- Not yet: attacks on the crew you can fight (raids on the flat or garage), corner dealers per district, truce offers
+- Raids you can fight: an angry rival now sends three armed men to the flat (else the garage) for four hours
+  instead of hitting at once; the phone says where and by when. Met there and put down, they pay $200-700 off
+  their bodies and calm the rival by 20; nobody home by then, they burn stock or rob cash as before. Save v18.
+- Not yet: corner dealers per district, truce offers
   the rival makes, the economy pass in ECONOMY.md.

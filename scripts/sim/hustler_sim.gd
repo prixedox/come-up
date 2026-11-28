@@ -55,6 +55,7 @@ func advance(minutes: int) -> void:
 			state.package_due = -1
 			events.append({ev = "job_failed", title = current_job().title})
 		_contraband_clock()
+		Empire.raid_clock(self)
 		for person in state.crew:
 			_work(person)
 		if not state.cook.is_empty() and state.minute >= state.cook.ready_at:

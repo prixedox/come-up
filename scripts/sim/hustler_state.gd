@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 17
+const VERSION := 18
 
 var version := VERSION
 var minute := 0
@@ -39,6 +39,8 @@ var officials := {}
 var market := {}
 ## Dorn's crate on its way: {to: drop index, due: minute, value: $}, or {}.
 var contraband := {}
+## A rival's men on their way: {rival, target: "flat"|"garage", due: minute}, or {}.
+var raid := {}
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -125,6 +127,7 @@ func to_dict() -> Dictionary:
 		stock = stock.duplicate(true), cooks_done = cooks_done, heists = heists.duplicate(true),
 		story = story.duplicate(true), territory = territory.duplicate(true), rivals = rivals.duplicate(true),
 		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
+		raid = raid.duplicate(),
 	}
 
 
@@ -173,6 +176,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 16:
 		# Versions 1-16 had no smuggling.
 		d.merge({contraband = {}})
+	if int(version) <= 17:
+		# Versions 1-17 had no raids.
+		d.merge({raid = {}})
 	if int(version) <= 12:
 		# Versions 1-12 had no dealing skill: everyone starts average at it.
 		for key: String in ["crew", "candidates"]:
@@ -297,6 +303,13 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		return null
 	if not crate.is_empty():
 		s.contraband = {to = int(crate.to), due = int(crate.due), value = int(crate.value)}
+	var raid: Variant = d.get("raid")
+	if not (raid is Dictionary and (raid.is_empty() or (raid.get("rival") in Empire.RIVALS
+			and raid.get("target") in ["flat", "garage"] and _numbers(raid, ["due"])))):
+		push_error("HustlerState: save field raid is %s, expected {} or {rival, target, due}" % str(raid))
+		return null
+	if not raid.is_empty():
+		s.raid = {rival = String(raid.rival), target = String(raid.target), due = int(raid.due)}
 	if not d.get("story") is Dictionary:
 		push_error("HustlerState: save field story is %s, expected a dictionary" % str(d.get("story")))
 		return null

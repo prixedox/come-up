@@ -89,6 +89,7 @@ var bank_job: BankJob
 var boss_desk: BossDesk
 ## Armed men at the rivals' fronts; null in the greybox (no walk graph).
 var front_guards: FrontGuards
+var raid_job: RaidJob
 var work_sounds: WorkSounds
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
@@ -247,6 +248,9 @@ func _ready() -> void:
 		front_guards = FrontGuards.new()
 		add_child(front_guards)
 		front_guards.setup(self, walk)
+		raid_job = RaidJob.new()
+		add_child(raid_job)
+		raid_job.setup(self, walk)
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -1077,6 +1081,11 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
 			"protection", "district_taken", "shaken_down", "betrayed", "rival_hit", "market", "police_operation":
 				_emit({ev = "done", text = boss_desk.news(e)})
+			"raid_coming":
+				_emit({ev = "done", text = "Word is %s are sending men to your %s. Be there before %s, or they take what they find." % [
+					Empire.RIVALS[e.rival].name, e.target, _clock(e.due)]})
+			"raid_beaten":
+				_emit({ev = "done", text = "The raid's broken: $%d off them, and %s think twice now." % [e.take, Empire.RIVALS[e.rival].name]})
 			"contraband_paid":
 				_emit({ev = "done", text = "Dorn's crate handed over: $%d." % e.value})
 			"contraband_seized":
@@ -1386,7 +1395,7 @@ func _sim_view() -> Dictionary:
 			var t: Dictionary = s.territory[d]
 			out[d] = {crew = t.crew, rival = t.rival, lieutenant_name = sim.crew_member(t.lieutenant).get("name", "") if t.lieutenant >= 0 else ""}
 			return out, {}),
-		officials = s.officials.duplicate(), contraband = s.contraband.duplicate(),
+		officials = s.officials.duplicate(), contraband = s.contraband.duplicate(), raid = s.raid.duplicate(),
 		rival_anger = s.rivals.keys().reduce(func(out: Dictionary, r: String) -> Dictionary:
 			out[r] = s.rivals[r].anger
 			return out, {}),
@@ -1720,6 +1729,9 @@ func phone_jobs() -> Array[String]:
 		jobs.append("Fixer: %s. %s" % [view.job_title, view.job_brief])
 	else:
 		jobs.append("Fixer: has work for you (F at the fixer).")
+	var raid: Dictionary = view.get("raid", {})
+	if not raid.is_empty():
+		jobs.append("Raid: %s on your %s by %s." % [Empire.RIVALS[raid.rival].name.capitalize(), raid.target, _clock(raid.due)])
 	var crate: Dictionary = view.get("contraband", {})
 	if not crate.is_empty():
 		jobs.append("Dorn: crate for drop %d by %s." % [crate.to % places.drops.size() + 1, _clock(crate.due)])

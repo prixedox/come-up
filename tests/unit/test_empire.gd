@@ -121,3 +121,39 @@ func test_the_boss_layer_survives_a_save_and_old_saves_start_it_fresh() -> void:
 	bad.territory.old_town.crew = 95
 	assert_null(HustlerState.from_dict(bad))
 	assert_push_error("malformed district")
+
+
+func test_an_angry_rival_raids_the_flat_and_is_beaten_there_or_takes_its_loot_when_due() -> void:
+	var sim := _sim()
+	sim.state.has_flat = true
+	sim.state.rivals.varga.anger = 100
+	sim.state.rivals.kings.truce_until = 99
+	_night(sim)
+	assert_eq(sim.state.raid.get("target"), "flat")
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "raid_coming"))
+	var cash := sim.state.dirty_cash
+	assert_eq(HustlerOps.apply(sim, {op = "raid_beaten"}, {}), "")
+	assert_gt(sim.state.dirty_cash, cash, "their pockets")
+	assert_eq(sim.state.raid, {})
+	assert_ne(HustlerOps.apply(sim, {op = "raid_beaten"}, {}), "", "beaten once")
+	sim.state.rivals.varga.anger = 100
+	_night(sim)
+	cash = sim.state.dirty_cash
+	sim.advance(Empire.RAID_MINUTES + 1)
+	assert_eq(sim.state.raid, {})
+	assert_lt(sim.state.dirty_cash, cash, "nobody home: they robbed the place")
+
+
+func test_a_raid_on_the_way_survives_a_save_and_an_old_save_has_none() -> void:
+	var sim := _sim()
+	sim.state.raid = {rival = "kings", target = "garage", due = 700}
+	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
+	assert_eq(copy.raid, {rival = "kings", target = "garage", due = 700})
+	var old := sim.state.to_dict()
+	old.version = 17
+	old.erase("raid")
+	assert_eq(HustlerState.from_dict(old).raid, {})
+	var bad := sim.state.to_dict()
+	bad.raid = {rival = "nobody", target = "flat", due = 1}
+	assert_null(HustlerState.from_dict(bad))
+	assert_push_error("raid")
