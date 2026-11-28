@@ -14,7 +14,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug",
 ]
 
 
@@ -111,6 +111,23 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.buy_weapon(op.weapon) if name == "buy_weapon" else sim.buy_ammo(op.weapon)
 		"hospital":
 			return sim.hospital()
+		"rent_flat":
+			return sim.rent_flat()
+		"plant":
+			return sim.plant()
+		"water":
+			return sim.water()
+		"harvest":
+			return sim.harvest()
+		"cook":
+			if not (op.get("product") is String and (op.get("quality") is float or op.get("quality") is int)
+					and op.quality >= 0.0 and op.quality <= 1.0):
+				return "cook needs a product and a quality 0..1, got %s / %s" % [str(op.get("product")), str(op.get("quality"))]
+			return sim.start_cook(op.product, float(op.quality))
+		"sell_drug":
+			if not (op.get("product") is String and (op.get("units") is int or op.get("units") is float)):
+				return "sell_drug needs a product and units, got %s / %s" % [str(op.get("product")), str(op.get("units"))]
+			return sim.sell_drug(op.product, int(op.units))
 		"bail", "give_raise":
 			if not (op.get("crew") is int or op.get("crew") is float):
 				return "%s needs a crew id, got %s" % [name, str(op.get("crew"))]

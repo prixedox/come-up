@@ -18,7 +18,8 @@ var state: HustlerState
 ## {ev: "candidates"} (the fixer has new people), {ev: "crew_stole", id, crew} (a worker brought a
 ## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "crew_arrested", crew, bail},
 ## {ev: "crew_talked", crew}, {ev: "crew_skimmed", crew, what, amount}, {ev: "crew_raise", crew, amount},
-## {ev: "crew_quit", crew}, {ev: "hospital", bill}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## {ev: "crew_quit", crew}, {ev: "hospital", bill}, {ev: "cooked", product, units, quality},
+## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -55,6 +56,11 @@ func advance(minutes: int) -> void:
 			events.append({ev = "job_failed", title = current_job().title})
 		for person in state.crew:
 			_work(person)
+		if not state.cook.is_empty() and state.minute >= state.cook.ready_at:
+			_finish_cook()
+		for plant in state.plants:
+			if state.minute > plant.dry_at:
+				plant.quality = maxf(0.0, plant.quality - config.drought_per_minute)
 		for car in state.stolen_cars.duplicate():
 			if car.working_until >= 0 and state.minute >= car.working_until:
 				if car.work == "revin":
@@ -456,6 +462,12 @@ func _start_new_day() -> void:
 		state.has_motel_room = _try_pay(config.motel_rent_per_day)
 		if not state.has_motel_room:
 			events.append({ev = "rent_unpaid", what = "motel room"})
+	if state.has_flat:
+		state.has_flat = _try_pay(config.flat_rent_per_day)
+		if not state.has_flat:
+			state.plants.clear()
+			state.cook = {}
+			events.append({ev = "rent_unpaid", what = "flat (the plants and the bench are gone)"})
 	if state.has_garage:
 		state.has_garage = _try_pay(config.garage_rent_per_day)
 		if not state.has_garage:
@@ -717,6 +729,105 @@ func _skim(person: Dictionary) -> void:
 		var cash := clampi(state.dirty_cash * config.skim_share / 100, 1, config.skim_max)
 		state.dirty_cash -= cash
 		events.append({ev = "crew_skimmed", crew = person.id, what = "cash", amount = cash})
+
+
+## --- Drugs (milestone 10) -------------------------------------------------------------
+
+func rent_flat() -> String:
+	if state.has_flat:
+		return "The flat is already yours."
+	if not _try_pay(config.flat_rent_per_day):
+		return "The flat is $%d a day, the first up front." % config.flat_rent_per_day
+	state.has_flat = true
+	return ""
+
+
+func plant() -> String:
+	if not state.has_flat:
+		return "Rent the flat first."
+	if state.plants.size() >= config.grow_slots:
+		return "The flat holds %d plants." % config.grow_slots
+	if not _try_pay(config.seed_price):
+		return "Seeds are $%d." % config.seed_price
+	state.plants.append({planted = state.minute, dry_at = state.minute + config.water_minutes, quality = 1.0})
+	return ""
+
+
+## Waters every plant: they stay healthy for water_minutes more.
+func water() -> String:
+	if state.plants.is_empty():
+		return "Nothing planted."
+	for p in state.plants:
+		p.dry_at = state.minute + config.water_minutes
+	return ""
+
+
+## Cuts every grown plant: Moss in hand, as many units as the plant's health allows.
+func harvest() -> String:
+	var ripe := state.plants.filter(func(p: Dictionary) -> bool: return state.minute - p.planted >= config.grow_minutes)
+	if ripe.is_empty():
+		return "Nothing's ready to cut."
+	for p in ripe:
+		state.plants.erase(p)
+		_add_stock("moss", maxi(1, roundi(Drugs.PRODUCTS.moss.units * p.quality)), p.quality)
+	return ""
+
+
+## Starts cooking `product` at `quality` (0..1, from the bench's minigame).
+func start_cook(product: String, quality: float) -> String:
+	if not product in Drugs.PRODUCTS or Drugs.PRODUCTS[product].grown:
+		return "Nothing to cook by that name."
+	if quality < 0.0 or quality > 1.0:
+		push_error("HustlerSim.start_cook: quality %s is outside 0..1." % quality)
+		return "Invalid quality."
+	var spec: Dictionary = Drugs.PRODUCTS[product]
+	if state.cooks_done < spec.unlock_cooks:
+		return "%s takes practice: %d more cooks first." % [spec.name, spec.unlock_cooks - state.cooks_done]
+	if not state.has_flat:
+		return "Rent the flat first."
+	if not state.cook.is_empty():
+		return "The bench is busy."
+	if not _try_pay(spec.ingredients):
+		return "The ingredients cost $%d." % spec.ingredients
+	state.cook = {product = product, ready_at = state.minute + spec.cook_minutes, quality = quality}
+	return ""
+
+
+func _finish_cook() -> void:
+	var c := state.cook
+	state.cook = {}
+	var units := maxi(1, roundi(Drugs.PRODUCTS[c.product].units * (0.5 + c.quality / 2.0)))
+	_add_stock(c.product, units, c.quality)
+	state.cooks_done += 1
+	events.append({ev = "cooked", product = c.product, units = units, quality = c.quality})
+
+
+## Adds to what's in hand, the quality averaged by units.
+func _add_stock(product: String, units: int, quality: float) -> void:
+	var lot: Dictionary = state.stock.get(product, {units = 0, quality = 0.0})
+	lot.quality = (lot.quality * lot.units + quality * units) / (lot.units + units)
+	lot.units += units
+	state.stock[product] = lot
+
+
+## Sells `units` of `product` to a townsperson. Past undercover_heat a buyer may be a cop: then the
+## units are taken and it ends as a bust.
+func sell_drug(product: String, units: int) -> String:
+	var lot: Dictionary = state.stock.get(product, {})
+	if lot.is_empty() or lot.units < units or units <= 0:
+		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
+	lot.units -= units
+	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent:
+		var fine := state.dirty_cash * config.busted_fine_percent / 100
+		state.dirty_cash -= fine
+		_add_heat(config.heat_busted)
+		events.append({ev = "undercover", product = product, units = units, fine = fine})
+		return ""
+	_earn("drugs", Drugs.unit_price(product, lot.quality) * units)
+	_add_heat(Drugs.PRODUCTS[product].heat * units)
+	if lot.units == 0:
+		state.stock.erase(product)
+	return ""
 
 
 ## Buys weapon `id` from the gun dealer; every player carries what the crew owns.

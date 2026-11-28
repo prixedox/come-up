@@ -127,6 +127,18 @@ var weapon_prices := {
 	"vosa": 4000, "samopal": 7000, "bolt_rifle": 5000, "molotov": 300, "grenade": 600,
 }
 var ammo_price := 100
+## The drug racket (milestone 10): a flat rented by the day holds grow_slots plants and the cook
+## bench. A plant costs seed_price, grows for grow_minutes and needs water every water_minutes;
+## each minute dry costs it drought_per_minute of its quality.
+var flat_rent_per_day := 120
+var grow_slots := 6
+var seed_price := 30
+var grow_minutes := real_minutes(30)
+var water_minutes := real_minutes(8)
+var drought_per_minute := 0.002
+## From this heat on, a buyer may be an undercover cop, undercover_percent of the deals.
+var undercover_heat := 25
+var undercover_percent := 8
 ## Killed: the hospital bill is this share of the dirty cash.
 var hospital_percent := 20
 ## From this heat on, a theft someone saw brings the police after the thief (a chase).
