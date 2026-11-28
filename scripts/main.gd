@@ -630,13 +630,13 @@ func _show_sim_events() -> void:
 			"candidates":
 				_emit({ev = "done", text = "Fixer: I know some people looking for work. Come by (C)."})
 			"crew_arrested":
-				_emit({ev = "done", text = "%s got picked up stealing a car. C: pay the $%d bail before they talk." % [sim.crew_member(e.crew).name, e.bail]})
+				_emit({ev = "done", text = "%s got picked up stealing a car. C: pay the $%d bail before they talk." % [sim.crew_member(e.crew).get("name", "A worker"), e.bail]})
 			"crew_talked":
 				_emit({ev = "done", text = "%s talked to the police and is gone. Heat is up." % e.name})
 			"crew_skimmed":
-				_emit({ev = "done", text = "Some %s went missing overnight ($%d). %s was the last one there." % [e.what, e.amount, sim.crew_member(e.crew).name]})
+				_emit({ev = "done", text = "Some %s went missing overnight ($%d). %s was the last one there." % [e.what, e.amount, sim.crew_member(e.crew).get("name", "A worker")]})
 			"crew_raise":
-				_emit({ev = "done", text = "%s wants $%d a day more. C: give it, or they'll sulk." % [sim.crew_member(e.crew).name, e.amount]})
+				_emit({ev = "done", text = "%s wants $%d a day more. C: give it, or they'll sulk." % [sim.crew_member(e.crew).get("name", "A worker"), e.amount]})
 			"crew_quit":
 				_emit({ev = "done", text = "%s has had enough of you and walked." % e.name})
 			"wage_unpaid":
