@@ -93,6 +93,22 @@ var worker_print_quality := 0.3
 var worker_print_quality_span := 0.4
 ## A worker not paid at midnight loses this much loyalty.
 var unpaid_loyalty := 0.1
+## A worker seen stealing is arrested this often (percent at no nerve; full nerve halves it, each past
+## arrest adds caught_per_record). Bail costs bail_price within bail_hours, or they talk: talk_heat.
+var caught_percent := 40
+var caught_per_record := 5
+var bail_price := 800
+var bail_hours := 24
+var talk_heat := 20
+## Each night a greedy, disloyal worker may skim: greed × (1 - loyalty) × skim_percent percent of
+## the time, taking skim_share percent of the parts in hand or the dirty cash.
+var skim_percent := 30
+var skim_share := 10
+## After this many days a worker asks for a raise of raise_amount; not given by the next night,
+## loyalty drops by refused_loyalty. A worker at no loyalty walks.
+var raise_after_days := 7
+var raise_amount := 50
+var refused_loyalty := 0.15
 ## The car wash as a front: bought with dirty cash at a premium, it washes up to front_capacity of
 ## dirty money a day into clean, keeping front_fee_percent. Available once the Hustler layer is won.
 var front_price := 5000

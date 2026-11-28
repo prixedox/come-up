@@ -84,6 +84,12 @@ func _worker(sim: HustlerSim, task: String, skill := 0.9) -> Dictionary:
 
 func test_a_worker_steals_at_most_sixty_percent_of_the_players_pace() -> void:
 	var sim := _won()
+	# Pace alone: eight real hours are twenty nights, of wages, raises and skimming tested below.
+	sim.config.caught_percent = 0
+	sim.config.caught_per_record = 0
+	sim.config.skim_percent = 0
+	sim.config.raise_after_days = 1000
+	sim.state.dirty_cash = 1000000
 	_worker(sim, "steal")
 	var hours := 8
 	sim.advance(HustlerConfig.real_minutes(60) * hours)
@@ -157,3 +163,70 @@ func test_clean_money_buys_room_for_another_worker() -> void:
 	assert_eq(sim.hire(0), "", "two workers now")
 	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
 	assert_eq(copy.crew_slots, 2, "kept in the save")
+
+
+func _night(sim: HustlerSim) -> void:
+	sim.advance(HustlerConfig.MINUTES_PER_DAY - sim.state.minute % HustlerConfig.MINUTES_PER_DAY)
+
+
+func test_a_worker_seen_stealing_may_be_arrested_and_talks_unless_bailed() -> void:
+	var sim := _won()
+	sim.config.witness_percent = 100
+	sim.config.caught_percent = 1000
+	var person := _worker(sim, "steal")
+	sim.advance(ceili(sim.config.player_steal_minutes / (sim.config.worker_pace * 0.9)) + 1)
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_arrested"))
+	assert_gte(person.jailed_until, 0)
+	assert_true(sim.state.stolen_cars.is_empty(), "no car out of it")
+	sim.state.dirty_cash = sim.config.bail_price
+	assert_eq(HustlerOps.apply(sim, {op = "bail", crew = person.id}, {}), "")
+	assert_eq(person.jailed_until, -1)
+	assert_ne(sim.bail(person.id), "", "already out")
+	# Inside again, and this time nobody pays.
+	person.task = "steal"
+	sim.events.clear()
+	sim.advance(ceili(sim.config.player_steal_minutes / (sim.config.worker_pace * 0.9)) + 1)
+	var heat := sim.state.heat
+	sim.advance(sim.config.bail_hours * 60 + 1)
+	assert_true(sim.state.crew.is_empty(), "they talked and they're gone")
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_talked"))
+	assert_gt(sim.state.heat, heat - 20, "talking brings heat (less the night's decay)")
+
+
+func test_a_worker_asks_for_a_raise_and_a_refusal_costs_loyalty() -> void:
+	var sim := _won()
+	sim.config.skim_percent = 0
+	sim.state.dirty_cash = 100000
+	sim.state.has_motel_room = false
+	var person := _worker(sim, "")
+	var loyalty: float = person.loyalty
+	for day in sim.config.raise_after_days:
+		_night(sim)
+	assert_true(person.raise_asked)
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_raise"))
+	_night(sim)
+	assert_almost_eq(person.loyalty, maxf(0.0, loyalty - sim.config.refused_loyalty), 0.001, "nobody answered")
+	for day in sim.config.raise_after_days - 1:
+		_night(sim)
+	assert_true(person.raise_asked)
+	var wage: int = person.wage
+	assert_eq(HustlerOps.apply(sim, {op = "give_raise", crew = person.id}, {}), "")
+	assert_eq(person.wage, wage + sim.config.raise_amount)
+
+
+func test_a_greedy_disloyal_worker_skims_and_one_with_no_loyalty_walks() -> void:
+	var sim := _won()
+	sim.config.skim_percent = 100
+	sim.state.has_motel_room = false
+	sim.state.dirty_cash = 10000
+	sim.state.parts_value = 1000
+	var person := _worker(sim, "")
+	person.greed = 1.0
+	person.loyalty = 0.05
+	_night(sim)
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_skimmed" and e.what == "parts"))
+	assert_eq(sim.state.parts_value, 1000 - 1000 * sim.config.skim_share / 100)
+	person.loyalty = 0.0
+	_night(sim)
+	assert_true(sim.state.crew.is_empty())
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_quit"))

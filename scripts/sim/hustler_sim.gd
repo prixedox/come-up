@@ -16,7 +16,9 @@ var state: HustlerState
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
 ## {ev: "revinned", id}, {ev: "layer_won", day, earned}, {ev: "seen", heat},
 ## {ev: "candidates"} (the fixer has new people), {ev: "crew_stole", id, crew} (a worker brought a
-## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "crew_arrested", crew, bail},
+## {ev: "crew_talked", crew}, {ev: "crew_skimmed", crew, what, amount}, {ev: "crew_raise", crew, amount},
+## {ev: "crew_quit", crew}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -603,13 +605,26 @@ func crew_member(id: int) -> Dictionary:
 ## One in-game minute of `person`'s task. Work moves at worker_pace × their skill of the player's
 ## pace; each finished piece starts the next.
 func _work(person: Dictionary) -> void:
+	if person.jailed_until >= 0:
+		if state.minute >= person.jailed_until:
+			_talk(person)
+		return
 	match person.task:
 		"steal":
 			person.progress += config.worker_pace * person.steal / config.player_steal_minutes
 			if person.progress >= 1.0:
 				person.progress = 0.0
+				var seen := _roll(1, 100) <= config.witness_percent
+				var caught_chance: float = config.caught_percent * (1.0 - person.nerve / 2.0) + config.caught_per_record * person.record
+				if seen and _roll(1, 100) <= caught_chance:
+					person.jailed_until = state.minute + config.bail_hours * 60
+					person.record += 1
+					person.task = ""
+					_add_heat(config.heat_per_theft[HustlerConfig.CarTier.JUNKER])
+					events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
+					return
 				var id := _add_stolen_car(HustlerConfig.CarTier.JUNKER)
-				_after_theft(HustlerConfig.CarTier.JUNKER, _roll(1, 100) <= config.witness_percent)
+				_after_theft(HustlerConfig.CarTier.JUNKER, seen)
 				events.append({ev = "crew_stole", id = id, crew = person.id})
 		"strip":
 			var car := _car_for_worker()
@@ -636,12 +651,68 @@ func _car_for_worker() -> Dictionary:
 	return {}
 
 
-## Wages at midnight, oldest hire first; whoever isn't paid trusts you less.
+## Pays crew member `id`'s bail before they talk.
+func bail(id: int) -> String:
+	var person := crew_member(id)
+	if person.is_empty() or person.jailed_until < 0:
+		return "Nobody of yours is inside."
+	if not _try_pay(config.bail_price):
+		return "Bail is $%d." % config.bail_price
+	person.jailed_until = -1
+	person.loyalty = minf(1.0, person.loyalty + config.unpaid_loyalty)
+	return ""
+
+
+## Gives crew member `id` the raise they asked for.
+func give_raise(id: int) -> String:
+	var person := crew_member(id)
+	if person.is_empty() or not person.raise_asked:
+		return "Nobody asked for a raise."
+	person.wage += config.raise_amount
+	person.raise_asked = false
+	person.loyalty = minf(1.0, person.loyalty + config.unpaid_loyalty)
+	return ""
+
+
+## Not bailed in time: they give the police what they know, and they're gone.
+func _talk(person: Dictionary) -> void:
+	state.crew.erase(person)
+	events.append({ev = "crew_talked", crew = person.id, name = person.name})
+	_add_heat(config.talk_heat)
+
+
+## The crew's night: wages (oldest hire first; whoever isn't paid trusts you less), a raise asked
+## or refused, skimming by the greedy, and the disloyal walking out.
 func _pay_crew() -> void:
-	for person in state.crew:
+	for person in state.crew.duplicate():
+		if person.jailed_until >= 0:
+			continue
+		person.days += 1
 		if not _try_pay(person.wage):
 			person.loyalty = maxf(0.0, person.loyalty - config.unpaid_loyalty)
 			events.append({ev = "wage_unpaid", crew = person.id})
+		if person.raise_asked:
+			person.raise_asked = false
+			person.loyalty = maxf(0.0, person.loyalty - config.refused_loyalty)
+		elif person.days % config.raise_after_days == 0:
+			person.raise_asked = true
+			events.append({ev = "crew_raise", crew = person.id, amount = config.raise_amount})
+		if _roll(1, 1000) <= roundi(10.0 * config.skim_percent * person.greed * (1.0 - person.loyalty)):
+			_skim(person)
+		if person.loyalty <= 0.0:
+			state.crew.erase(person)
+			events.append({ev = "crew_quit", crew = person.id, name = person.name})
+
+
+func _skim(person: Dictionary) -> void:
+	if state.parts_value > 0:
+		var parts := maxi(1, state.parts_value * config.skim_share / 100)
+		state.parts_value -= parts
+		events.append({ev = "crew_skimmed", crew = person.id, what = "parts", amount = parts})
+	elif state.dirty_cash > 0:
+		var cash := maxi(1, state.dirty_cash * config.skim_share / 100)
+		state.dirty_cash -= cash
+		events.append({ev = "crew_skimmed", crew = person.id, what = "cash", amount = cash})
 
 
 ## Buys the car wash as a front, with dirty cash.

@@ -326,6 +326,12 @@ func crew_action() -> void:
 		_say("No crew yet. The fixer finds people once you've made it (C at the fixer).")
 		return
 	var worker: Dictionary = crew[0]
+	if worker.jailed:
+		Net.request_op({op = "bail", crew = worker.id})
+		return
+	if worker.raise_asked:
+		Net.request_op({op = "give_raise", crew = worker.id})
+		return
 	var next: String = Crew.TASKS[(Crew.TASKS.find(worker.task) + 1) % Crew.TASKS.size()]
 	Net.request_op({op = "assign", crew = worker.id, task = next})
 	_say("%s: %s." % [worker.name, TASK_NAMES[next]])
@@ -541,6 +547,10 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "The car wash is yours. F here hands it dirty cash to wash: up to $%d a night comes out clean, less %d%%." % [config.front_capacity, config.front_fee_percent]})
 		"launder":
 			Net.tell(peer, {ev = "done", text = "Handed over $%d to wash tonight." % int(op.amount)})
+		"bail":
+			Net.tell(peer, {ev = "done", text = "Bail paid: %s is out, and owes you." % sim.crew_member(int(op.crew)).name})
+		"give_raise":
+			Net.tell(peer, {ev = "done", text = "%s now gets $%d a day." % [sim.crew_member(int(op.crew)).name, sim.crew_member(int(op.crew)).wage]})
 		"buy_crew_slot":
 			Net.tell(peer, {ev = "done", text = "Fixer: with a business behind you, you can run %d people now." % sim.state.crew_slots})
 		"buy_tool":
@@ -619,6 +629,16 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "%s brought in a car: it's by the garage." % sim.crew_member(e.crew).get("name", "Your worker")})
 			"candidates":
 				_emit({ev = "done", text = "Fixer: I know some people looking for work. Come by (C)."})
+			"crew_arrested":
+				_emit({ev = "done", text = "%s got picked up stealing a car. C: pay the $%d bail before they talk." % [sim.crew_member(e.crew).name, e.bail]})
+			"crew_talked":
+				_emit({ev = "done", text = "%s talked to the police and is gone. Heat is up." % e.name})
+			"crew_skimmed":
+				_emit({ev = "done", text = "Some %s went missing overnight ($%d). %s was the last one there." % [e.what, e.amount, sim.crew_member(e.crew).name]})
+			"crew_raise":
+				_emit({ev = "done", text = "%s wants $%d a day more. C: give it, or they'll sulk." % [sim.crew_member(e.crew).name, e.amount]})
+			"crew_quit":
+				_emit({ev = "done", text = "%s has had enough of you and walked." % e.name})
 			"wage_unpaid":
 				_emit({ev = "done", text = "%s wasn't paid tonight. They won't forget it." % sim.crew_member(e.crew).get("name", "Your worker")})
 			"job_paid":
@@ -880,7 +900,8 @@ func _sim_view() -> Dictionary:
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
 		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
 		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until,
-		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress}),
+		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress,
+			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
 		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering}
 
@@ -1178,7 +1199,8 @@ func _hud_text() -> String:
 		lines.append("Clean money $%d   Washing at the car wash $%d (F there: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
 		lines.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
-			return "%s, %s (%d%%)" % [p.name, TASK_NAMES[p.task], roundi(p.progress * 100)])))
+			return "%s, %s" % [p.name, "IN A CELL (C: bail)" if p.jailed else "%s (%d%%)%s" % [TASK_NAMES[p.task],
+				roundi(p.progress * 100), "  wants a raise (C)" if p.raise_asked else ""]])))
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
 		var left := maxi(0, work.until - view.minute)
