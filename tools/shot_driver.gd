@@ -9,6 +9,7 @@ const VIEWS := {
 	"square": [Vector3(205, 0.5, 215), Vector3(240, 2.0, 232)],
 	"side_street": [Vector3(150, 0.5, 86), Vector3(230, 2.0, 80)],
 	"jeweller": [Vector3(284, 0.5, 197), Vector3(290, 1.0, 190.5)],
+	"warehouse": [Vector3(78, 0.5, 262), Vector3(66, 1.0, 282)],
 }
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60
@@ -29,6 +30,8 @@ func _ready() -> void:
 	await _frames(120)
 	GraphicsQuality.apply(quality, get_viewport(), main.environment, main.sun)
 	for time: String in ["day", "night", "rain"]:
+		if time == "night" and main.shipment_job.truck() == null:
+			main.shipment_job.spawn()
 		# The host's sim owns the clock: the view it sends each second sets the sky.
 		main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + (NIGHT_MINUTE if time == "night" else DAY_MINUTE)
 		var wet := 1.0 if time == "rain" else 0.0

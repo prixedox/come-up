@@ -68,6 +68,10 @@ Progress 2026-11-28 (11.4): the jeweller's smash and grab on the main road acros
 case it (30 s near the window, no gun out, no stars), a getaway car by the garage, then F at the window
 sets off the alarm and each F smashes one of six cases in 40 s; the take is the share emptied. Not yet:
 stealth, photos, a real interior.
+Progress 2026-11-28 (11.5): the warehouse shipment in the industry cell: buy the night schedule from a
+loader by day ($600), then from 20:00 a loaded truck stands in the yard; pick its lock (the alarm calls the
+police), drive it to the garage and leave it there. The take drops with the truck's damage. Not yet: the
+docks and containers (milestone 13), a real truck model (engine bikes and buses request).
 
 ### 12. More people, cars and weapons (content)
 Done when: the streets feel full and varied on the dev machine at LOW quality.

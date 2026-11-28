@@ -776,6 +776,9 @@ func prep_done(id: String, prep: String) -> String:
 		return "No such prep."
 	if prep != next_prep(id):
 		return "Not that one yet: %s first." % Heists.PREPS[next_prep(id)].name if next_prep(id) != "" else "Every prep is done."
+	var price: int = Heists.PREPS[prep].get("price", 0)
+	if not _try_pay(price):
+		return "That's $%d." % price
 	var plan: Dictionary = state.heists.get(id, {preps = [], ready_day = 0})
 	plan.preps.append(prep)
 	state.heists[id] = plan

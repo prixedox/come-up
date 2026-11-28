@@ -19,6 +19,7 @@ what confuses you is exactly what we want to hear.
 | E | Get in or out of a car; pick a lock (E again when the marker is in the window) |
 | F | Do what the place offers: sell, pay, take a job, strip a car, buy, deal, crack the van |
 | G | The place's second offer: haggle, buy from the fixer, next item at the gun dealer or the bench |
+| (night) | The warehouse shipment truck: pick its lock, drive it to your garage |
 | C / H | Crew: who the fixer knows / sign them on (at the fixer); C elsewhere gives your worker orders |
 | H at the flat | Start a cook |
 | 1-6, wheel, left / right mouse, R | Pick a weapon, fire, aim, reload |

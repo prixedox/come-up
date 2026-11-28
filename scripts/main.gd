@@ -83,6 +83,7 @@ var dispatch: PoliceDispatch
 ## The armoured van heist's van and its jobs; null in the greybox.
 var van_job: VanJob
 var jewel_job: JewelJob
+var shipment_job: ShipmentJob
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -223,6 +224,9 @@ func _ready() -> void:
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
+	shipment_job = ShipmentJob.new()
+	shipment_job.setup(self)
+	add_child(shipment_job)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Hud.new()
@@ -346,7 +350,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "fixer", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "fixer", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -354,6 +358,8 @@ func _spot() -> String:
 		return "van"
 	if jewel_job.at_window():
 		return "jewels"
+	if shipment_job.at_warehouse():
+		return "warehouse"
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
 	if view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
@@ -386,6 +392,8 @@ func act() -> void:
 			van_job.act()
 		"jewels":
 			jewel_job.act()
+		"warehouse":
+			shipment_job.act()
 		"fixer":
 			if view.get("job_active", false):
 				_say("Fixer: %s" % view.job_brief)
@@ -441,6 +449,7 @@ func act() -> void:
 func _prompt() -> String:
 	match _spot():
 		"van": return "F  Crack the van's back doors"
+		"warehouse": return shipment_job.prompt()
 		"jewels": return "F  Smash the next case (%d/%d)" % [jewel_job.smashed, JewelJob.CASES] if jewel_job.robbing() \
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
@@ -793,6 +802,12 @@ func host_op(op: Dictionary, peer: int) -> void:
 		target = {id = car.get_meta("sim_id")}
 	if car != null and op.get("op") == "busted" and car.get_meta("sim_id", -1) >= 0:
 		target = {id = car.get_meta("sim_id")}
+	# The shipment truck is the heist's, not a car for the sim's books: taking it rings the yard's alarm.
+	if op.get("op") == "steal" and car != null and car.has_meta("shipment") and not car.has_meta("stolen"):
+		_emit({ev = "stolen", car = String(car.name), id = -1})
+		Net.tell(peer, {ev = "chase"})
+		Net.tell(peer, {ev = "done", text = "The yard's alarm is ringing. Get the truck to your garage and leave it there."})
+		return
 	if op.get("op") == "sleep" and not _everyone_at_the_motel():
 		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
 		return
@@ -868,6 +883,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 		"heist_finish":
 			if op.heist == "van" and van_job != null and van_job.van() != null:
 				_emit({ev = "removed", car = VanJob.VAN})
+			if op.heist == "shipment" and shipment_job.truck() != null:
+				_emit({ev = "removed", car = ShipmentJob.TRUCK})
 		"rent_flat":
 			Net.tell(peer, {ev = "done", text = "The flat is yours at $%d a day. F: plant, water, cut. G: what the bench can cook, H: cook it." % config.flat_rent_per_day})
 		"sell_drug":
@@ -1136,7 +1153,7 @@ func snapshot() -> Dictionary:
 			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
 			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned"),
 			traffic = car.has_meta("carjack"), driven_by_town = car.has_meta("traffic"), armoured = car.has_meta("armoured"),
-			stopped = car.has_meta("stopped")})
+			shipment = car.has_meta("shipment"), stopped = car.has_meta("stopped")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -1461,6 +1478,8 @@ func _spawn_car(entry: Dictionary) -> void:
 		car.set_meta("carjack", true)
 	if entry.get("armoured", false):
 		car.set_meta("armoured", true)
+	if entry.get("shipment", false):
+		car.set_meta("shipment", true)
 	if entry.get("stopped", false):
 		car.set_meta("stopped", true)
 	cars.add_child(car)
@@ -1532,7 +1551,7 @@ func _nearest_stolen(at: Vector3) -> Car:
 	var best_d := STRIP_REACH
 	for car: Car in cars.get_children():
 		var d := _flat(at, car.global_position)
-		if car.has_meta("stolen") and d <= best_d:
+		if car.has_meta("stolen") and not car.has_meta("shipment") and d <= best_d:
 			best = car
 			best_d = d
 	return best

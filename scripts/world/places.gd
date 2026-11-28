@@ -34,6 +34,8 @@ var flat := Vector3.ZERO
 var store := Vector3.ZERO
 ## The jeweller's window on a smart street: cased, then smashed and grabbed.
 var jewels := Vector3.ZERO
+## The warehouse yard's gate, where the night shipment truck stands.
+var warehouse := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].

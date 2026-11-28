@@ -57,3 +57,15 @@ func test_heists_survive_a_save() -> void:
 	bad.heists = {bank = {preps = [], ready_day = 0}}
 	assert_null(HustlerState.from_dict(bad))
 	assert_push_error("malformed heist")
+
+
+func test_a_bought_prep_costs_its_price() -> void:
+	var sim := _sim()
+	var price: int = Heists.PREPS.inside_info.price
+	sim.state.dirty_cash = price - 1
+	assert_ne(sim.prep_done("shipment", "inside_info"), "", "too poor")
+	assert_eq(sim.next_prep("shipment"), "inside_info")
+	sim.state.dirty_cash = price
+	assert_eq(sim.prep_done("shipment", "inside_info"), "")
+	assert_eq(sim.state.dirty_cash, 0)
+	assert_eq(sim.heist_blocker("shipment"), "", "no gun needed for a truck")

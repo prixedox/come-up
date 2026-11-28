@@ -755,3 +755,28 @@ func test_the_jeweller_is_cased_then_smashed_case_by_case() -> void:
 	main.host_op({op = "heist_finish", heist = "jewels", clean = 1.0}, 1)
 	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.jewels.take_min)
 	assert_ne(main.view.heist_blockers.jewels, "", "cooling down")
+
+
+func test_the_shipment_truck_comes_at_night_and_pays_at_the_garage() -> void:
+	var job := main.shipment_job
+	main.player.global_position = main.places.warehouse
+	assert_eq(main._spot(), "warehouse")
+	assert_false(ShipmentJob.is_night(12 * 60))
+	assert_true(ShipmentJob.is_night(23 * 60 + 2 * HustlerConfig.MINUTES_PER_DAY))
+	main.sim.state.dirty_cash = 1000
+	main.host_op({op = "heist_prep", heist = "shipment", prep = "inside_info"}, 1)
+	assert_eq(main.view.heist_blockers.shipment, "")
+	main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + 22 * 60
+	job._check_s = 0.0
+	job._physics_process(0.1)
+	var truck := job.truck()
+	assert_not_null(truck, "the truck stands in the yard at night")
+	main.host_op({op = "steal", car = ShipmentJob.TRUCK}, 1)
+	assert_true(truck.has_meta("stolen"))
+	assert_eq(truck.get_meta("sim_id"), -1, "not one of the sim's stolen cars")
+	truck.global_position = main.places.garage + Vector3(0, 0.6, 3)
+	var cash := main.sim.state.dirty_cash
+	# Net hands ops to the scene's Main, which in a test is not `main`: finish as the job asks.
+	main.host_op({op = "heist_finish", heist = "shipment", clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.shipment.take_min)
+	assert_null(main.cars.get_node_or_null(ShipmentJob.TRUCK), "the truck is gone")

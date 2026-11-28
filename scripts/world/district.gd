@@ -114,6 +114,8 @@ static func _make_places() -> Places:
 	p.store = Vector3(330, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
 	# In the smart block's shop row on the main road, across from the square.
 	p.jewels = Vector3(290, 0, BANDS[1].y + 1.5)
+	# In front of the warehouse in the industry cell (see _industry), by its yard.
+	p.warehouse = Vector3(COLUMNS[0].x + 61, 0, BANDS[2].x + 66)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:

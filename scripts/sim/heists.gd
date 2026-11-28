@@ -2,7 +2,8 @@ class_name Heists
 extends RefCounted
 ## Every heist as data (milestone 11). A heist is planned, its preps done one by one (each a job
 ## of its own in the world), then the finale pays a take rolled between take_min and take_max,
-## scaled by how clean it went (0..1), and brings `heat`. After it, `cooldown_days` before the
+## scaled by how clean it went (0..1), and brings `heat`. A prep with a `price` is bought: the money
+## goes when it's done. After it, `cooldown_days` before the
 ## same target can be hit again.
 ##   preps: ids into PREPS, in the order they're done
 ##   needs_gun: no finale with nothing better than fists
@@ -15,10 +16,14 @@ const LIST := {
 		heat = 30, cooldown_days = 3, needs_gun = true, min_heat_free = 60},
 	"jewels": {name = "Jeweller smash and grab", preps = ["casing", "getaway_car"], take_min = 3000, take_max = 7000,
 		heat = 20, cooldown_days = 2, needs_gun = true, min_heat_free = 70},
+	"shipment": {name = "Warehouse shipment", preps = ["inside_info"], take_min = 4000, take_max = 9000,
+		heat = 15, cooldown_days = 2, needs_gun = false, min_heat_free = 80},
 }
 const PREPS := {
 	"van_route": {name = "Learn the van's route", brief = "Follow the van from a distance through its stops without being seen."},
 	"casing": {name = "Case the jeweller", brief = "Hang around the jeweller's window a while, looking like a customer."},
+	"inside_info": {name = "Inside info", price = 600,
+		brief = "Buy the night schedule from a loader at the warehouse, by day ($600)."},
 	"getaway_car": {name = "Getaway car", brief = "Steal a fast car and park it by the garage, unseen."},
 }
 
