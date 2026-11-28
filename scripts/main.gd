@@ -18,6 +18,16 @@ const PEOPLE: Array[PackedScene] = [
 	preload("res://assets/people/man_jacket.gltf"), preload("res://assets/people/man_worker.gltf"),
 	preload("res://assets/people/man_sweater.gltf"), preload("res://assets/people/man_old.gltf"),
 	preload("res://assets/people/woman_casual.gltf"), preload("res://assets/people/woman_coat.gltf"),
+	preload("res://assets/people/man_suit.gltf"),
+	preload("res://assets/people/man_young.gltf"),
+	preload("res://assets/people/man_heavy.gltf"),
+	preload("res://assets/people/man_asian.gltf"),
+	preload("res://assets/people/man_worker2.gltf"),
+	preload("res://assets/people/man_elder.gltf"),
+	preload("res://assets/people/woman_suit.gltf"),
+	preload("res://assets/people/woman_sport.gltf"),
+	preload("res://assets/people/woman_young.gltf"),
+	preload("res://assets/people/woman_old.gltf"),
 ]
 
 ## Come Up's own keys beside the engine's: act (F) does what the place offers, second (G) its

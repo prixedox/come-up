@@ -1,0 +1,17 @@
+{
+ "macro": {
+  "gender": 0.0,
+  "age": 0.35,
+  "muscle": 0.45,
+  "weight": 0.5
+ },
+ "skin": "skins/young_caucasian_female2/young_caucasian_female2.mhmat",
+ "assets": [
+  "eyes/high-poly/high-poly.mhclo",
+  "eyebrows/eyebrow010/eyebrow010.mhclo",
+  "eyelashes/eyelashes01/eyelashes01.mhclo",
+  "hair/long01/long01.mhclo",
+  "clothes/female_casualsuit01/female_casualsuit01.mhclo",
+  "clothes/toigo_ballet_flats/toigo_ballet_flats.mhclo"
+ ]
+}
