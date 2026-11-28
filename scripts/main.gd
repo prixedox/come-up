@@ -87,6 +87,8 @@ var shipment_job: ShipmentJob
 var club_job: ClubJob
 var bank_job: BankJob
 var boss_desk: BossDesk
+## Armed men at the rivals' fronts; null in the greybox (no walk graph).
+var front_guards: FrontGuards
 var work_sounds: WorkSounds
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
@@ -242,6 +244,9 @@ func _ready() -> void:
 		van_job = VanJob.new()
 		van_job.setup(self)
 		add_child(van_job)
+		front_guards = FrontGuards.new()
+		add_child(front_guards)
+		front_guards.setup(self, walk)
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -1361,6 +1366,9 @@ func _sim_view() -> Dictionary:
 			out[d] = {crew = t.crew, rival = t.rival, lieutenant_name = sim.crew_member(t.lieutenant).get("name", "") if t.lieutenant >= 0 else ""}
 			return out, {}),
 		officials = s.officials.duplicate(),
+		rival_anger = s.rivals.keys().reduce(func(out: Dictionary, r: String) -> Dictionary:
+			out[r] = s.rivals[r].anger
+			return out, {}),
 		story = Story.CONTACTS.keys().filter(func(id: String) -> bool: return not sim.story_mission(id).is_empty()).map(
 			func(id: String) -> Dictionary:
 				var m := sim.story_mission(id)

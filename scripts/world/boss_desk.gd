@@ -33,6 +33,10 @@ func act(where: String) -> void:
 	if not (main.arsenal.aiming and WeaponSpecs.get_spec(main.arsenal.current).kind == &"hitscan"):
 		main._say("Nobody here pays a man with empty hands. Aim a gun (right mouse), then F.")
 		return
+	if main.front_guards != null and not main.front_guards.clear(rival):
+		main.front_guards.provoke(rival)
+		main._say("%s's men are in the way. Put them down first." % Empire.RIVALS[rival].front.capitalize())
+		return
 	Net.request_op({op = "shakedown", rival = rival})
 
 

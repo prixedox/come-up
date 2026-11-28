@@ -885,3 +885,24 @@ func test_the_printer_and_the_bench_are_heard_while_they_work() -> void:
 	assert_false(main.work_sounds.playing(WorkSounds.PRINTER))
 	assert_true(main.work_sounds.playing(WorkSounds.COOK))
 	assert_gt(SoundBank.stream(WorkSounds.COOK).data.size(), 0)
+
+
+func test_the_rivals_guard_their_fronts_and_come_back_later() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var guards: Array = m.front_guards.guards("varga")
+	assert_eq(guards.size(), FrontGuards.PER_FRONT)
+	assert_false(m.front_guards.clear("varga"))
+	assert_true(guards.all(func(g: Pedestrian) -> bool: return g.is_armed()))
+	m.front_guards.provoke("varga")
+	assert_true(guards.all(func(g: Pedestrian) -> bool: return g.is_fighting()), "a gun drawn at the door")
+	for g: Pedestrian in guards:
+		g.take_damage(1000.0, m.player)
+	assert_true(m.front_guards.clear("varga"), "down, the door is open")
+	m.player.global_position = m.places.fronts.varga + Vector3(FrontGuards.FAR + 50, 0, 0)
+	m.front_guards._physics_process(FrontGuards.RETURN_S + 1.0)
+	m.front_guards._physics_process(0.1)
+	assert_false(m.front_guards.clear("varga"), "new men at the door once the player is long gone")

@@ -40,5 +40,8 @@ lieutenants and buys the people who could stop it. The player still goes into th
   worker with loyalty 6+ and 10 days runs a held district (H to pick them, G where you stand), and a greedy,
   disloyal one may sell it; City Hall downtown sells the captain, a councillor and a judge for clean money by the
   week; the director shifts a product's price or runs a police operation. The phone lists the city.
-- Not yet: rivals as people (gunmen at the fronts, attacks you can fight), corner dealers per district, truce offers
+- Rivals in the world, first pass: two armed guards at each front (FrontGuards). A gun drawn near them, or a
+  rival at anger 70+, starts the fight; a shakedown needs them down; new ones come 3 minutes after the player
+  leaves. Each player's guards are their own (co-op hits with 9.5).
+- Not yet: attacks on the crew you can fight (raids on the flat or garage), corner dealers per district, truce offers
   the rival makes, the economy pass in ECONOMY.md.
