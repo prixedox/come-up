@@ -16,7 +16,7 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
 | 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
 | 9 | [Weapons and combat](plans/9-full-game.md) | Buy, carry and use 8+ weapons; police and townspeople react | In progress: dealer, arsenal, death done; co-op hits, modern kinds left |
-| 10 | [Drugs racket](plans/9-full-game.md) | Grow and cook three products, sell on the street and through dealers | In progress: flat, grow, cook, street deals done; corner dealers, demand, rivals left |
+| 10 | [Drugs racket](plans/9-full-game.md) | Grow and cook three products, sell on the street and through dealers | Mostly done: flat, grow, cook, street deals, corner dealers, undercover cops, stash raids. Left: demand by neighbourhood, rival dealers (with 15) |
 | 11 | [Heists](plans/9-full-game.md) | Six heist types with preps and finales, solo or co-op | Not started |
 | 12 | [People, cars, weapons](plans/9-full-game.md) | Full, varied streets | Not started |
 | 13 | [More districts](plans/9-full-game.md) | Three joined districts with streaming | Not started |
