@@ -60,6 +60,7 @@ const WITNESS_RANGE := 30.0
 const EYE_HEIGHT := 1.6
 ## Cars parked again from a save are put down this high and settle onto their wheels.
 const PUT_DOWN_Y := 0.6
+const DEFAULT_SAVE := "user://save.json"
 ## Light traffic: this many cars driven by townspeople, started this far apart.
 const TRAFFIC := 8
 const TRAFFIC_GAP := 30.0
@@ -85,7 +86,7 @@ var van_job: VanJob
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
-var save_path := "user://save.json"
+var save_path := DEFAULT_SAVE
 ## Host and offline only; null on a guest.
 var sim: HustlerSim
 ## What the HUD shows, kept on every player: the host fills it from the simulation.
@@ -124,6 +125,8 @@ var _picking_car := ""
 ## Sun, sky and night lights, set from the simulation's clock.
 var day_cycle: DayCycle
 var settings := Settings.new()
+## Host and offline: the playtest log of this session (milestone 6.3).
+var session_log := SessionLog.new()
 var environment: Environment
 var sun: DirectionalLight3D
 var overlay: CanvasLayer
@@ -205,6 +208,10 @@ func _ready() -> void:
 	if Net.is_host_or_offline():
 		_rng.seed = Time.get_ticks_usec()
 		sim = HustlerSim.new(config, _load_or_new_game())
+		# Only the player's own game is logged: tests, smoke runs and probes play from other saves.
+		if save_path == DEFAULT_SAVE:
+			session_log.open()
+		session_log.write(sim.state.minute, {ev = "session_start", cash = sim.state.dirty_cash, debt = sim.state.debt_balance})
 		_park_loaded_stolen_cars()
 		for slot in places.slots.size():
 			_fill_slot(slot)
@@ -253,6 +260,8 @@ func _physics_process(delta: float) -> void:
 			_emit({ev = "view", view = _sim_view()})
 			save()
 		if sim.state.minute / 60 != _saved_hour:
+			session_log.write(sim.state.minute, {ev = "hour", cash = sim.state.dirty_cash, clean = sim.state.clean_cash,
+				debt = sim.state.debt_balance, parts = sim.state.parts_value, heat = sim.state.heat, crew = sim.state.crew.size()})
 			save()
 		_view_s -= delta
 		if _view_s <= 0.0:
@@ -693,6 +702,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if err != "":
 		Net.tell(peer, {ev = "refused", reason = err, op = op})
 		return
+	session_log.write(sim.state.minute, {ev = "op", op = op.op, peer = peer, cash = sim.state.dirty_cash})
 	var job_pay := 0
 	for e in sim.events:
 		if e.ev == "job_paid":
@@ -805,6 +815,8 @@ func _show_sim_events() -> void:
 	# Copied first: showing a part off can start the next part on the host, which shows events too.
 	var batch := sim.events.duplicate()
 	sim.events.clear()
+	for e in batch:
+		session_log.write(sim.state.minute, e)
 	for e in batch:
 		match e.ev:
 			"part_off":

@@ -12,7 +12,7 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 3 | [Heat v1](plans/3-heat.md) | The city reacts to theft: police notice, chase, raid | Done, but witnesses and chases land with milestone 4 (plan 3) |
 | 4 | [First district](plans/4-district.md) | Replace the greybox with one procedural district | Done but 4.8 perf (walkers, with the engine session) |
 | 5 | [Early Operator](plans/5-operator.md) | First workers and a front business: the bridge to running things | Done (bodies for workers and the 1.5× balance open) |
-| 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Not started |
+| 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Ready to run: builds, kit and log done; the playtests need testers |
 | 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
 | 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
 | 9 | [Weapons and combat](plans/9-full-game.md) | Buy, carry and use 8+ weapons; police and townspeople react | In progress: dealer, arsenal, death done; co-op hits, modern kinds left |
@@ -121,10 +121,10 @@ Fixer (tutorial)
 
 ## 6. Vertical slice playtest
 
-- [ ] Build exports for Linux and Windows
-- [ ] Short how-to-play sheet for testers
-- [ ] Session log written by the game (money per hour, deaths, time per activity)
-- [ ] 3 playtests of 3 h, notes in docs/
+- [x] Build exports for Linux and Windows (`tools/build.sh`; `-- --save=<path>` for smoke runs)
+- [x] Short how-to-play sheet for testers (`docs/playtests/TESTER-KIT.md`)
+- [x] Session log written by the game (`user://sessions/*.jsonl`, default save only) and `tools/log_report.gd`
+- [ ] 3 playtests of 3 h, notes in docs/ (needs Martin and testers: the builds and kit are ready)
 - [ ] Rebalance from the logs and notes
 
 ## 7. Look and feel
