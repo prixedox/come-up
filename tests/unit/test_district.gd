@@ -117,7 +117,7 @@ func test_every_street_kind_is_a_registered_car_with_a_tier_and_a_weight_in_each
 	for kind in Places.STREET_KINDS:
 		assert_false(CarSpecs.get_spec(kind).is_empty(), kind)
 		assert_true(HustlerOps.CAR_TIERS.has(kind), kind)
-	for mix: Array[float] in [District.MAIN_MIX, District.FLATS_MIX, District.RICH_MIX, Places.MIXED]:
+	for mix: Array[float] in [District.MAIN_MIX, District.FLATS_MIX, District.RICH_MIX, District.DOCKS_MIX, District.SUBURB_MIX, Places.MIXED]:
 		assert_eq(mix.size(), Places.STREET_KINDS.size())
 
 

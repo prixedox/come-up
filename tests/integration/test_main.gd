@@ -948,3 +948,27 @@ func test_raiders_wait_at_the_flat_and_beating_them_ends_the_raid() -> void:
 	m._emit({ev = "view", view = m._sim_view()})
 	m.raid_job._physics_process(0.1)
 	assert_true(m.raid_job.raiders().is_empty(), "the raid's over")
+
+
+func test_a_parked_motorbike_stands_and_is_ridden_away() -> void:
+	var entry := main._new_car(0)
+	entry.kind = CarSpecs.BIKE
+	entry.name = "Bike1"
+	# Clear ground by the player, not slot 0 where a car is parked already.
+	entry.slot = -1
+	entry.xform = Transform3D(Basis.IDENTITY, main.player.global_position + Vector3(3, WorldBuilder.PARKED_DROP, 0))
+	main._emit(entry)
+	var bike: Car = main.cars.get_node("Bike1")
+	await wait_physics_frames(60)
+	assert_gt(bike.global_basis.y.y, 0.9, "upright on its stand")
+	bike.set_meta("unlocked", true)
+	main.player.global_position = bike.door_point(Car.LEFT)
+	main.seat.use()
+	await wait_physics_frames(2)
+	assert_eq(main.seat.car, bike)
+	var start := bike.global_position
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(120)
+	Input.action_release(&"move_forward")
+	assert_gt(bike.global_position.distance_to(start), 5.0, "it rides")
+	assert_gt(bike.global_basis.y.y, 0.7, "and stays up")

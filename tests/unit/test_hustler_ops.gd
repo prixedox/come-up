@@ -105,8 +105,9 @@ func test_the_fence_buys_parts_and_fake_cash_together() -> void:
 
 func test_every_car_kind_has_a_tier_and_a_valid_spec() -> void:
 	assert_true(CityCars.register_all())
+	# The motorbike is built in but kept out of CarSpecs.kinds() (the engine's car parks and traffic).
 	for kind: StringName in HustlerOps.CAR_TIERS:
-		assert_true(kind in CarSpecs.kinds(), str(kind))
+		assert_true(kind in CarSpecs.kinds() or kind == CarSpecs.BIKE, str(kind))
 	for kind: StringName in Places.STREET_KINDS:
 		assert_true(HustlerOps.CAR_TIERS.has(kind), str(kind))
 	assert_eq(Places.STREET_KINDS.size(), Places.MIXED.size())

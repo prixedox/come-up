@@ -1,8 +1,8 @@
 class_name Pad
 extends RefCounted
 ## A controller for every action (milestone 17.3), added beside the keys: left stick moves (and steers),
-## the triggers aim and fire, the face buttons act. Looking with the right stick waits for the engine's
-## FollowCamera to read it (engine request).
+## the triggers aim and fire, the face buttons act, the right stick looks (the engine's FollowCamera reads
+## its look_* actions).
 
 const BUTTONS := {
 	&"jump": JOY_BUTTON_A, &"handbrake": JOY_BUTTON_A, &"act": JOY_BUTTON_X, &"second": JOY_BUTTON_B,
@@ -39,4 +39,12 @@ static func bind() -> Array[StringName]:
 		motion.axis_value = AXES[action][1]
 		if not InputMap.action_has_event(action, motion):
 			InputMap.action_add_event(action, motion)
+	# The game binds its own keys, so the engine's stick look is added here, with the engine's deadzone.
+	var look := {}
+	for action: String in InputBindings.STICK_ACTIONS:
+		if not InputMap.has_action(action):
+			look[action] = [InputBindings.stick(InputBindings.STICK_ACTIONS[action][0], InputBindings.STICK_ACTIONS[action][1])]
+	InputBindings.register(look)
+	for action: String in InputBindings.STICK_ACTIONS:
+		InputMap.action_set_deadzone(action, InputBindings.STICK_DEADZONE)
 	return missing
