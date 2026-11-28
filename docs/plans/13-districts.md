@@ -47,3 +47,6 @@ and x = 720 cut the east half into cells like the west's.
 - 13.4 (deals): hand-to-hand sales pay 1.4× downtown and bring 1.5× the heat and undercover chance; the docks
   pay 0.85× with 0.6× heat and half the undercover chance (`Districts`). Not yet: police response by district,
   corner dealers per district, a fence at the docks.
+- Suburbs: the city is 800 × 600 now; south of a street at z = 400, two bands of houses and gardens along the
+  whole width, a street through the middle at z = 480, and a three-floor mall with its car park (cell 2,4).
+  Deals there pay 1.2× with 1.3× heat. Engine request still open for detached houses (TownBuilder has rows only).

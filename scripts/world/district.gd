@@ -9,8 +9,11 @@ extends RefCounted
 ## Package drops are in the parks at three corners.
 
 ## North to south; the city runs WIDTH west to east (see plans/13-districts.md): the first district
-## west of x = 400, downtown (north) and the docks (south) east of it.
-const SIZE := 400.0
+## west of x = 400, downtown (north) and the docks (south) east of it, and the suburbs south of z = 400
+## along the whole width.
+const SIZE := 600.0
+## Where the suburbs begin, a side street between them and the city.
+const SOUTH_Z := 400.0
 const WIDTH := 800.0
 ## Where the first district ends and the east half begins, a side street between them.
 const EAST_X := 400.0
@@ -22,6 +25,8 @@ const AVENUE_WIDTH := 12.0
 ## street joining the districts and the downtown avenue's neighbours.
 const SIDE_STREETS: Array[float] = [80.0, 320.0]
 const X_STREETS: Array[float] = [80.0, 320.0, 400.0, 480.0, 720.0]
+## The suburbs' east-west streets: the one along their north edge and one through the middle.
+const SUBURB_STREETS: Array[float] = [400.0, 480.0]
 const EAST_AVENUE_X := 600.0
 const SIDE_WIDTH := 9.0
 const ROW_DEPTH := 12.0
@@ -39,7 +44,8 @@ const SIDE_PARKING := 3.45
 ## Columns run west to east, bands north to south; index 2 of each lies south/east of the middle.
 const COLUMNS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 191), Vector2(209, 312.5), Vector2(327.5, 392.5),
 	Vector2(407.5, 472.5), Vector2(487.5, 591), Vector2(609, 712.5), Vector2(727.5, 794)]
-const BANDS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 190), Vector2(210, 312.5), Vector2(327.5, 394)]
+const BANDS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 190), Vector2(210, 312.5), Vector2(327.5, 392.5),
+	Vector2(407.5, 472.5), Vector2(487.5, 594)]
 ## Cells that are parks with a package drop in the middle, and those built specially below.
 const PARKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(3, 0), Vector2i(0, 3)]
 ## Modern perimeter blocks and the street their front faces; other cells get rows of houses.
@@ -74,6 +80,10 @@ const FLATS_MIX: Array[float] = [4, 4, 1.5, 1, 0.2, 0.2, 2, 1, 0, 0]
 const RICH_MIX: Array[float] = [0, 0.5, 2, 0.5, 3, 3, 0.5, 0.5, 3, 1.5]
 ## Work vehicles by the docks' yards: vans and pickups, old cars.
 const DOCKS_MIX: Array[float] = [2, 1, 1, 5, 0.5, 0, 1, 4, 0, 0]
+## Family cars in the suburbs: estates, hatches, SUVs and pickups.
+const SUBURB_MIX: Array[float] = [1, 4, 2, 0.5, 2.5, 0.5, 3, 2, 0.3, 0.2]
+## The suburbs' mall: a low modern block with the car park beside it.
+const MALL_CELL := Vector2i(2, 4)
 ## Where buses stop on the main road: by the industry, the square and the dealer.
 const BUS_STOPS_X: Array[float] = [45.0, 245.0, 365.0]
 ## No kerbside parking this close to a crossing street's middle.
@@ -145,6 +155,8 @@ static func _make_places() -> Places:
 		_kerb(p, true, street, Vector2(12, EAST_X - 12), SIDE_PARKING, 30.0, FLATS_MIX)
 	_kerb(p, true, SIDE_STREETS[0], Vector2(EAST_X + 12, WIDTH - 12), SIDE_PARKING, 30.0, RICH_MIX)
 	_kerb(p, true, SIDE_STREETS[1], Vector2(EAST_X + 12, WIDTH - 12), SIDE_PARKING, 30.0, DOCKS_MIX)
+	for street in SUBURB_STREETS:
+		_kerb(p, true, street, Vector2(12, WIDTH - 12), SIDE_PARKING, 36.0, SUBURB_MIX)
 	_kerb(p, false, AVENUE_X, Vector2(12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
 	_kerb(p, false, EAST_AVENUE_X, Vector2(12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
 	for i in 8:
@@ -179,7 +191,7 @@ static func _roller_door_x() -> float:
 
 ## Every crossing in the district is at 80, 200 or 320 along either axis.
 static func _near_junction(d: float) -> bool:
-	for street in SIDE_STREETS + X_STREETS + [AVENUE_X, EAST_AVENUE_X]:
+	for street in SIDE_STREETS + SUBURB_STREETS + X_STREETS + [AVENUE_X, EAST_AVENUE_X]:
 		if absf(d - street) < JUNCTION_CLEAR:
 			return true
 	return false
@@ -199,6 +211,8 @@ static func _make_layout() -> EstateLayout:
 		l.roads.append({from = Vector2(x, 0), to = Vector2(x, SIZE), width = AVENUE_WIDTH, lane_offset = AVENUE_LANE})
 	for at in SIDE_STREETS:
 		l.roads.append({from = Vector2(0, at), to = Vector2(WIDTH, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
+	for at in SUBURB_STREETS:
+		l.roads.append({from = Vector2(0, at), to = Vector2(WIDTH, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
 	for at in X_STREETS:
 		l.roads.append({from = Vector2(at, 0), to = Vector2(at, SIZE), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
 	var rng := RandomNumberGenerator.new()
@@ -206,7 +220,9 @@ static func _make_layout() -> EstateLayout:
 	for c in COLUMNS.size():
 		for b in BANDS.size():
 			var cell := Vector2i(c, b)
-			if cell.x >= 4:
+			if cell.y >= 4:
+				_mall(l, _cell(cell)) if cell == MALL_CELL else _suburb(l, _cell(cell), rng)
+			elif cell.x >= 4:
 				_downtown(l, _cell(cell), rng) if cell.y <= 1 else _docks(l, _cell(cell), rng)
 			elif cell in PARKS:
 				_park(l, _cell(cell), rng)
@@ -327,9 +343,29 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 
 ## Which part of the city `at` is in, as a Districts.LIST id.
 static func district_at(at: Vector3) -> String:
+	if at.z > SOUTH_Z:
+		return "suburbs"
 	if at.x < EAST_X:
 		return "old_town"
 	return "downtown" if at.z < MAIN_Z else "docks"
+
+
+## A suburban block: rows of houses on its streets and gardens of trees (the ground's own grass) behind.
+static func _suburb(l: EstateLayout, r: Rect2, rng: RandomNumberGenerator) -> void:
+	_row(l, r.position, r.size.x, Vector2(0, -1), rng)
+	if r.size.y > 80.0:
+		_row(l, Vector2(r.position.x, r.end.y - ROW_DEPTH), r.size.x, Vector2(0, 1), rng)
+	for i in 10:
+		var at := Vector2(rng.randf_range(r.position.x + 6, r.end.x - 6), rng.randf_range(r.position.y + ROW_DEPTH + 4, r.end.y - ROW_DEPTH - 4))
+		LayoutKit.place(l, &"tree", at, rng.randf() * TAU, 2.0, rng.randi())
+
+
+## The mall: a low block on the suburbs' north street, its car park behind.
+static func _mall(l: EstateLayout, r: Rect2) -> void:
+	var block := Rect2(r.position.x, r.position.y, r.size.x, 40)
+	l.buildings.append({kind = &"modern_block", rect = block, front = Vector2(0, -1), floors = ModernBuilder.MIN_FLOORS, seed = 77})
+	l.areas.append({rect = block.grow(-ModernBuilder.WING), surface = &"concrete"})
+	l.parking.append(Rect2(r.position.x + 4, block.end.y + 3, r.size.x - 8, r.end.y - block.end.y - 6))
 
 
 ## A downtown block: one tall perimeter block facing the main road or, north of it, the side street.
