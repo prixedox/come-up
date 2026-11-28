@@ -27,9 +27,13 @@ func _ready() -> void:
 	get_tree().root.add_child(main)
 	await _frames(120)
 	GraphicsQuality.apply(quality, get_viewport(), main.environment, main.sun)
-	for time: String in ["day", "night"]:
+	for time: String in ["day", "night", "rain"]:
 		# The host's sim owns the clock: the view it sends each second sets the sky.
-		main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + (DAY_MINUTE if time == "day" else NIGHT_MINUTE)
+		main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + (NIGHT_MINUTE if time == "night" else DAY_MINUTE)
+		var wet := 1.0 if time == "rain" else 0.0
+		main.weather.kind = Weather.Kind.RAIN if time == "rain" else Weather.Kind.CLEAR
+		main.weather.overcast = wet
+		main.weather.rain = wet
 		main.day_cycle.clock.minutes = fposmod(main.sim.state.minute, GameClock.DAY)
 		for view: String in VIEWS:
 			var spot: Array = VIEWS[view]

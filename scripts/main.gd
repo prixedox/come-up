@@ -125,6 +125,8 @@ var _picking: LockPick
 var _picking_car := ""
 ## Sun, sky and night lights, set from the simulation's clock.
 var day_cycle: DayCycle
+## The host's weather; guests copy it from the view each second.
+var weather := Weather.new()
 var settings := Settings.new()
 ## Host and offline: the playtest log of this session (milestone 6.3).
 var session_log := SessionLog.new()
@@ -160,6 +162,10 @@ func _ready() -> void:
 	add_child(sfx)
 	var ground: EstateLayout = null if use_greybox else District.layout()
 	sfx.setup(func(pos: Vector3) -> StringName: return GroundBuilder.footing(ground, pos) if ground != null else &"pavement")
+	if ground != null:
+		var ambience := Ambience.new()
+		add_child(ambience)
+		ambience.setup(day_cycle.clock, weather, ground)
 	cars = Node3D.new()
 	cars.name = "Cars"
 	add_child(cars)
@@ -222,7 +228,7 @@ func _ready() -> void:
 			_add_traffic(lanes)
 			van_job.spawn()
 		view = _sim_view()
-		day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
+		_sync_sky()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1210,6 +1216,7 @@ func _sim_view() -> Dictionary:
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
 		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(),
+		sky = {overcast = weather.overcast, rain = weather.rain, kind = weather.kind},
 		heist_blockers = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.heist_blocker(id)
 			return out, {}),
@@ -1246,7 +1253,7 @@ func load_snapshot(world: Dictionary) -> void:
 	_arm_from_view()
 	_show_printer()
 	_show_watchers()
-	day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
+	_sync_sky()
 
 
 ## A change the host made (or a message only for us).
@@ -1308,7 +1315,7 @@ func apply_event(event: Dictionary) -> void:
 			_arm_from_view()
 			_show_printer()
 			_show_watchers()
-			day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
+			_sync_sky()
 		"refused":
 			_say("Can't: %s" % event.reason)
 			if event.op.get("op") == "strip" and event.op.get("car") == _working_car:
@@ -1602,6 +1609,9 @@ static func _clock(minute: int) -> String:
 
 
 func _add_environment() -> void:
+	# Static registries from a previous Main (tests build many) would hold freed materials.
+	Wetness.clear()
+	NightLights.clear()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color("6f8fb4")
 	sky_mat.sky_horizon_color = Color("c4c8c8")
@@ -1643,13 +1653,31 @@ func _add_environment() -> void:
 	add_child(sun)
 	day_cycle = DayCycle.new()
 	add_child(day_cycle)
-	day_cycle.setup(GameClock.new(config.start_minute), env, sun)
+	day_cycle.setup(GameClock.new(config.start_minute), env, sun, weather)
+	var sky_layers := SkyLayers.new()
+	sky_layers.name = "SkyLayers"
+	add_child(sky_layers)
+	sky_layers.setup(day_cycle.clock, sun, weather)
+	var rain := Rain.new()
+	add_child(rain)
+	rain.setup(weather)
 	# A missing file is a first start; an unreadable one keeps the defaults and says why.
 	if FileAccess.file_exists(SETTINGS_PATH) and settings.load(SETTINGS_PATH) != OK:
 		push_error("Main: could not read %s, using default settings" % SETTINGS_PATH)
 	for problem in settings.problems:
 		push_warning("Main: %s" % problem)
 	GraphicsQuality.apply(settings.quality, get_viewport(), env, sun)
+
+
+## The clock and weather from the host's view, so every player sees the same sky.
+func _sync_sky() -> void:
+	day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
+	var sky: Dictionary = view.get("sky", {})
+	if sky.is_empty():
+		return
+	weather.overcast = sky.overcast
+	weather.rain = sky.rain
+	weather.kind = sky.kind
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.

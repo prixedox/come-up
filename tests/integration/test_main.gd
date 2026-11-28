@@ -685,3 +685,14 @@ func test_the_hud_says_what_the_keys_do_where_the_player_stands() -> void:
 	assert_string_contains(main._prompt(), "Rent the flat")
 	main.player.global_position = Vector3(0, 0, 70)
 	assert_eq(main._prompt(), "", "nothing out on the street")
+
+
+func test_a_guest_takes_the_hosts_weather_from_the_view() -> void:
+	var m := main
+	var sent := m._sim_view()
+	assert_has(sent, "sky")
+	m.view = sent.merged({sky = {overcast = 1.0, rain = 0.6, kind = Weather.Kind.RAIN}}, true)
+	m._sync_sky()
+	assert_eq(m.weather.kind, Weather.Kind.RAIN)
+	assert_almost_eq(m.weather.rain, 0.6, 0.001)
+	assert_almost_eq(m.weather.overcast, 1.0, 0.001)
