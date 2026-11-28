@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 15
+const VERSION := 16
 
 var version := VERSION
 var minute := 0
@@ -31,6 +31,12 @@ var cooks_done := 0
 var heists := {}
 ## Story contacts met so far, by Story id: {index: current mission, progress: count toward it}.
 var story := {}
+## The Boss layer (Empire): control by district, rivals' anger and truces, officials paid up to a day,
+## market shifts by product.
+var territory := Empire.fresh_territory()
+var rivals := {varga = {anger = 0, truce_until = -1}, kings = {anger = 0, truce_until = -1}}
+var officials := {}
+var market := {}
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -115,7 +121,8 @@ func to_dict() -> Dictionary:
 		clean_cash = clean_cash, has_front = has_front, laundering = laundering, crew_slots = crew_slots,
 		weapons = weapons.duplicate(), has_flat = has_flat, plants = plants.duplicate(true), cook = cook.duplicate(),
 		stock = stock.duplicate(true), cooks_done = cooks_done, heists = heists.duplicate(true),
-		story = story.duplicate(true),
+		story = story.duplicate(true), territory = territory.duplicate(true), rivals = rivals.duplicate(true),
+		officials = officials.duplicate(), market = market.duplicate(true),
 	}
 
 
@@ -157,6 +164,10 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 14:
 		# Versions 1-14 had no story contacts: whoever the save qualifies for calls from the start.
 		d.merge({story = {}})
+	if int(version) <= 15:
+		# Versions 1-15 had no Boss layer: the city starts as the rivals hold it.
+		var fresh := HustlerState.new()
+		d.merge({territory = fresh.territory, rivals = fresh.rivals, officials = {}, market = {}})
 	if int(version) <= 12:
 		# Versions 1-12 had no dealing skill: everyone starts average at it.
 		for key: String in ["crew", "candidates"]:
@@ -234,7 +245,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field earned is %s, expected a dictionary" % str(d.get("earned")))
 		return null
 	for racket: Variant in d.earned:
-		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists"] and (d.earned[racket] is float or d.earned[racket] is int)):
+		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists", "territory"] and (d.earned[racket] is float or d.earned[racket] is int)):
 			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
 			return null
 		s.earned[racket] = int(d.earned[racket])
@@ -273,6 +284,8 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has a malformed heist %s: %s" % [str(id), str(h)])
 			return null
 		s.heists[String(id)] = {preps = (h.preps as Array).map(func(p: Variant) -> String: return String(p)), ready_day = int(h.ready_day)}
+	if not _read_empire(d, s):
+		return null
 	if not d.get("story") is Dictionary:
 		push_error("HustlerState: save field story is %s, expected a dictionary" % str(d.get("story")))
 		return null
@@ -298,6 +311,42 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			return null
 		s.fake_cash.append({face_value = int(lot.face_value), quality = float(lot.quality)})
 	return s
+
+
+## The Boss layer's fields of `d` into `s`; false after a push_error naming what's wrong.
+static func _read_empire(d: Dictionary, s: HustlerState) -> bool:
+	for key: String in ["territory", "rivals", "officials", "market"]:
+		if not d.get(key) is Dictionary:
+			push_error("HustlerState: save field %s is %s, expected a dictionary" % [key, str(d.get(key))])
+			return false
+	if d.territory.keys().size() != Empire.DISTRICTS.size():
+		push_error("HustlerState: save's territory has %s, expected %s" % [d.territory.keys(), Empire.DISTRICTS.keys()])
+		return false
+	for id: Variant in d.territory:
+		var t: Variant = d.territory[id]
+		if not (id in Empire.DISTRICTS and t is Dictionary and _numbers(t, ["crew", "rival", "lieutenant"])
+				and t.crew >= 0 and t.rival >= 0 and t.crew + t.rival <= 100):
+			push_error("HustlerState: save has a malformed district %s: %s" % [str(id), str(t)])
+			return false
+		s.territory[String(id)] = {crew = int(t.crew), rival = int(t.rival), lieutenant = int(t.lieutenant)}
+	for id: Variant in d.rivals:
+		var r: Variant = d.rivals[id]
+		if not (id in Empire.RIVALS and r is Dictionary and _numbers(r, ["anger", "truce_until"])):
+			push_error("HustlerState: save has a malformed rival %s: %s" % [str(id), str(r)])
+			return false
+		s.rivals[String(id)] = {anger = clampi(int(r.anger), 0, 100), truce_until = int(r.truce_until)}
+	for id: Variant in d.officials:
+		if not (id in Empire.OFFICIALS and (d.officials[id] is float or d.officials[id] is int)):
+			push_error("HustlerState: save has a malformed official %s: %s" % [str(id), str(d.officials[id])])
+			return false
+		s.officials[String(id)] = int(d.officials[id])
+	for id: Variant in d.market:
+		var m: Variant = d.market[id]
+		if not (id in Drugs.PRODUCTS and m is Dictionary and _numbers(m, ["mult", "until"])):
+			push_error("HustlerState: save has a malformed market shift %s: %s" % [str(id), str(m)])
+			return false
+		s.market[String(id)] = {mult = float(m.mult), until = int(m.until)}
+	return true
 
 
 static func _numbers_in(values: Array) -> bool:

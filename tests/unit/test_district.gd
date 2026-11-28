@@ -13,7 +13,10 @@ func test_every_address_is_somewhere_a_player_can_stand() -> void:
 	var l := District.layout()
 	var p := District.places()
 	var named := {spawn = p.spawn, garage = p.garage, fence = p.fence, shark = p.shark, fixer = p.fixer,
-		motel = p.motel, dealer = p.dealer, front = p.front, guns = p.guns, flat = p.flat, store = p.store}
+		motel = p.motel, dealer = p.dealer, front = p.front, guns = p.guns, flat = p.flat, store = p.store,
+		jewels = p.jewels, warehouse = p.warehouse, club = p.club, bank = p.bank, city_hall = p.city_hall}
+	for rival: String in p.fronts:
+		named["%s front" % rival] = p.fronts[rival]
 	for i in p.drops.size():
 		named["drop %d" % i] = p.drops[i]
 	for name: String in named:

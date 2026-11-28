@@ -86,6 +86,7 @@ var jewel_job: JewelJob
 var shipment_job: ShipmentJob
 var club_job: ClubJob
 var bank_job: BankJob
+var boss_desk: BossDesk
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -246,6 +247,9 @@ func _ready() -> void:
 	bank_job = BankJob.new()
 	bank_job.setup(self)
 	add_child(bank_job)
+	boss_desk = BossDesk.new()
+	boss_desk.setup(self)
+	add_child(boss_desk)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Hud.new()
@@ -365,7 +369,7 @@ func _physics_process(delta: float) -> void:
 	_message_s -= delta
 	hud.refresh(_hud_sections())
 	if phone.visible:
-		phone.refresh(phone_jobs(), inbox)
+		phone.refresh(phone_jobs() + boss_desk.city_lines(), inbox)
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
@@ -383,6 +387,9 @@ func _spot() -> String:
 		return "club"
 	if bank_job.at_bank():
 		return "bank"
+	var boss := boss_desk.spot()
+	if boss != "":
+		return boss
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
 	if view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
@@ -410,7 +417,11 @@ func _spot() -> String:
 ## F on foot: what the place the player stands at offers (see _spot).
 func act() -> void:
 	var at := player.global_position
-	match _spot():
+	var where := _spot()
+	if where.begins_with("front:") or where == "city_hall":
+		boss_desk.act(where)
+		return
+	match where:
 		"van":
 			van_job.act()
 		"jewels":
@@ -474,7 +485,10 @@ func act() -> void:
 
 ## What the keys do where the player stands, for the HUD: the same _spot as F.
 func _prompt() -> String:
-	match _spot():
+	var where := _spot()
+	if where.begins_with("front:") or where == "city_hall":
+		return boss_desk.prompt(where)
+	match where:
 		"van": return "F  Crack the van's back doors"
 		"warehouse": return shipment_job.prompt()
 		"club": return club_job.prompt()
@@ -504,7 +518,10 @@ func _prompt() -> String:
 ## hacking tool.
 func second_action() -> void:
 	var at := player.global_position
-	if _flat(at, places.fence) <= Places.REACH:
+	var boss := boss_desk.spot()
+	if boss != "":
+		boss_desk.second(boss)
+	elif _flat(at, places.fence) <= Places.REACH:
 		if view.offer < 0:
 			_say("Ask the fence for an offer first (F).")
 		else:
@@ -533,6 +550,8 @@ func second_action() -> void:
 		else:
 			_working_car = String(car.name)
 			Net.request_op({op = "revin", car = _working_car})
+	elif not view.get("crew", []).is_empty() and view.get("layer_won", false):
+		boss_desk.appoint_here(view.crew[_shown_worker % view.crew.size()])
 
 
 ## C: at the fixer, the next person he can vouch for; anywhere else, the next job for our worker.
@@ -1024,6 +1043,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
 			"dealer_robbed":
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
+			"protection", "district_taken", "shaken_down", "betrayed", "rival_hit", "market", "police_operation":
+				_emit({ev = "done", text = boss_desk.news(e)})
 			"story_done":
 				var next: String = " Next: %s (Tab)." % e.next if e.next != "" else " That's all I've got. For now."
 				_emit({ev = "done", text = "%s: \"%s\" done. $%d.%s" % [Story.name_of(e.contact), e.title, e.pay, next]})
@@ -1323,6 +1344,11 @@ func _sim_view() -> Dictionary:
 			out[id] = sim.heist_blocker(id)
 			return out, {}),
 		van_next_prep = sim.next_prep("van"),
+		territory = s.territory.keys().reduce(func(out: Dictionary, d: String) -> Dictionary:
+			var t: Dictionary = s.territory[d]
+			out[d] = {crew = t.crew, rival = t.rival, lieutenant_name = sim.crew_member(t.lieutenant).get("name", "") if t.lieutenant >= 0 else ""}
+			return out, {}),
+		officials = s.officials.duplicate(),
 		story = Story.CONTACTS.keys().filter(func(id: String) -> bool: return not sim.story_mission(id).is_empty()).map(
 			func(id: String) -> Dictionary:
 				var m := sim.story_mission(id)

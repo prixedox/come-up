@@ -856,3 +856,20 @@ func test_a_met_contact_is_on_the_phone_and_calls_when_a_mission_is_done() -> vo
 	main.host_op({op = "heist_finish", heist = "store", clean = 1.0}, 1)
 	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("Kovac") and l.contains("Shine")), "the call names what's next")
 	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Kovac: Shine")))
+
+
+func test_a_front_is_shaken_down_at_gunpoint_and_city_hall_sells_officials() -> void:
+	main.sim.state.layer_won = true
+	main.sim.state.weapons.append("pistol")
+	main._arm_from_view()
+	main.player.global_position = main.places.fronts.varga
+	assert_eq(main._spot(), "front:varga")
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "shakedown", rival = "varga"}, 1)
+	assert_gt(main.sim.state.dirty_cash, cash)
+	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("paid up")))
+	main.player.global_position = main.places.city_hall
+	assert_eq(main._spot(), "city_hall")
+	assert_string_contains(main._prompt(), "police captain")
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_true(main.boss_desk.city_lines().any(func(l: String) -> bool: return l.begins_with("The Docks")))

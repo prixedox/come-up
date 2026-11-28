@@ -21,7 +21,7 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 12 | [People, cars, weapons](plans/9-full-game.md) | Full, varied streets | In progress: 16 people models, 12 car kinds, traffic. Left: 20+ people, bikes and buses (engine) |
 | 13 | [More districts](plans/13-districts.md) | Three joined districts with streaming | Mostly done: Old Town, downtown, the docks and the suburbs, streamed; deals priced by district. Left: police and fences by district, detached houses and containers (engine) |
 | 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | In progress: weather, clouds, wet roads, settings screen done. Left: textures and markings (engine), interiors |
-| 15 | Operator and Boss layers | DESIGN.md phases 3–4 (after milestone 5) | Not started |
+| 15 | [Operator and Boss layers](plans/15-boss.md) | DESIGN.md phases 3–4 (after milestone 5) | First pass done: territory, two rivals, shakedowns, truces, lieutenants, City Hall, director. Left: rivals in the world, balance |
 | 16 | [Missions and story](plans/16-missions.md) | Contacts with mission chains that unlock rackets | Mostly done: fixer tutorial, Ruth (drugs) and Kovac (heists, unlocks each), an ending. Left: Dorn at the docks, contacts in the world |
 | 17 | [Release polish](plans/9-full-game.md) | Menus, slots, controller, Steam, exports | Not started |
 

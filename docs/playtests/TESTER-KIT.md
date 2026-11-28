@@ -29,7 +29,7 @@ what confuses you is exactly what we want to hear.
 ## What to try
 You start with a stolen car's worth of nothing and a loan shark's debt. Steal cars, strip them, sell
 the parts. Then there's the fixer's jobs, a printer for fake cash, a garage, crew, a car wash to clean
-your money, a flat to grow and cook in, a gun dealer, a corner shop to hold up, a jeweller to smash and grab, a warehouse whose shipment truck waits in the yard at night, a club's counting room, a bank, and an armoured van
+your money, a flat to grow and cook in, a gun dealer, a corner shop to hold up, a jeweller to smash and grab, a warehouse whose shipment truck waits in the yard at night, a club's counting room, a bank, and an armoured van. Later the city's districts can be taken from two rival crews (shake down their fronts, sell on their streets), run by your lieutenants, and City Hall can be bought; and an armoured van
 that drives around town. The police notice when you're seen.
 
 ## After playing

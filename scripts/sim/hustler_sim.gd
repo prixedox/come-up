@@ -527,6 +527,7 @@ func _start_new_day() -> void:
 		state.has_garage = _try_pay(config.garage_rent_per_day)
 		if not state.has_garage:
 			events.append({ev = "rent_unpaid", what = "garage"})
+	Empire.new_day(self)
 	if state.day() % HustlerConfig.DAYS_PER_WEEK == 0:
 		_collect_installment()
 		if state.layer_won:
@@ -737,7 +738,7 @@ func bail(id: int) -> String:
 	var person := crew_member(id)
 	if person.is_empty() or person.jailed_until < 0:
 		return "Nobody of yours is inside."
-	if not _try_pay(config.bail_price):
+	if not Empire.bought(self, "judge") and not _try_pay(config.bail_price):
 		return "Bail is $%d." % config.bail_price
 	person.jailed_until = -1
 	person.loyalty = minf(1.0, person.loyalty + config.unpaid_loyalty)
@@ -1012,8 +1013,10 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 		_add_heat(config.heat_busted)
 		events.append({ev = "undercover", product = product, units = units, fine = fine})
 		return ""
-	_earn("drugs", roundi(Drugs.unit_price(product, lot.quality) * units * where.price))
-	_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat))
+	_earn("drugs", roundi(Drugs.unit_price(product, lot.quality) * units * where.price * Empire.market_mult(self, product)))
+	# Held ground looks after its own: deals there bring less heat.
+	var held := 0.7 if Empire.holds(self, district) else 1.0
+	_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held))
 	if lot.units == 0:
 		state.stock.erase(product)
 	return ""

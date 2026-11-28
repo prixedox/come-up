@@ -18,7 +18,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official",
 ]
 
 
@@ -34,6 +34,7 @@ static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 	if err == "":
 		sim.job_event(name)
 		sim.story_event(op)
+		Empire.on_op(sim, op)
 	return err
 
 
@@ -116,6 +117,18 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.buy_weapon(op.weapon) if name == "buy_weapon" else sim.buy_ammo(op.weapon)
 		"hospital":
 			return sim.hospital()
+		"shakedown", "truce":
+			if not op.get("rival") is String:
+				return "%s needs a rival, got %s" % [name, str(op.get("rival"))]
+			return Empire.shakedown(sim, op.rival) if name == "shakedown" else Empire.truce(sim, op.rival)
+		"appoint":
+			if not ((op.get("crew") is int or op.get("crew") is float) and op.get("district") is String):
+				return "appoint needs a crew id and a district, got %s / %s" % [str(op.get("crew")), str(op.get("district"))]
+			return Empire.appoint(sim, int(op.crew), op.district)
+		"bribe_official":
+			if not op.get("official") is String:
+				return "bribe_official needs an official, got %s" % str(op.get("official"))
+			return Empire.bribe(sim, op.official)
 		"heist_prep":
 			if not (op.get("heist") is String and op.get("prep") is String):
 				return "heist_prep needs a heist and a prep id"
