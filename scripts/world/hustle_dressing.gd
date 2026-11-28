@@ -22,6 +22,7 @@ static func add(root: Node3D, places: Places) -> void:
 	jewel_cases(root, places.jewels)
 	mark(root, places.warehouse, "WAREHOUSE")
 	mark(root, places.club, "CLUB")
+	mark(root, places.bank, "BANK")
 	mark(root, places.dealer, "CAR DEALER")
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:

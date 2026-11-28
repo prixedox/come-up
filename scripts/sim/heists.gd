@@ -20,6 +20,8 @@ const LIST := {
 		heat = 15, cooldown_days = 2, needs_gun = false, min_heat_free = 80},
 	"club": {name = "Club counting room", preps = ["disguise", "keycard"], take_min = 5000, take_max = 11000,
 		heat = 18, cooldown_days = 3, needs_gun = false, min_heat_free = 60},
+	"bank": {name = "Bank vault", preps = ["inside_man", "thermal_drill", "getaway_car"], take_min = 20000,
+		take_max = 40000, heat = 45, cooldown_days = 7, needs_gun = true, min_heat_free = 40},
 }
 const PREPS := {
 	"van_route": {name = "Learn the van's route", brief = "Follow the van from a distance through its stops without being seen."},
@@ -29,6 +31,10 @@ const PREPS := {
 	"disguise": {name = "Bouncer's jacket", price = 400,
 		brief = "Buy a spare bouncer's jacket at the club's door, by day ($400)."},
 	"keycard": {name = "Manager's keycard", brief = "Steal the club manager's car outside at night: the keycard's in the glovebox."},
+	"inside_man": {name = "Inside man", price = 3000,
+		brief = "Pay a teller who owes the wrong people for the vault's times, at the bank by day ($3000)."},
+	"thermal_drill": {name = "Thermal drill", price = 2500,
+		brief = "The teller's cousin sells a drill that eats vault doors: at the bank by day ($2500)."},
 	"getaway_car": {name = "Getaway car", brief = "Steal a fast car and park it by the garage, unseen."},
 }
 

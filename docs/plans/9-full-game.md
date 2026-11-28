@@ -76,6 +76,10 @@ Progress 2026-11-28 (11.6): the club's counting room on the south side street: b
 ($400), steal the manager's car outside at night (a premium car: lockpick 3 and the hacking tool) for the
 keycard, then drill the safe at the back door for 25 s at night; a gun out or police on you while drilling
 cuts the take to 60%. Not yet: the interior, staff who fight back.
+Progress 2026-11-28 (11.7): the bank on the avenue: an inside man ($3000) and a thermal drill ($2500) bought
+there by day, a getaway car, then in opening hours F starts the vault drill: two stars at once, 60 s held at the
+vault, each co-op player inside makes it go faster; $20-40k, a week's cooldown. It sits in the first district
+until downtown exists (13). Not yet: a bank building and lobby, a stealth way in, a scripted siege.
 
 ### 12. More people, cars and weapons (content)
 Done when: the streets feel full and varied on the dev machine at LOW quality.

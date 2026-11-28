@@ -54,7 +54,7 @@ func test_heists_survive_a_save() -> void:
 	assert_not_null(copy)
 	assert_eq(copy.heists, {van = {preps = ["van_route"], ready_day = 0}})
 	var bad := sim.state.to_dict()
-	bad.heists = {bank = {preps = [], ready_day = 0}}
+	bad.heists = {casino = {preps = [], ready_day = 0}}
 	assert_null(HustlerState.from_dict(bad))
 	assert_push_error("malformed heist")
 

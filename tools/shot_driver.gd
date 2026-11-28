@@ -11,6 +11,7 @@ const VIEWS := {
 	"jeweller": [Vector3(284, 0.5, 197), Vector3(290, 1.0, 190.5)],
 	"warehouse": [Vector3(78, 0.5, 262), Vector3(66, 1.0, 282)],
 	"club": [Vector3(105, 0.5, 318), Vector3(125, 1.0, 313)],
+	"bank": [Vector3(196, 0.5, 128), Vector3(209, 2.0, 141)],
 }
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60

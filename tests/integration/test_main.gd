@@ -811,3 +811,29 @@ func test_the_club_needs_a_jacket_and_the_managers_keycard_then_a_drill_at_night
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "heist_finish", heist = "club", clean = 1.0}, 1)
 	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.club.take_min)
+
+
+func test_the_bank_takes_three_preps_and_a_vault_held_in_opening_hours() -> void:
+	var job := main.bank_job
+	main.player.global_position = main.places.bank
+	assert_eq(main._spot(), "bank")
+	assert_false(BankJob.is_open(20 * 60))
+	main.sim.state.dirty_cash = 10000
+	main.sim.state.weapons.append("pistol")
+	for prep: String in ["inside_man", "thermal_drill", "getaway_car"]:
+		main.host_op({op = "heist_prep", heist = "bank", prep = prep}, 1)
+	assert_eq(main.sim.state.dirty_cash, 10000 - Heists.PREPS.inside_man.price - Heists.PREPS.thermal_drill.price)
+	main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + 11 * 60
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main.view.heist_blockers.bank, "")
+	job.act()
+	assert_true(job.drilling())
+	assert_eq(job.crew_inside(), 1)
+	job._physics_process(BankJob.VAULT_S / 2.0)
+	assert_almost_eq(job.vault_s, BankJob.VAULT_S / 2.0, 0.01)
+	main.player.global_position = main.places.bank + Vector3(30, 0, 0)
+	job._physics_process(0.1)
+	assert_false(job.drilling(), "leaving the vault loses it")
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "heist_finish", heist = "bank", clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.bank.take_min)
