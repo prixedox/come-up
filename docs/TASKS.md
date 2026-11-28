@@ -15,6 +15,18 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 6 | [Vertical slice playtest](plans/6-playtest.md) | "Is it fun for 3 h?" with real players | Not started |
 | 7 | [Look and feel](plans/7-look-and-feel.md) | Toon shading, audio, UI that isn't a debug label | Not started |
 | 8 | [Engine requests](plans/8-engine-requests.md) | Things Come Up needs from `../engine` (owned by the engine session) | Ongoing |
+| 9 | [Weapons and combat](plans/9-full-game.md) | Buy, carry and use 8+ weapons; police and townspeople react | Not started |
+| 10 | [Drugs racket](plans/9-full-game.md) | Grow and cook three products, sell on the street and through dealers | Not started |
+| 11 | [Heists](plans/9-full-game.md) | Six heist types with preps and finales, solo or co-op | Not started |
+| 12 | [People, cars, weapons](plans/9-full-game.md) | Full, varied streets | Not started |
+| 13 | [More districts](plans/9-full-game.md) | Three joined districts with streaming | Not started |
+| 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | Not started |
+| 15 | Operator and Boss layers | DESIGN.md phases 3–4 (after milestone 5) | Not started |
+| 16 | [Missions and story](plans/9-full-game.md) | Contacts with mission chains that unlock rackets | Not started |
+| 17 | [Release polish](plans/9-full-game.md) | Menus, slots, controller, Steam, exports | Not started |
+
+Full-game order (Martin, 2026-11-28): 4 → 5 → 9 → 10 → 11.1–11.3 → 12 → 6 → 7 + 14 → 11.4–11.8 → 13 → 16 → 15 → 17.
+See plans/9-full-game.md for what this changes in DESIGN.md (weapons, drugs at launch, realistic look).
 
 Each milestone has a detailed plan in `docs/plans/` (goal, done-when, tasks, order, risks).
 Milestones 2–6 together are Phase 2 (vertical slice) in DESIGN.md.
