@@ -1,0 +1,55 @@
+extends Node
+## Started by tools/shot_probe.gd.
+
+const SAVE := "user://shot_save.json"
+## name -> [where the player stands, a point the camera looks at]
+const VIEWS := {
+	"garage": [Vector3(110, 0.5, 205), Vector3(125, 1.5, 222)],
+	"main_road": [Vector3(60, 0.5, 207), Vector3(140, 2.0, 200)],
+	"square": [Vector3(205, 0.5, 215), Vector3(240, 2.0, 232)],
+	"side_street": [Vector3(150, 0.5, 86), Vector3(230, 2.0, 80)],
+}
+const DAY_MINUTE := 13 * 60
+const NIGHT_MINUTE := 23 * 60
+
+
+func _ready() -> void:
+	var quality := Settings.Quality.HIGH
+	var out := "user://shots"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--quality="):
+			quality = Settings.Quality[arg.trim_prefix("--quality=")]
+		elif arg.begins_with("--out="):
+			out = arg.trim_prefix("--out=")
+	DirAccess.make_dir_recursive_absolute(out)
+	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.save_path = SAVE
+	get_tree().root.add_child(main)
+	await _frames(120)
+	GraphicsQuality.apply(quality, get_viewport(), main.environment, main.sun)
+	for time: String in ["day", "night"]:
+		# The host's sim owns the clock: the view it sends each second sets the sky.
+		main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + (DAY_MINUTE if time == "day" else NIGHT_MINUTE)
+		main.day_cycle.clock.minutes = fposmod(main.sim.state.minute, GameClock.DAY)
+		for view: String in VIEWS:
+			var spot: Array = VIEWS[view]
+			main.player.teleport(spot[0])
+			main.camera.global_position = spot[0] + Vector3(0, 1.8, 0)
+			await _frames(45)
+			var cam := get_viewport().get_camera_3d()
+			cam.global_position = spot[0] + Vector3(0, 1.8, 0)
+			cam.look_at(spot[1])
+			await _frames(3)
+			var file := "%s/%s_%s.png" % [out, view, time]
+			get_viewport().get_texture().get_image().save_png(file)
+			print("SHOT ", ProjectSettings.globalize_path(file))
+	main.hud.visible = true
+	main.queue_free()
+	await _frames(2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	get_tree().quit()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
