@@ -135,6 +135,10 @@ var _message_s := 0.0
 
 
 func _ready() -> void:
+	# `-- --save=user://other.json` plays from another save: smoke tests and testers' second games.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--save="):
+			save_path = arg.trim_prefix("--save=")
 	BodyMesh.use_people(PEOPLE)
 	CityCars.register_all()
 	_add_environment()
