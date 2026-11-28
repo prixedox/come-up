@@ -89,7 +89,7 @@ Fixer (tutorial)
 - [x] Heat in the sim, per district, decaying daily (faster lying low); per player waits for lasting player identities
 - [x] Heat per theft by tier (2/4/8), alley parts, dealer sales, poor fakes
 - [ ] Witnesses: a theft seen by a pedestrian adds more (now a fixed 20% chance in the sim; real sight lines with milestone 4's pedestrians)
-- [ ] Police from the engine (`police/`, `wanted.gd`) chase at high heat; losing them clears the chase (needs milestone 4's lanes, per plan 3.3)
+- [x] Police from the engine (`police/`, `wanted.gd`) chase at high heat; losing them clears the chase (landed with milestone 4)
 - [x] Investigation steps: rumour → surveillance (unmarked car) → informant → raid (cars and parts taken, garage sealed 2 days)
 - [x] Lower heat: lie low, bribe the shark's cop (R at the shark); scapegoat later
 - [x] HUD shows heat, the investigation step, a sealed garage and the bribe price
@@ -100,7 +100,7 @@ Fixer (tutorial)
 - [x] Decide the district: a European modern city (Martin, 2026-11-23)
 - [x] Ask the engine session for modern European buildings (2026-11-23; delivered in engine 0b774e9: perimeter block, motel, car wash, workshop, scrapyard, dealer)
 - [x] Witnesses with real sight lines (from milestone 3): a theft is seen when one of the stealing player's townspeople is within 30 m with nothing of the world between; the host takes the player's word (co-op among friends). Worlds without townspeople keep the 20% roll
-- [ ] Police chases at high heat (from milestone 3)
+- [x] Police chases at high heat (from milestone 3): a theft seen at heat 50+ sends the engine's police after the thief; busted = 30% of dirty cash, the car, +10 heat, let go by the garage. Each player has their own police (others don't see them yet; host-run chases with milestone 9)
 
 - [x] Procedural district from the engine's city tools instead of the greybox (`District`: the engine's modern blocks on the main road and avenue, a workshop as the garage, car wash, scrapyard, motel and car dealer; the pub is still the engine's old shop box)
 - [x] Places from data: fence, shark, garage, motel, fixer, printer shop (`Places`, filled by `District` and `Greybox`)

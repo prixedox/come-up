@@ -15,7 +15,8 @@ var state: HustlerState
 ## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
 ## {ev: "revinned", id}, {ev: "layer_won", day, earned}, {ev: "seen", heat},
-## {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}. Presentation
+## {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
 
@@ -119,7 +120,10 @@ func _after_theft(tier: HustlerConfig.CarTier, seen: bool) -> void:
 	if seen:
 		heat += heat * config.witness_extra_percent / 100
 		events.append({ev = "seen", heat = heat})
+	var hot := state.heat + heat >= config.chase_heat
 	_add_heat(heat)
+	if seen and hot:
+		events.append({ev = "chase"})
 	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
 			and state.thefts >= config.thefts_for_lockpick[state.lockpick_level + 1]:
 		state.lockpick_level += 1
@@ -558,6 +562,19 @@ func _check_won() -> void:
 	if not state.layer_won and state.debt_balance == 0 and state.has_garage and state.has_printer:
 		state.layer_won = true
 		events.append({ev = "layer_won", day = state.day() + 1, earned = state.earned.duplicate()})
+
+
+## The police caught a player: a fine out of the dirty cash, the stolen car they had (`car_id`,
+## or -1) taken, and more heat.
+func bust(car_id: int) -> String:
+	var fine := state.dirty_cash * config.busted_fine_percent / 100
+	state.dirty_cash -= fine
+	var had := state.stolen_cars.filter(func(c: Dictionary) -> bool: return c.id == car_id)
+	for car in had:
+		state.stolen_cars.erase(car)
+	events.append({ev = "busted", fine = fine, car_id = car_id if not had.is_empty() else -1})
+	_add_heat(config.heat_busted)
+	return ""
 
 
 func _try_pay(amount: int) -> bool:

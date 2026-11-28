@@ -487,3 +487,26 @@ func test_traffic_updates_move_only_the_towns_cars() -> void:
 	assert_eq(traffic.global_transform, to)
 	assert_eq(traffic.linear_velocity, Vector3(4, 0, 0))
 	assert_eq(parked.global_transform, parked_at, "a parked car is not the town's to move")
+
+
+func test_a_chase_sends_police_and_busted_costs_cash() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	m.apply_event({ev = "chase"})
+	assert_eq(m.wanted.stars, 1)
+	await wait_physics_frames(10)
+	assert_eq(m.dispatch.active_units(), 1, "a police car comes for a one-star thief")
+	assert_eq(m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("police")).size(), 0,
+		"police cars are not street cars to steal")
+	m.sim.state.dirty_cash = 1000
+	m.player.global_position = Vector3(5, 0.5, 5)
+	m._on_busted()
+	await wait_physics_frames(2)
+	assert_eq(m.wanted.stars, 0)
+	assert_lt(m.player.global_position.distance_to(m.places.spawn), 2.0, "let go by the garage")
+	# What _on_busted asks for; Net hands it to the scene's Main, which in a test is not `m`.
+	m.host_op({op = "busted", car = ""}, 1)
+	assert_eq(m.sim.state.dirty_cash, 1000 - 1000 * m.config.busted_fine_percent / 100)

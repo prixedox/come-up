@@ -559,3 +559,30 @@ func test_alley_strips_poor_fakes_and_whole_cars_draw_heat() -> void:
 	sim.state.fake_cash.append({face_value = 1000, quality = 0.5})
 	sim.sell_fake_cash()
 	assert_eq(sim.state.heat, alley + 3, "half-good fakes: half of 6")
+
+
+func test_a_theft_seen_at_high_heat_brings_a_chase() -> void:
+	var sim := _sim()
+	assert_eq(sim.steal_car_witnessed(HustlerConfig.CarTier.JUNKER, true), "")
+	assert_false(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "chase"), "a first theft is not worth a chase")
+	sim.events.clear()
+	sim.state.heat = sim.config.chase_heat - 1
+	assert_eq(sim.steal_car_witnessed(HustlerConfig.CarTier.JUNKER, false), "")
+	assert_false(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "chase"), "nobody saw it")
+	assert_eq(sim.steal_car_witnessed(HustlerConfig.CarTier.JUNKER, true), "")
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "chase"))
+
+
+func test_busted_costs_a_share_of_the_cash_the_car_and_heat() -> void:
+	var sim := _sim(1000)
+	sim.steal_car_witnessed(HustlerConfig.CarTier.JUNKER, false)
+	var id: int = sim.state.stolen_cars[0].id
+	var heat := sim.state.heat
+	sim.events.clear()
+	assert_eq(sim.bust(id), "")
+	assert_eq(sim.state.dirty_cash, 1000 - 1000 * sim.config.busted_fine_percent / 100)
+	assert_true(sim.state.stolen_cars.is_empty(), "they keep the car")
+	assert_eq(sim.state.heat, heat + sim.config.heat_busted)
+	assert_eq(sim.events[0], {ev = "busted", fine = 300, car_id = id})
+	assert_eq(sim.bust(-1), "", "caught on foot")
+	assert_eq(sim.events[-1].car_id, -1)

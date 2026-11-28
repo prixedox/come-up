@@ -43,6 +43,13 @@ var places: Places
 var population: Population
 ## What townspeople saw: thefts they witness will land here (milestone 3's witnesses).
 var crime_log := CrimeLog.new()
+## The district's traffic lanes, which traffic and police drive; null in the greybox.
+var lanes: LaneGraph
+## How badly the police want this player, and the engine's dispatch that sends them: each player
+## has their own, like the townspeople (shortcut: other players don't see your police; host-run
+## chases come with milestone 9's combat sync). Null in the greybox.
+var wanted: Wanted
+var dispatch: PoliceDispatch
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -114,9 +121,12 @@ func _ready() -> void:
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
 	if not use_greybox:
 		var layout := District.layout()
-		# An empty lane graph: Population would also drive traffic, which isn't decided yet (4.9).
-		population = Population.spawn(layout, WalkGraph.from_layout(layout), LaneGraph.new(), 2026, cars, player, crime_log)
+		var walk := WalkGraph.from_layout(layout)
+		lanes = LaneGraph.from_layout(layout)
+		# An empty lane graph: Come Up drives its own traffic (_add_traffic), in its own kinds.
+		population = Population.spawn(layout, walk, LaneGraph.new(), 2026, cars, player, crime_log)
 		add_child(population)
+		_add_police(walk)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Label.new()
@@ -140,7 +150,7 @@ func _ready() -> void:
 		for slot in places.slots.size():
 			_fill_slot(slot)
 		if population != null:
-			_add_traffic(LaneGraph.from_layout(District.layout()))
+			_add_traffic(lanes)
 		view = _sim_view()
 		day_cycle.clock.minutes = fposmod(view.minute, GameClock.DAY)
 	if DisplayServer.get_name() != "headless":
@@ -401,6 +411,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if car != null and op.get("op") == "sell_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
 			and car != seat.car and _flat(car.global_position, places.dealer) <= places.dealer_lot:
 		target = {id = car.get_meta("sim_id")}
+	if car != null and op.get("op") == "busted" and car.get_meta("sim_id", -1) >= 0:
+		target = {id = car.get_meta("sim_id")}
 	if op.get("op") == "sleep" and not _everyone_at_the_motel():
 		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
 		return
@@ -425,6 +437,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 					_emit(_new_car(slot))
 			else:
 				_emit({ev = "stolen", car = String(car.name), id = id})
+			if sim.events.any(func(e: Dictionary) -> bool: return e.ev == "chase"):
+				Net.tell(peer, {ev = "chase"})
 		"strip":
 			var stolen := sim.stolen_car(target.id)
 			var where := "in the garage" if target.place == HustlerSim.Place.GARAGE else "in the alley: slow, and parts get damaged"
@@ -451,6 +465,15 @@ func host_op(op: Dictionary, peer: int) -> void:
 			if slot >= 0:
 				_emit(_new_car(slot))
 			Net.tell(peer, {ev = "done", text = "The dealer paid $%d for the car, no questions asked." % (sim.state.dirty_cash - cash_before)})
+		"busted":
+			if car != null and target.has("id"):
+				var slot: int = car.get_meta("slot")
+				_emit({ev = "removed", car = String(car.name)})
+				if slot >= 0:
+					_emit(_new_car(slot))
+			var fine: int = cash_before - sim.state.dirty_cash
+			Net.tell(peer, {ev = "done", text = "BUSTED. A night in the cells, a $%d fine%s." % [fine,
+				" and the car impounded" if target.has("id") else ""]})
 		"bribe":
 			Net.tell(peer, {ev = "done", text = "Shark: my cop will lose some paperwork. Cost you $%d." % (cash_before - sim.state.dirty_cash)})
 		"buy_tool":
@@ -683,6 +706,32 @@ func _new_car(slot: int) -> Dictionary:
 		xform = places.slots[slot], stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false}
 
 
+## The engine's police for this player. Their cars stand in a node of their own, out of `cars`,
+## so nobody steals one (police cars aren't Hustler loot). Crimes the engine sees (an officer hit,
+## gunfire) raise the stars; a theft seen at high heat does too (the "chase" event).
+func _add_police(walk: WalkGraph) -> void:
+	var police := Node3D.new()
+	police.name = "PoliceCars"
+	add_child(police)
+	wanted = Wanted.new()
+	population.wanted = wanted
+	crime_log.crime.connect(func(kind: Wanted.Crime, _at: Vector3) -> void: wanted.report(kind))
+	dispatch = PoliceDispatch.new()
+	add_child(dispatch)
+	dispatch.setup(police, lanes, player, wanted, crime_log, walk)
+	dispatch.busted.connect(_on_busted)
+
+
+## Caught: the police take the stolen car we sat in, fine us, and let us go by the garage.
+func _on_busted() -> void:
+	var car := seat.car
+	if car != null:
+		seat.force_exit(car.door_point(Car.LEFT))
+	Net.request_op({op = "busted", car = String(car.name) if car != null else ""})
+	wanted.clear()
+	player.teleport(places.spawn)
+
+
 ## Host: TRAFFIC cars in the main road's mix on the district's lanes, each driven by the engine's
 ## TrafficDriver. They are street cars like the parked ones, marked `carjack`: stealing one pulls
 ## its driver out.
@@ -832,6 +881,10 @@ func apply_event(event: Dictionary) -> void:
 				_working_car = ""
 			if event.op.get("op") == "steal" and seat.car != null and seat.car.name == event.op.get("car"):
 				seat.force_exit(seat.car.door_point(Car.LEFT))
+		"chase":
+			if wanted != null:
+				wanted.report(Wanted.Crime.CARJACK)
+				_say("Someone called it in: police on the way. Lose them.")
 		"done":
 			_say(event.text)
 
@@ -1022,7 +1075,8 @@ func _hud_text() -> String:
 		return "Joining..."
 	var minute: int = view.minute
 	var lines := [
-		"Day %d  %s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute)],
+		"Day %d  %s%s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute),
+			"   WANTED %s" % "*".repeat(wanted.stars) if wanted != null and wanted.stars > 0 else ""],
 		"Dirty cash $%d   Debt $%d   Due by day %d: $%d" % [view.cash, view.debt, view.due_day, view.due],
 		"Lockpick %d%s" % [view.lockpick, "   (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
 		"Parts $%d   Stolen cars waiting %d   Garage %s   Motel room %s" % [view.parts, view.stolen,

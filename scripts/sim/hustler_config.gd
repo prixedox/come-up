@@ -78,6 +78,11 @@ var investigation_ease := 10
 ## A raid seals the garage for this long and leaves the heat here.
 var raid_garage_days := 2
 var heat_after_raid := 50
+## From this heat on, a theft someone saw brings the police after the thief (a chase).
+var chase_heat := 50
+## Caught by the police: they keep this share of the dirty cash and the car, and the heat rises.
+var busted_fine_percent := 30
+var heat_busted := 10
 ## A bribe (through the shark's cop) takes this much heat off, at most once a day, for a price that
 ## rises with the heat.
 var bribe_heat := 20
