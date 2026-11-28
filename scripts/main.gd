@@ -35,12 +35,6 @@ const PEOPLE: Array[PackedScene] = [
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB}
 ## The phone keeps this many messages.
 const INBOX := 12
-## Come Up's names for the engine's weapons (the engine's own are Hradov's Czech).
-const WEAPON_NAMES := {
-	&"fists": "Fists", &"bat": "Baseball bat", &"knife": "Knife", &"crowbar": "Crowbar", &"pistol": "Pistol",
-	&"sokol": "Heavy pistol", &"shotgun": "Sawn-off shotgun", &"vosa": "Machine pistol", &"samopal": "Assault rifle",
-	&"bolt_rifle": "Hunting rifle", &"molotov": "Molotov", &"grenade": "Grenade",
-}
 ## The car radio's dial, the same in every car; &"" is off.
 const STATIONS: Array[StringName] = [&"radio_pop", &"radio_brass", &""]
 const STATION_NAMES := {&"radio_pop": "Radio: Pop 101", &"radio_brass": "Radio: Brass FM", &"": "Radio off"}
@@ -159,6 +153,7 @@ func _ready() -> void:
 			save_path = arg.trim_prefix("--save=")
 	BodyMesh.use_people(PEOPLE)
 	CityCars.register_all()
+	CityWeapons.register_all()
 	AudioBuses.ensure()
 	# The engine's sounds synthesise on a worker while the world builds; nothing plays before the wait.
 	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
@@ -487,7 +482,7 @@ func second_action() -> void:
 		_shown_weapon = (_shown_weapon + 1) % goods.size()
 		var id: String = goods[_shown_weapon]
 		var owned: bool = id in view.get("weapons", [])
-		_say("Dealer: %s, %s. F: buy. G: next." % [WEAPON_NAMES[StringName(id)],
+		_say("Dealer: %s, %s. F: buy. G: next." % [CityWeapons.name_of(StringName(id)),
 			"a box of rounds $%d" % config.ammo_price if owned else "$%d" % config.weapon_prices[id]])
 	elif _flat(at, places.fixer) <= Places.REACH:
 		Net.request_op({op = "buy_tool" if view.tool_for_sale or not view.get("layer_won", false) else "buy_crew_slot"})
@@ -881,7 +876,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 		"harvest":
 			Net.tell(peer, {ev = "done", text = "Cut and dried: %d Moss in hand." % sim.state.stock.get("moss", {units = 0}).units})
 		"buy_weapon":
-			Net.tell(peer, {ev = "done", text = "Dealer: the %s's yours. Keep it out of sight. (Number keys or the wheel to pick it.)" % WEAPON_NAMES[StringName(op.weapon)]})
+			Net.tell(peer, {ev = "done", text = "Dealer: the %s's yours. Keep it out of sight. (Number keys or the wheel to pick it.)" % CityWeapons.name_of(StringName(op.weapon))})
 		"buy_ammo":
 			Net.tell(peer, {ev = "ammo", weapon = op.weapon})
 		"hospital":
@@ -1370,7 +1365,7 @@ func apply_event(event: Dictionary) -> void:
 		"ammo":
 			var spec := WeaponSpecs.get_spec(StringName(event.weapon))
 			arsenal.give(StringName(event.weapon), spec.get("pickup_ammo", 0))
-			_say("Dealer: a box for the %s." % WEAPON_NAMES[StringName(event.weapon)])
+			_say("Dealer: a box for the %s." % CityWeapons.name_of(StringName(event.weapon)))
 		"van_stopped":
 			if van_job != null:
 				van_job.stopped()
@@ -1598,7 +1593,7 @@ func _hud_sections() -> Dictionary:
 	var weapon := ""
 	var held := arsenal.states[arsenal.current] as WeaponState
 	if arsenal.current != &"fists":
-		weapon = "%s%s" % [WEAPON_NAMES[arsenal.current], "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""]
+		weapon = "%s%s" % [CityWeapons.name_of(arsenal.current), "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""]
 	if _holdup_s >= 0.0:
 		action.append("HOLDUP: keep the gun on the clerk, %d s" % ceili(_holdup_s))
 	if _cooking != null:

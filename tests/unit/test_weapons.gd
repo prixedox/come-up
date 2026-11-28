@@ -8,8 +8,9 @@ func _sim(cash := 10000) -> HustlerSim:
 
 
 func test_every_weapon_on_sale_is_one_the_engine_has() -> void:
+	CityWeapons.register_all()
 	for id: String in HustlerConfig.new().weapon_prices:
-		assert_true(StringName(id) in WeaponSpecs.ORDER, id)
+		assert_true(StringName(id) in WeaponSpecs.order(), id)
 
 
 func test_a_weapon_is_bought_once_and_rounds_need_it() -> void:

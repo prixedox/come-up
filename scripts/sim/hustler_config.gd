@@ -125,6 +125,7 @@ var max_crew_slots := 3
 var weapon_prices := {
 	"bat": 80, "knife": 150, "crowbar": 120, "pistol": 1200, "sokol": 1800, "shotgun": 2500,
 	"vosa": 4000, "samopal": 7000, "bolt_rifle": 5000, "molotov": 300, "grenade": 600,
+	"golf_club": 100, "machete": 250, "revolver": 2200, "pump_shotgun": 4500, "compact_smg": 5500, "carbine": 9000,
 }
 var ammo_price := 100
 ## The drug racket (milestone 10): a flat rented by the day holds grow_slots plants and the cook

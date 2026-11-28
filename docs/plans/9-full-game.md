@@ -38,7 +38,8 @@ engine's 11 weapons for dirty cash (G shows the next, F buys, F again buys a box
 are the crew's and kept in the save (v11), every player carries them. The engine's Arsenal is on each player
 (1-6, wheel, left mouse fires, right aims, R reloads); gunfire reaches the townspeople and the wanted level.
 Killed: wake at the motel, the hospital bill is 20% of the dirty cash. The second action moved from R to G
-(R is the engine's reload). Not yet: weapon names and modern kinds from the engine (9.3), armour,
+(R is the engine's reload). Since 6abf6bf (9.3): English names and six modern kinds (golf club, machete, revolver, pump shotgun,
+compact SMG, carbine) through WeaponSpecs.register, 18 weapons in all. Not yet: own meshes for them, armour,
 co-op hits (9.5: a guest's shots only hit on their own machine).
 
 ### 10. Drugs racket
