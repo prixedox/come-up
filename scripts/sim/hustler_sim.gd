@@ -420,6 +420,61 @@ func deliver() -> String:
 	return ""
 
 
+## --- Story (milestone 16) ---------------------------------------------------------------
+
+## Whether contact `id` has met the crew: what they call about is in reach. Once they've counted
+## anything, they stay met (selling the last gun doesn't lose Kovac's number).
+func story_met(id: String) -> bool:
+	if state.story.has(id):
+		return true
+	match Story.CONTACTS[id].met:
+		"has_flat":
+			return state.has_flat
+		"armed":
+			return state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan")
+	push_error("HustlerSim.story_met: contact %s has an unknown condition %s" % [id, Story.CONTACTS[id].met])
+	return false
+
+
+## Contact `id`'s current mission, or {} before meeting them or after their last.
+func story_mission(id: String) -> Dictionary:
+	if not story_met(id):
+		return {}
+	return Story.mission(id, state.story.get(id, {index = 0}).index)
+
+
+## An applied request: counts toward every met contact's current mission; a finished one pays.
+func story_event(op: Dictionary) -> void:
+	for id: String in Story.CONTACTS:
+		var m := story_mission(id)
+		var amount := Story.counts(m, op)
+		if amount == 0:
+			continue
+		var at: Dictionary = state.story.get(id, {index = 0, progress = 0})
+		at.progress += amount
+		if at.progress >= m.get("count", 1):
+			at.index += 1
+			at.progress = 0
+			_earn("jobs", m.pay)
+			var next := Story.mission(id, at.index)
+			events.append({ev = "story_done", contact = id, title = m.title, pay = m.pay, next = next.get("title", "")})
+			if id == Story.FINALE and next.is_empty():
+				events.append({ev = "story_end", day = state.day() + 1, earned = state.earned.duplicate()})
+		state.story[id] = at
+
+
+## Why `heist` isn't open in the story yet, or "".
+func _story_blocker(heist: String) -> String:
+	var where := Story.heist_mission(heist)
+	if where.is_empty():
+		return ""
+	if not story_met(where.contact):
+		return "Nobody's put you onto this one. Get a gun: people start calling."
+	if state.story.get(where.contact, {index = 0}).index < where.index:
+		return "%s hasn't set this one up yet: finish what he's given you first (Tab)." % Story.name_of(where.contact)
+	return ""
+
+
 ## A request named `goal` was applied: if it is what the current job asks for, the fixer pays and
 ## the next job comes up. Returns what he paid, 0 when the request wasn't the job.
 func job_event(goal: String) -> int:
@@ -751,6 +806,9 @@ func heist_blocker(id: String) -> String:
 	var plan: Dictionary = state.heists.get(id, {preps = [], ready_day = 0})
 	if state.day() < plan.ready_day:
 		return "Too soon: they're still jumpy after the last time. Wait till day %d." % (plan.ready_day + 1)
+	var story := _story_blocker(id)
+	if story != "":
+		return story
 	if state.heat > h.min_heat_free:
 		return "Too much heat on you for this one (%d, needs %d or less)." % [state.heat, h.min_heat_free]
 	if h.needs_gun and not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):

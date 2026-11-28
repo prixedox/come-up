@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 14
+const VERSION := 15
 
 var version := VERSION
 var minute := 0
@@ -29,6 +29,8 @@ var cooks_done := 0
 ## Heists by Heists id: {preps: [prep ids done], ready_day: day it can be hit again}. Missing = never
 ## planned.
 var heists := {}
+## Story contacts met so far, by Story id: {index: current mission, progress: count toward it}.
+var story := {}
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -113,6 +115,7 @@ func to_dict() -> Dictionary:
 		clean_cash = clean_cash, has_front = has_front, laundering = laundering, crew_slots = crew_slots,
 		weapons = weapons.duplicate(), has_flat = has_flat, plants = plants.duplicate(true), cook = cook.duplicate(),
 		stock = stock.duplicate(true), cooks_done = cooks_done, heists = heists.duplicate(true),
+		story = story.duplicate(true),
 	}
 
 
@@ -151,6 +154,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 13:
 		# Versions 1-13 had no heists.
 		d.merge({heists = {}})
+	if int(version) <= 14:
+		# Versions 1-14 had no story contacts: whoever the save qualifies for calls from the start.
+		d.merge({story = {}})
 	if int(version) <= 12:
 		# Versions 1-12 had no dealing skill: everyone starts average at it.
 		for key: String in ["crew", "candidates"]:
@@ -267,6 +273,15 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has a malformed heist %s: %s" % [str(id), str(h)])
 			return null
 		s.heists[String(id)] = {preps = (h.preps as Array).map(func(p: Variant) -> String: return String(p)), ready_day = int(h.ready_day)}
+	if not d.get("story") is Dictionary:
+		push_error("HustlerState: save field story is %s, expected a dictionary" % str(d.get("story")))
+		return null
+	for id: Variant in d.story:
+		var at: Variant = d.story[id]
+		if not (id in Story.CONTACTS and at is Dictionary and _numbers(at, ["index", "progress"]) and at.index >= 0 and at.progress >= 0):
+			push_error("HustlerState: save has a malformed story contact %s: %s" % [str(id), str(at)])
+			return null
+		s.story[String(id)] = {index = int(at.index), progress = int(at.progress)}
 	for key: String in ["crew", "candidates"]:
 		if not d.get(key) is Array:
 			push_error("HustlerState: save field %s is %s, expected a list" % [key, str(d.get(key))])

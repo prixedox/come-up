@@ -5,6 +5,8 @@ func _sim() -> HustlerSim:
 	var sim := HustlerSim.new(HustlerConfig.new(), HustlerState.new())
 	sim.state.dirty_cash = 1000
 	sim.state.has_motel_room = false
+	# Kovac's chain done: every heist open (the story's gating has its own test in test_story).
+	sim.state.story = {kovac = {index = Story.CONTACTS.kovac.missions.size(), progress = 0}}
 	return sim
 
 

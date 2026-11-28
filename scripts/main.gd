@@ -985,6 +985,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
 			"layer_won":
 				_emit({ev = "layer_won", day = e.day, earned = e.earned})
+			"story_end":
+				_emit({ev = "story_end", day = e.day, earned = e.earned})
 			"seen":
 				_emit({ev = "done", text = "Someone saw that. Heat +%d." % e.heat})
 			"investigation":
@@ -1022,6 +1024,9 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
 			"dealer_robbed":
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
+			"story_done":
+				var next: String = " Next: %s (Tab)." % e.next if e.next != "" else " That's all I've got. For now."
+				_emit({ev = "done", text = "%s: \"%s\" done. $%d.%s" % [Story.name_of(e.contact), e.title, e.pay, next]})
 			"heist_done":
 				var crew_part: String = " The crew (%d) took $%d." % [e.crew, e.cut] if e.crew > 0 else ""
 				_emit({ev = "done", text = ("%s: $%d.%s The alarm's going: get away." if e.heist in ["store", "jewels", "bank"]
@@ -1318,6 +1323,11 @@ func _sim_view() -> Dictionary:
 			out[id] = sim.heist_blocker(id)
 			return out, {}),
 		van_next_prep = sim.next_prep("van"),
+		story = Story.CONTACTS.keys().filter(func(id: String) -> bool: return not sim.story_mission(id).is_empty()).map(
+			func(id: String) -> Dictionary:
+				var m := sim.story_mission(id)
+				return {contact = Story.name_of(id), title = m.title, brief = m.brief, count = m.get("count", 1),
+					progress = s.story.get(id, {progress = 0}).progress}),
 		heist_next = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.next_prep(id)
 			return out, {}),
@@ -1366,6 +1376,17 @@ func apply_event(event: Dictionary) -> void:
 			if car != null:
 				car.set_meta("stolen", true)
 				car.set_meta("sim_id", event.id)
+		"story_end":
+			Sfx.ui(&"sting_won")
+			var made: Dictionary = event.earned
+			SummaryPanel.open(overlay, "\n".join([
+				"THE BIG ONE", "",
+				"Day %d: the bank's vault is empty and the city knows your name." % event.day, "",
+				"Cars:      $%d" % made.get("cars", 0), "Fake cash: $%d" % made.get("fake_cash", 0),
+				"Jobs:      $%d" % made.get("jobs", 0), "Product:   $%d" % made.get("drugs", 0),
+				"Heists:    $%d" % made.get("heists", 0), "",
+				"The story's done; the city isn't. Every racket and heist stays open.",
+			]))
 		"layer_won":
 			Sfx.ui(&"sting_won")
 			var earned: Dictionary = event.earned
@@ -1632,6 +1653,9 @@ func phone_jobs() -> Array[String]:
 		jobs.append("Fixer: %s. %s" % [view.job_title, view.job_brief])
 	else:
 		jobs.append("Fixer: has work for you (F at the fixer).")
+	for m: Dictionary in view.get("story", []):
+		var count: String = " (%d/%d)" % [m.progress, m.count] if m.count > 1 else ""
+		jobs.append("%s: %s%s. %s" % [m.contact, m.title, count, m.brief])
 	for id: String in Heists.LIST:
 		var blocker: String = view.heist_blockers.get(id, "")
 		var next: String = view.get("heist_next", {}).get(id, "")

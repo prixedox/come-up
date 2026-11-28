@@ -33,6 +33,7 @@ static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 	var err := _apply(sim, name, op, car)
 	if err == "":
 		sim.job_event(name)
+		sim.story_event(op)
 	return err
 
 

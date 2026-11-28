@@ -22,7 +22,7 @@ what confuses you is exactly what we want to hear.
 | C / H | Crew: who the fixer knows / sign them on (at the fixer); elsewhere H picks a worker and C gives them the next order (one is "come on the next heist") |
 | H at the flat | Start a cook |
 | 1-6, wheel, left / right mouse, R | Pick a weapon, fire, aim, reload |
-| Tab | Phone: your messages and the work on offer (jobs, heists) |
+| Tab | Phone: your messages, the fixer's job, Ruth's and Kovac's missions once they call, and each heist's state |
 | F8 | Graphics quality: LOW, MEDIUM, HIGH |
 | Esc | Menu: settings (mouse, volume, music, fullscreen, graphics), save and quit |
 

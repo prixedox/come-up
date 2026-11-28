@@ -25,6 +25,11 @@ func _boot() -> Main:
 	return m
 
 
+## Kovac's chain done, so every heist is open: the story's gating has its own test (test_story).
+func _open_every_heist(m: Main) -> void:
+	m.sim.state.story = {kovac = {index = Story.CONTACTS.kovac.missions.size(), progress = 0}}
+
+
 func _remove_saves() -> void:
 	for file in DirAccess.get_files_at("user://"):
 		if file.begins_with(SAVE.get_file().get_basename()):
@@ -642,6 +647,7 @@ func test_the_money_van_is_tailed_stopped_and_cracked() -> void:
 	m.save_path = SAVE
 	add_child_autofree(m)
 	await wait_physics_frames(2)
+	_open_every_heist(m)
 	var van: Car = m.van_job.van()
 	assert_not_null(van, "the van drives the district")
 	assert_true(van.has_meta("traffic") and van.has_meta("armoured"))
@@ -725,6 +731,7 @@ func test_the_phone_keeps_messages_and_lists_the_work() -> void:
 
 
 func test_the_jeweller_is_cased_then_smashed_case_by_case() -> void:
+	_open_every_heist(main)
 	var job := main.jewel_job
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_eq(main.view.heist_next.jewels, "casing")
@@ -758,6 +765,7 @@ func test_the_jeweller_is_cased_then_smashed_case_by_case() -> void:
 
 
 func test_the_shipment_truck_comes_at_night_and_pays_at_the_garage() -> void:
+	_open_every_heist(main)
 	var job := main.shipment_job
 	main.player.global_position = main.places.warehouse
 	assert_eq(main._spot(), "warehouse")
@@ -783,6 +791,7 @@ func test_the_shipment_truck_comes_at_night_and_pays_at_the_garage() -> void:
 
 
 func test_the_club_needs_a_jacket_and_the_managers_keycard_then_a_drill_at_night() -> void:
+	_open_every_heist(main)
 	var job := main.club_job
 	main.player.global_position = main.places.club
 	assert_eq(main._spot(), "club")
@@ -814,6 +823,7 @@ func test_the_club_needs_a_jacket_and_the_managers_keycard_then_a_drill_at_night
 
 
 func test_the_bank_takes_three_preps_and_a_vault_held_in_opening_hours() -> void:
+	_open_every_heist(main)
 	var job := main.bank_job
 	main.player.global_position = main.places.bank
 	assert_eq(main._spot(), "bank")
@@ -837,3 +847,12 @@ func test_the_bank_takes_three_preps_and_a_vault_held_in_opening_hours() -> void
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "heist_finish", heist = "bank", clean = 1.0}, 1)
 	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.bank.take_min)
+
+
+func test_a_met_contact_is_on_the_phone_and_calls_when_a_mission_is_done() -> void:
+	main.sim.state.weapons.append("pistol")
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Kovac: Show me")))
+	main.host_op({op = "heist_finish", heist = "store", clean = 1.0}, 1)
+	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("Kovac") and l.contains("Shine")), "the call names what's next")
+	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Kovac: Shine")))
