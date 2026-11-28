@@ -23,7 +23,7 @@ what confuses you is exactly what we want to hear.
 | H at the flat | Start a cook |
 | 1-6, wheel, left / right mouse, R | Pick a weapon, fire, aim, reload |
 | F8 | Graphics quality: LOW, MEDIUM, HIGH |
-| Esc | Free the mouse |
+| Esc | Menu: settings (mouse, volume, music, fullscreen, graphics), save and quit |
 
 ## What to try
 You start with a stolen car's worth of nothing and a loan shark's debt. Steal cars, strip them, sell

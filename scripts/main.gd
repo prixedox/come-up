@@ -131,6 +131,7 @@ var day_cycle: DayCycle
 ## The host's weather; guests copy it from the view each second.
 var weather := Weather.new()
 var music: Music
+var pause_menu: PauseMenu
 var _station := 0
 var settings := Settings.new()
 ## Host and offline: the playtest log of this session (milestone 6.3).
@@ -218,6 +219,10 @@ func _ready() -> void:
 	add_child(overlay)
 	hud = Hud.new()
 	overlay.add_child(hud)
+	pause_menu = PauseMenu.new()
+	overlay.add_child(pause_menu)
+	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)
+	PauseMenu.apply_all(settings, camera)
 	for action: StringName in GAME_KEYS:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -244,10 +249,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
-		var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if captured else Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("act") and _cooking != null:
+	if event.is_action_pressed("act") and _cooking != null:
 		_cooking.press()
 		if _cooking.done():
 			Net.request_op({op = "cook", product = _shown_product, quality = _cooking.quality()})
@@ -1675,12 +1677,11 @@ func _add_environment() -> void:
 	add_child(rain)
 	rain.setup(weather)
 	# A missing file is a first start; an unreadable one keeps the defaults and says why.
-	if FileAccess.file_exists(SETTINGS_PATH) and settings.load(SETTINGS_PATH) != OK:
-		push_error("Main: could not read %s, using default settings" % SETTINGS_PATH)
+	if FileAccess.file_exists(_settings_path()) and settings.load(_settings_path()) != OK:
+		push_error("Main: could not read %s, using default settings" % _settings_path())
 	for problem in settings.problems:
 		push_warning("Main: %s" % problem)
 	GraphicsQuality.apply(settings.quality, get_viewport(), env, sun)
-	AudioBuses.set_music_volume(settings.music_volume)
 
 
 ## The clock and weather from the host's view, so every player sees the same sky.
@@ -1694,6 +1695,22 @@ func _sync_sky() -> void:
 	weather.kind = sky.kind
 
 
+## The player's settings file; tests, probes and smoke runs keep their own beside their save.
+func _settings_path() -> String:
+	return SETTINGS_PATH if save_path == DEFAULT_SAVE else save_path.get_basename() + "_settings.cfg"
+
+
+func _set_quality(quality: Settings.Quality) -> void:
+	settings.quality = quality
+	GraphicsQuality.apply(settings.quality, get_viewport(), environment, sun)
+
+
+func _save_and_quit() -> void:
+	if sim != null:
+		save()
+	get_tree().quit()
+
+
 ## The tense cue: the police are after us, or a holdup or the van is under way.
 func _tense() -> bool:
 	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0)
@@ -1701,10 +1718,9 @@ func _tense() -> bool:
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.
 func cycle_quality() -> void:
-	settings.quality = (settings.quality + 1) % Settings.Quality.size() as Settings.Quality
-	GraphicsQuality.apply(settings.quality, get_viewport(), environment, sun)
-	if settings.save(SETTINGS_PATH) != OK:
-		push_error("Main: could not save %s" % SETTINGS_PATH)
+	_set_quality((settings.quality + 1) % Settings.Quality.size() as Settings.Quality)
+	if settings.save(_settings_path()) != OK:
+		push_error("Main: could not save %s" % _settings_path())
 	_say("Graphics: %s (F8 to change)" % Settings.Quality.keys()[settings.quality])
 
 

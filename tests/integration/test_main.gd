@@ -27,7 +27,7 @@ func _boot() -> Main:
 
 func _remove_saves() -> void:
 	for file in DirAccess.get_files_at("user://"):
-		if file.begins_with(SAVE.get_file()):
+		if file.begins_with(SAVE.get_file().get_basename()):
 			DirAccess.remove_absolute("user://" + file)
 
 
@@ -651,6 +651,8 @@ func test_the_money_van_is_tailed_stopped_and_cracked() -> void:
 	m._emit({ev = "view", view = m._sim_view()})
 	assert_eq(m.view.van_next_prep, "van_route")
 	m.player.global_position = van.global_position + Vector3(VanJob.TAIL_NEAR + 10.0, 0, 0)
+	# The job's own physics frames may already have counted a moment of tailing from the spawn spot.
+	m.van_job.tail_s = 0.0
 	m.van_job._tail(van, VanJob.TAIL_S / 2.0)
 	assert_almost_eq(m.van_job.tail_s, VanJob.TAIL_S / 2.0, 0.01)
 	m.player.global_position = van.global_position + Vector3(2.0, 0, 0)
@@ -696,3 +698,15 @@ func test_a_guest_takes_the_hosts_weather_from_the_view() -> void:
 	assert_eq(m.weather.kind, Weather.Kind.RAIN)
 	assert_almost_eq(m.weather.rain, 0.6, 0.001)
 	assert_almost_eq(m.weather.overcast, 1.0, 0.001)
+
+
+func test_the_menu_pauses_a_solo_game_and_applies_its_settings() -> void:
+	var menu := main.pause_menu
+	menu.open()
+	assert_true(get_tree().paused, "solo: the menu pauses the town")
+	menu._on_sensitivity(2.0)
+	assert_almost_eq(main.camera.sensitivity, 2.0, 0.001)
+	menu._on_quality(Settings.Quality.LOW)
+	assert_eq(main.settings.quality, Settings.Quality.LOW)
+	menu.close()
+	assert_false(get_tree().paused)
