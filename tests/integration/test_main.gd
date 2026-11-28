@@ -534,3 +534,15 @@ func test_a_worker_hired_at_the_fixer_brings_stolen_cars_to_the_garage() -> void
 	assert_true(car.has_meta("stolen"))
 	assert_eq(car.get_meta("sim_id"), main.sim.state.stolen_cars[0].id)
 	assert_string_contains(main._hud_text(), worker.name)
+
+
+func test_the_car_wash_front_is_bought_and_fed_at_its_mark() -> void:
+	main.sim.state.layer_won = true
+	main.sim.state.dirty_cash = 6000
+	main._emit({ev = "view", view = main._sim_view()})
+	main.player.global_position = main.places.front
+	main.host_op({op = "buy_front"}, 1)
+	assert_true(main.view.has_front)
+	main.host_op({op = "launder", amount = Main.LAUNDER_STEP}, 1)
+	assert_eq(main.view.laundering, Main.LAUNDER_STEP)
+	assert_string_contains(main._hud_text(), "Clean money")

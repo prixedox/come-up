@@ -22,6 +22,8 @@ var shark := Vector3.ZERO
 var fixer := Vector3.ZERO
 var motel := Vector3.ZERO
 var dealer := Vector3.ZERO
+## The car wash bought as a front: dirty cash handed in here comes out clean.
+var front := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].

@@ -15,6 +15,7 @@ const FENCE_AT := Vector3(34, 0, -22)
 const SHARK_AT := Vector3(10, 0, -30)
 const FIXER_AT := Vector3(-8, 0, -38)
 const MOTEL_AT := Vector3(-60, 0, -13)
+const FRONT_AT := Vector3(52, 0, -10)
 const DEALER_AT := Vector3(22, 0, 30)
 const DROPS: Array[Vector3] = [Vector3(66, 0, -62), Vector3(-68, 0, 60), Vector3(64, 0, 58)]
 ## Where cars stolen before a save are parked again on loading, one after another along z.
@@ -38,6 +39,7 @@ static func places() -> Places:
 	p.shark = SHARK_AT
 	p.fixer = FIXER_AT
 	p.motel = MOTEL_AT
+	p.front = FRONT_AT
 	p.dealer = DEALER_AT
 	p.drops = DROPS.duplicate()
 	for at in SLOTS:

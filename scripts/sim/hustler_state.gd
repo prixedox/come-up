@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 9
+const VERSION := 10
 
 var version := VERSION
 var minute := 0
@@ -10,6 +10,12 @@ var minute := 0
 var rng_state := 0
 
 var dirty_cash := 0
+## Laundered money: buys what dirty cash can't (milestone 5.4).
+var clean_cash := 0
+## The car wash bought as a front, and the dirty cash handed to it, washed at midnight up to its
+## daily capacity.
+var has_front := false
+var laundering := 0
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -56,6 +62,8 @@ var job_taken_day := -1
 var crew: Array[Dictionary] = []
 var candidates: Array[Dictionary] = []
 var next_crew_id := 1
+## How many workers the player can run: one, more bought with clean money.
+var crew_slots := 1
 
 ## Cash earned by racket ("cars", "fake_cash", "jobs"), for the summary when the layer is won.
 var earned := {}
@@ -89,6 +97,7 @@ func to_dict() -> Dictionary:
 		earned = earned.duplicate(), layer_won = layer_won, heat = heat, crime_today = crime_today,
 		investigation = investigation, garage_sealed_until = garage_sealed_until, bribed_day = bribed_day,
 		crew = crew.duplicate(true), candidates = candidates.duplicate(true), next_crew_id = next_crew_id,
+		clean_cash = clean_cash, has_front = has_front, laundering = laundering, crew_slots = crew_slots,
 	}
 
 
@@ -115,6 +124,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 8:
 		# Versions 1-8 had no crew.
 		d.merge({crew = [], candidates = [], next_crew_id = 1})
+	if int(version) <= 9:
+		# Versions 1-9 had no clean money or front.
+		d.merge({clean_cash = 0, has_front = false, laundering = 0, crew_slots = 1})
 	if int(version) <= 4 and d.get("stolen_cars") is Array:
 		# Versions 1-4 had no re-VIN.
 		for car: Variant in d.stolen_cars:
@@ -141,12 +153,12 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	var s := HustlerState.new()
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
 			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id", "haggle_pushes",
-			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day", "next_crew_id"]:
+			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day", "next_crew_id", "clean_cash", "laundering", "crew_slots"]:
 		if not (d.get(key) is float or d.get(key) is int):
 			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
 			return null
 		s.set(key, int(d[key]))
-	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer", "job_active", "layer_won", "crime_today"]:
+	for key in ["has_motel_room", "has_garage", "has_hacking_tool", "has_printer", "job_active", "layer_won", "crime_today", "has_front"]:
 		if not d.get(key) is bool:
 			push_error("HustlerState: save field %s is %s, expected true/false" % [key, str(d.get(key))])
 			return null
@@ -178,6 +190,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		s.batch = {ready_at_minute = int(d.batch.ready_at_minute), quality = float(d.batch.quality)}
 	if s.heat < 0 or s.heat > 100 or s.investigation < 0 or s.investigation >= HustlerConfig.new().investigation_at.size():
 		push_error("HustlerState: save has heat %d / investigation %d out of range" % [s.heat, s.investigation])
+		return null
+	if s.crew_slots < 1 or s.clean_cash < 0 or s.laundering < 0:
+		push_error("HustlerState: save has crew_slots %d, clean_cash %d, laundering %d; expected 1+, 0+, 0+" % [s.crew_slots, s.clean_cash, s.laundering])
 		return null
 	if not d.get("earned") is Dictionary:
 		push_error("HustlerState: save field earned is %s, expected a dictionary" % str(d.get("earned")))

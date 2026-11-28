@@ -23,6 +23,8 @@ const PEOPLE: Array[PackedScene] = [
 ## Come Up's own keys beside the engine's: act (F) does what the place offers, second (R) its
 ## other offer (push the fence, buy from the fixer).
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H}
+## Dirty cash handed to the car wash per F.
+const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
 const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "strip": "stripping in the garage",
 	"print": "running the printer"}
@@ -253,6 +255,11 @@ func act() -> void:
 			Net.request_op({op = "sell_car", car = String(car.name)})
 	elif _flat(at, places.motel) <= Places.REACH:
 		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
+	elif _flat(at, places.front) <= Places.REACH:
+		if view.get("has_front", false):
+			Net.request_op({op = "launder", amount = mini(LAUNDER_STEP, view.cash)})
+		else:
+			Net.request_op({op = "buy_front"})
 	elif _flat(at, places.fence) <= Places.REACH:
 		if view.fence_closed_until > view.minute:
 			_say("The fence won't deal with you until %s." % _clock(view.fence_closed_until))
@@ -290,7 +297,7 @@ func second_action() -> void:
 		else:
 			Net.request_op({op = "push"})
 	elif _flat(at, places.fixer) <= Places.REACH:
-		Net.request_op({op = "buy_tool"})
+		Net.request_op({op = "buy_tool" if view.tool_for_sale or not view.get("layer_won", false) else "buy_crew_slot"})
 	elif _flat(at, places.shark) <= Places.REACH:
 		Net.request_op({op = "bribe"})
 	elif _nearest_stolen(at) != null:
@@ -530,6 +537,12 @@ func host_op(op: Dictionary, peer: int) -> void:
 				" and the car impounded" if target.has("id") else ""]})
 		"bribe":
 			Net.tell(peer, {ev = "done", text = "Shark: my cop will lose some paperwork. Cost you $%d." % (cash_before - sim.state.dirty_cash)})
+		"buy_front":
+			Net.tell(peer, {ev = "done", text = "The car wash is yours. F here hands it dirty cash to wash: up to $%d a night comes out clean, less %d%%." % [config.front_capacity, config.front_fee_percent]})
+		"launder":
+			Net.tell(peer, {ev = "done", text = "Handed over $%d to wash tonight." % int(op.amount)})
+		"buy_crew_slot":
+			Net.tell(peer, {ev = "done", text = "Fixer: with a business behind you, you can run %d people now." % sim.state.crew_slots})
 		"buy_tool":
 			Net.tell(peer, {ev = "done", text = "Fixer: here, a hacking tool. Premium cars open with it: F by one to hack the lock."})
 		"hack":
@@ -599,6 +612,8 @@ func _show_sim_events() -> void:
 					if slot >= 0:
 						_emit(_new_car(slot))
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
+			"laundered":
+				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
 			"crew_stole":
 				_park_crew_car(e.id)
 				_emit({ev = "done", text = "%s brought in a car: it's by the garage." % sim.crew_member(e.crew).get("name", "Your worker")})
@@ -866,7 +881,8 @@ func _sim_view() -> Dictionary:
 		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
 		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until,
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress}),
-		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee}
+		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
+		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -1158,6 +1174,8 @@ func _hud_text() -> String:
 		"Parts $%d   Stolen cars waiting %d   Garage %s   Motel room %s" % [view.parts, view.stolen,
 			"yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
 	]
+	if view.get("has_front", false):
+		lines.append("Clean money $%d   Washing at the car wash $%d (F there: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
 		lines.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
 			return "%s, %s (%d%%)" % [p.name, TASK_NAMES[p.task], roundi(p.progress * 100)])))

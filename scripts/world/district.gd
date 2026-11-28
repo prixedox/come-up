@@ -105,6 +105,7 @@ static func _make_places() -> Places:
 	p.fixer = Vector3(SQUARE.get_center().x - 2, 0, SQUARE.get_center().y)
 	p.shark = Vector3(PUB.get_center().x, 0, PUB.end.y + 4)
 	p.motel = Vector3(MOTEL.get_center().x, 0, MOTEL.position.y - 3)
+	p.front = Vector3(CAR_WASH.get_center().x, 0, CAR_WASH.position.y - 2.5)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:

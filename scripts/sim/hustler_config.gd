@@ -83,7 +83,6 @@ var heat_after_raid := 50
 var crew_candidates := 3
 var crew_signing_fee := 300
 var crew_wage := 100
-var crew_slots := 1
 ## A worker does a job at this share of the player's pace, times their skill (ECONOMY.md: ~60%),
 ## so the player doing it personally always earns more.
 var worker_pace := 0.6
@@ -94,6 +93,14 @@ var worker_print_quality := 0.3
 var worker_print_quality_span := 0.4
 ## A worker not paid at midnight loses this much loyalty.
 var unpaid_loyalty := 0.1
+## The car wash as a front: bought with dirty cash at a premium, it washes up to front_capacity of
+## dirty money a day into clean, keeping front_fee_percent. Available once the Hustler layer is won.
+var front_price := 5000
+var front_capacity := 1500
+var front_fee_percent := 15
+## A second worker needs a legitimate-looking business behind them: bought with clean money.
+var crew_slot_price := 2500
+var max_crew_slots := 3
 ## From this heat on, a theft someone saw brings the police after the thief (a chase).
 var chase_heat := 50
 ## Caught by the police: they keep this share of the dirty cash and the car, and the heat rises.

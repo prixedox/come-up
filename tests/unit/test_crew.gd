@@ -128,3 +128,32 @@ func test_wages_are_paid_at_midnight_and_an_unpaid_worker_trusts_less() -> void:
 	sim.advance(HustlerConfig.MINUTES_PER_DAY)
 	assert_almost_eq(person.loyalty, loyalty - sim.config.unpaid_loyalty, 0.001)
 	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "wage_unpaid"))
+
+
+func test_the_car_wash_washes_dirty_cash_into_clean_at_midnight_up_to_its_capacity() -> void:
+	var sim := _won()
+	sim.state.dirty_cash = 10000
+	sim.state.has_motel_room = false
+	assert_ne(sim.launder(1000), "", "no front yet")
+	assert_eq(HustlerOps.apply(sim, {op = "buy_front"}, {}), "")
+	assert_eq(sim.state.dirty_cash, 10000 - sim.config.front_price)
+	assert_eq(HustlerOps.apply(sim, {op = "launder", amount = 2000}, {}), "")
+	assert_ne(sim.launder(100000), "", "only what's in hand")
+	sim.advance(HustlerConfig.MINUTES_PER_DAY - sim.state.minute % HustlerConfig.MINUTES_PER_DAY)
+	var washed := sim.config.front_capacity
+	assert_eq(sim.state.clean_cash, washed - washed * sim.config.front_fee_percent / 100)
+	assert_eq(sim.state.laundering, 2000 - washed, "the rest waits for the next night")
+	sim.advance(HustlerConfig.MINUTES_PER_DAY)
+	assert_eq(sim.state.laundering, 0)
+
+
+func test_clean_money_buys_room_for_another_worker() -> void:
+	var sim := _won()
+	assert_ne(sim.buy_crew_slot(), "", "no clean money")
+	sim.state.clean_cash = sim.config.crew_slot_price
+	assert_eq(HustlerOps.apply(sim, {op = "buy_crew_slot"}, {}), "")
+	assert_eq(sim.state.crew_slots, 2)
+	assert_eq(sim.hire(0), "")
+	assert_eq(sim.hire(0), "", "two workers now")
+	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
+	assert_eq(copy.crew_slots, 2, "kept in the save")

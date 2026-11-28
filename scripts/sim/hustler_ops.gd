@@ -14,7 +14,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot",
 ]
 
 
@@ -97,6 +97,14 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.bribe()
 		"busted":
 			return sim.bust(car.get("id", -1))
+		"buy_front":
+			return sim.buy_front()
+		"launder":
+			if not (op.get("amount") is int or op.get("amount") is float):
+				return "launder needs an amount, got %s" % str(op.get("amount"))
+			return sim.launder(int(op.amount))
+		"buy_crew_slot":
+			return sim.buy_crew_slot()
 		"hire":
 			if not (op.get("index") is int or op.get("index") is float):
 				return "hire needs a candidate index, got %s" % str(op.get("index"))

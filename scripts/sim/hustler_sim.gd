@@ -16,7 +16,7 @@ var state: HustlerState
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
 ## {ev: "revinned", id}, {ev: "layer_won", day, earned}, {ev: "seen", heat},
 ## {ev: "candidates"} (the fixer has new people), {ev: "crew_stole", id, crew} (a worker brought a
-## car in), {ev: "wage_unpaid", crew}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -448,6 +448,7 @@ func _start_new_day() -> void:
 		state.heat -= maxi(1, state.heat * percent / 100)
 		_ease_investigation()
 	state.crime_today = false
+	_launder()
 	_pay_crew()
 	if state.has_motel_room:
 		state.has_motel_room = _try_pay(config.motel_rent_per_day)
@@ -569,8 +570,8 @@ func hire(index: int) -> String:
 		return "The fixer finds crew only for someone who's made it: pay off the shark first."
 	if index < 0 or index >= state.candidates.size():
 		return "Nobody by that number: the fixer has %d people this week." % state.candidates.size()
-	if state.crew.size() >= config.crew_slots:
-		return "You can run %d worker(s) for now." % config.crew_slots
+	if state.crew.size() >= state.crew_slots:
+		return "You can run %d worker(s) for now: more need clean money behind them (R at the fixer)." % state.crew_slots
 	if not _try_pay(config.crew_signing_fee):
 		return "Signing on costs $%d." % config.crew_signing_fee
 	var person: Dictionary = state.candidates.pop_at(index)
@@ -641,6 +642,52 @@ func _pay_crew() -> void:
 		if not _try_pay(person.wage):
 			person.loyalty = maxf(0.0, person.loyalty - config.unpaid_loyalty)
 			events.append({ev = "wage_unpaid", crew = person.id})
+
+
+## Buys the car wash as a front, with dirty cash.
+func buy_front() -> String:
+	if not state.layer_won:
+		return "The owner won't sell to a nobody: pay off the shark first."
+	if state.has_front:
+		return "The car wash is already yours."
+	if not _try_pay(config.front_price):
+		return "The car wash costs $%d." % config.front_price
+	state.has_front = true
+	return ""
+
+
+## Hands `amount` of dirty cash to the front to wash at midnight.
+func launder(amount: int) -> String:
+	if not state.has_front:
+		return "You need a front to wash money through."
+	if amount <= 0:
+		return "Nothing to wash."
+	if not _try_pay(amount):
+		return "You have $%d dirty." % state.dirty_cash
+	state.laundering += amount
+	return ""
+
+
+## Room for another worker, bought with clean money.
+func buy_crew_slot() -> String:
+	if state.crew_slots >= config.max_crew_slots:
+		return "You can't keep more than %d people busy yet." % config.max_crew_slots
+	if state.clean_cash < config.crew_slot_price:
+		return "Another worker needs $%d of clean money behind them." % config.crew_slot_price
+	state.clean_cash -= config.crew_slot_price
+	state.crew_slots += 1
+	return ""
+
+
+## At midnight the front washes up to its capacity; the rest waits for the next night.
+func _launder() -> void:
+	if not state.has_front or state.laundering == 0:
+		return
+	var amount := mini(state.laundering, config.front_capacity)
+	var fee := amount * config.front_fee_percent / 100
+	state.laundering -= amount
+	state.clean_cash += amount - fee
+	events.append({ev = "laundered", amount = amount - fee, fee = fee})
 
 
 ## A fresh set of people the fixer can vouch for, replacing last week's.
