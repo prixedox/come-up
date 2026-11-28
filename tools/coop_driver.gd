@@ -81,8 +81,8 @@ func _host() -> void:
 func _guest() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
-	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
-	if not _check(main.cars.get_child_count() - town.size() - 1 == main.places.slots.size(), "a car per street slot, and the money van"): return
+	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack") and not c.has_meta("bus"))
+	if not _check(main.cars.get_child_count() - town.size() - 2 == main.places.slots.size(), "a car per street slot, the money van and the bus"): return
 	if not _check(town.size() == main.TRAFFIC, "the host's traffic (%d cars)" % town.size()): return
 	var start: Array = town.map(func(c: Car) -> Vector3: return c.global_position)
 	await _frames(180)
@@ -138,8 +138,8 @@ func _guest() -> void:
 func _rejoin() -> void:
 	if not await _until(func() -> bool: return net.joined, "the host's world"):
 		return
-	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
-	if not _check(main.cars.get_child_count() - town.size() - 1 == main.places.slots.size(), "a car per street slot, and the money van"): return
+	var town: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack") and not c.has_meta("bus"))
+	if not _check(main.cars.get_child_count() - town.size() - 2 == main.places.slots.size(), "a car per street slot, the money van and the bus"): return
 	if not _check(town.size() == main.TRAFFIC, "the host's traffic (%d cars)" % town.size()): return
 	var start: Array = town.map(func(c: Car) -> Vector3: return c.global_position)
 	await _frames(180)

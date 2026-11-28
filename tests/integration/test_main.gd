@@ -455,7 +455,7 @@ func test_traffic_drives_the_district_and_a_carjack_needs_no_lock_but_is_seen() 
 	m.save_path = SAVE
 	add_child_autofree(m)
 	await wait_physics_frames(2)
-	var traffic: Array = m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
+	var traffic: Array = m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack") and not c.has_meta("bus"))
 	assert_eq(traffic.size(), Main.TRAFFIC)
 	var start: Array = traffic.map(func(c: Car) -> Vector3: return c.global_position)
 	await wait_physics_frames(600)
@@ -972,3 +972,25 @@ func test_a_parked_motorbike_stands_and_is_ridden_away() -> void:
 	Input.action_release(&"move_forward")
 	assert_gt(bike.global_position.distance_to(start), 5.0, "it rides")
 	assert_gt(bike.global_basis.y.y, 0.7, "and stays up")
+
+
+func test_the_bus_drives_its_round_and_waits_at_a_stop() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var buses: Array = m.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("bus"))
+	assert_eq(buses.size(), 1)
+	var bus: Car = buses[0]
+	assert_eq(bus.kind, CarSpecs.BUS)
+	m.player.global_position = bus.global_position + Vector3(0, 0, 40)
+	var start := bus.global_position
+	var stopped := false
+	for i in 40:
+		await wait_physics_frames(30)
+		var driver: TrafficDriver = bus.get_node("TrafficDriver")
+		stopped = stopped or driver._stop_wait_s > 0.0
+		m.player.global_position = bus.global_position + Vector3(0, 0, 40)
+	assert_gt(bus.global_position.distance_to(start), 40.0, "the bus gets somewhere in twenty seconds")
+	assert_true(stopped, "and waits at a stop")

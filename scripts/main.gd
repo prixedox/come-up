@@ -299,6 +299,7 @@ func _ready() -> void:
 			_fill_slot(slot)
 		if population != null:
 			_add_traffic(lanes)
+			_add_bus(lanes)
 			van_job.spawn()
 		view = _sim_view()
 		_sync_sky()
@@ -1270,7 +1271,7 @@ func snapshot() -> Dictionary:
 			xform = car.global_transform, stolen = car.has_meta("stolen"), sim_id = car.get_meta("sim_id", -1),
 			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned"),
 			traffic = car.has_meta("carjack"), driven_by_town = car.has_meta("traffic"), armoured = car.has_meta("armoured"),
-			shipment = car.has_meta("shipment"), manager = car.has_meta("manager"), stopped = car.has_meta("stopped")})
+			shipment = car.has_meta("shipment"), manager = car.has_meta("manager"), stopped = car.has_meta("stopped"), bus = car.has_meta("bus")})
 	return {cars = list, view = _sim_view()}
 
 
@@ -1355,6 +1356,29 @@ func _add_traffic(lanes: LaneGraph) -> void:
 		var car: Car = cars.get_node(entry.name)
 		TrafficDriver.attach(car, lanes, lane, entry.seed, population.junction_locks, BodyMesh.build(entry.seed)).keep_clear_of = player
 		population.traffic.append(car)
+
+
+## Host: the bus round Old Town, east along the main road past its stops, back along the north side
+## street. A town car like traffic (synced, carjacked), driven by the engine's bus driver.
+func _add_bus(lanes: LaneGraph) -> void:
+	_next_car += 1
+	var entry := {ev = "spawn", name = "Bus%d" % _next_car, seed = _rng.randi() % 100000, slot = -1, kind = CarSpecs.BUS,
+		xform = Transform3D(Basis.IDENTITY, places.spawn + Vector3(0, WorldBuilder.PARKED_DROP, 0)), stolen = false, sim_id = -1,
+		parts_off = 0, hacked = false, revinned = false, traffic = true, driven_by_town = true, bus = true}
+	_spawn_car(entry)
+	var bus: Car = cars.get_node(entry.name)
+	var stops := PackedVector2Array()
+	for x in District.BUS_STOPS_X:
+		stops.append(Vector2(x, District.MAIN_Z + District.MAIN_WIDTH / 2.0))
+	var route := PackedVector2Array([Vector2(60, District.MAIN_Z), Vector2(390, District.MAIN_Z),
+		Vector2(District.X_STREETS[2], 140), Vector2(200, District.SIDE_STREETS[0]), Vector2(District.X_STREETS[0], 140)])
+	var driver := TrafficDriver.attach_bus(bus, lanes, route, stops, entry.seed, population.junction_locks)
+	if driver == null:
+		push_error("Main: the bus has no round through %s; check District's streets" % route)
+		bus.queue_free()
+		return
+	driver.keep_clear_of = player
+	# Not in population.traffic: Population's recycling would lift it off its round.
 
 
 func _shuffle(list: Array) -> void:
@@ -1622,6 +1646,8 @@ func _spawn_car(entry: Dictionary) -> void:
 		car.set_meta("hacked", true)
 	if entry.revinned:
 		car.set_meta("revinned", true)
+	if entry.get("bus", false):
+		car.set_meta("bus", true)
 	if entry.get("traffic", false):
 		car.set_meta("carjack", true)
 	if entry.get("armoured", false):

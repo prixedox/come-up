@@ -16,6 +16,7 @@ const CAR_TIERS := {
 	&"exec": HustlerConfig.CarTier.PREMIUM,
 	&"sports": HustlerConfig.CarTier.PREMIUM,
 	CarSpecs.BIKE: HustlerConfig.CarTier.MID,
+	CarSpecs.BUS: HustlerConfig.CarTier.JUNKER,
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
