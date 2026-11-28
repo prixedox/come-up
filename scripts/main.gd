@@ -196,6 +196,10 @@ func _ready() -> void:
 	add_child(player)
 	player.global_position = places.spawn
 	camera.follow(player)
+	# Parked cars stand frozen till traffic or a player comes near: their wheel rays cost ~70 µs a tick each.
+	var sleeper := CarSleeper.new()
+	add_child(sleeper)
+	sleeper.setup(cars, player)
 	camera.camera.make_current()
 	seat = CarSeat.new()
 	add_child(seat)
