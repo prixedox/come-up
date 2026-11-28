@@ -740,8 +740,8 @@ func _show_sim_events() -> void:
 						_emit({ev = "removed", car = String(car.name)})
 						if slot >= 0:
 							_emit(_new_car(slot))
-				_emit({ev = "done", text = "POLICE RAID! They took %d stolen car(s) and $%d of parts. The garage is sealed until day %d." % [
-					e.car_ids.size(), e.parts, e.until / HustlerConfig.MINUTES_PER_DAY + 1]})
+				_emit({ev = "done", text = "POLICE RAID! They took %d stolen car(s), $%d of parts and %d units of product. The garage is sealed until day %d." % [
+					e.car_ids.size(), e.parts, e.product, e.until / HustlerConfig.MINUTES_PER_DAY + 1]})
 			"revinned":
 				var car := _car_of_sim(e.id)
 				if car != null:

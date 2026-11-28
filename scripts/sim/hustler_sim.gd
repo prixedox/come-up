@@ -560,7 +560,9 @@ func _add_heat(amount: int) -> void:
 ## heat drops back as they've got what they came for.
 func _raid() -> void:
 	var taken := {ev = "raid", car_ids = state.stolen_cars.map(func(c: Dictionary) -> int: return c.id),
-		parts = state.parts_value, until = state.minute + config.raid_garage_days * HustlerConfig.MINUTES_PER_DAY}
+		parts = state.parts_value, until = state.minute + config.raid_garage_days * HustlerConfig.MINUTES_PER_DAY,
+		product = state.stock.values().reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.units, 0)}
+	state.stock.clear()
 	state.stolen_cars.clear()
 	state.parts_value = 0
 	state.haggle_pushes = -1

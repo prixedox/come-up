@@ -511,6 +511,7 @@ func test_heat_walks_the_investigation_up_to_a_raid() -> void:
 	sim.rent_garage()
 	sim.steal_car(Tier.JUNKER)
 	sim.state.parts_value = 300
+	sim._add_stock("moss", 6, 0.5)
 	sim.state.heat = 23
 	sim.steal_car(Tier.JUNKER)
 	assert_eq(sim.state.investigation, 1, "rumour at 25")
@@ -521,6 +522,8 @@ func test_heat_walks_the_investigation_up_to_a_raid() -> void:
 	assert_eq(raid.ev, "raid")
 	assert_eq(raid.car_ids.size(), 3, "every stolen car taken")
 	assert_eq(raid.parts, 300)
+	assert_eq(raid.product, 6)
+	assert_true(sim.state.stock.is_empty(), "the stash goes too")
 	assert_true(sim.state.stolen_cars.is_empty())
 	assert_eq(sim.state.heat, 50)
 	assert_eq(sim.state.investigation, 2, "still watched after the raid")
