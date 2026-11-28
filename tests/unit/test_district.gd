@@ -122,3 +122,10 @@ func test_the_club_managers_car_has_its_own_bit_of_kerb() -> void:
 	var p := District.places()
 	for slot: Transform3D in p.slots:
 		assert_gt(Vector2(slot.origin.x - p.club_car.x, slot.origin.z - p.club_car.z).length(), 6.0, "a parked car at %s" % slot.origin)
+
+
+func test_the_bank_is_downtown_and_the_shipment_at_the_docks() -> void:
+	var p := District.places()
+	assert_eq(District.district_at(p.bank), "Downtown")
+	assert_eq(District.district_at(p.warehouse), "The Docks")
+	assert_eq(District.district_at(p.garage), "Old Town")

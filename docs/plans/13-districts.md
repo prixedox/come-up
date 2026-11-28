@@ -34,3 +34,11 @@ and x = 720 cut the east half into cells like the west's.
 - Perf: twice the buildings and walkers. Streaming is what keeps it in budget; check with the probe.
 - Co-op: a guest far from the host drives through cells the host hasn't built: their own car is theirs
   to simulate, so only host-driven traffic there matters, and it follows lanes.
+
+## Progress
+- 2026-11-28: 13.1 and 13.2 done: the east half (downtown's eight-floor blocks, the docks' yards with
+  warehouses, sheds, gantry cranes and wagons), joined by a side street at x = 400; the city builds
+  streamed around each player. 13.3: the bank stands downtown on the east avenue, the shipment truck in the
+  first docks yard; the HUD names the part of town (Old Town, Downtown, The Docks).
+- Perf not measured cleanly yet: other sessions were running Godot during every probe (load 7); redo on a
+  quiet machine.

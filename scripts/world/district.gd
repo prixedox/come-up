@@ -127,13 +127,13 @@ static func _make_places() -> Places:
 	p.store = Vector3(330, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
 	# In the smart block's shop row on the main road, across from the square.
 	p.jewels = Vector3(290, 0, BANDS[1].y + 1.5)
-	# In front of the warehouse in the industry cell (see _industry), by its yard.
-	p.warehouse = Vector3(COLUMNS[0].x + 61, 0, BANDS[2].x + 66)
+	# In the first docks yard behind the warehouse that faces the main road (see _docks).
+	p.warehouse = Vector3(COLUMNS[4].x + 8, 0, BANDS[2].x + 40)
 	# On the south side street, in the hustler's block's row, its manager parked at the kerb in front.
 	p.club = Vector3(120, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
 	p.club_car = Vector3(135, 0, SIDE_STREETS[1] - SIDE_PARKING)
-	# On the avenue's east pavement, north of the main road, among the money.
-	p.bank = Vector3(AVENUE_X + AVENUE_WIDTH / 2.0 + 2.0, 0, 140)
+	# Downtown, on the east avenue's pavement among the towers.
+	p.bank = Vector3(EAST_AVENUE_X + AVENUE_WIDTH / 2.0 + 2.0, 0, 140)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:
@@ -323,6 +323,13 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	LayoutKit.place(l, &"bench", Vector2(SQUARE.get_center().x + 8, SQUARE.get_center().y), -PI / 2.0, 0.5)
 	_row(l, Vector2(r.position.x, r.end.y - ROW_DEPTH), r.size.x, Vector2(0, 1), rng)
 	_row(l, Vector2(r.end.x - ROW_DEPTH, PUB.end.y + 10), r.end.y - ROW_DEPTH - PUB.end.y - 11, Vector2(1, 0), rng)
+
+
+## Which part of the city `at` is in, for the HUD.
+static func district_at(at: Vector3) -> String:
+	if at.x < EAST_X:
+		return "Old Town"
+	return "Downtown" if at.z < MAIN_Z else "The Docks"
 
 
 ## A downtown block: one tall perimeter block facing the main road or, north of it, the side street.

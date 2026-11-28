@@ -9,9 +9,9 @@ const VIEWS := {
 	"square": [Vector3(205, 0.5, 215), Vector3(240, 2.0, 232)],
 	"side_street": [Vector3(150, 0.5, 86), Vector3(230, 2.0, 80)],
 	"jeweller": [Vector3(284, 0.5, 197), Vector3(290, 1.0, 190.5)],
-	"warehouse": [Vector3(78, 0.5, 262), Vector3(66, 1.0, 282)],
+	"warehouse": [Vector3(430, 0.5, 248), Vector3(416, 1.0, 258)],
 	"club": [Vector3(105, 0.5, 318), Vector3(125, 1.0, 313)],
-	"bank": [Vector3(196, 0.5, 128), Vector3(209, 2.0, 141)],
+	"bank": [Vector3(596, 0.5, 128), Vector3(609, 2.0, 141)],
 	"downtown": [Vector3(560, 0.5, 207), Vector3(640, 12.0, 160)],
 	"docks": [Vector3(530, 1.5, 252), Vector3(560, 6.0, 262)],
 }

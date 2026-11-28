@@ -1708,7 +1708,8 @@ func _hud_sections() -> Dictionary:
 	return {
 		money = "$%d" % view.cash,
 		debt = "Debt $%d   due by day %d: $%d" % [view.debt, view.due_day, view.due] if view.debt > 0 else "Debt paid",
-		clock = "Day %d  %s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute)],
+		clock = "Day %d  %s%s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute),
+			"" if city == null else "\n%s" % District.district_at(player.global_position)],
 		wanted = wanted.stars if wanted != null else 0,
 		heat = view.heat,
 		heat_text = "Heat %d: %s%s" % [view.heat, INVESTIGATION[view.investigation], sealed],
