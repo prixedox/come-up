@@ -88,6 +88,7 @@ var club_job: ClubJob
 var bank_job: BankJob
 var boss_desk: BossDesk
 ## Armed men at the rivals' fronts; null in the greybox (no walk graph).
+var sleeper: CarSleeper
 var front_guards: FrontGuards
 var raid_job: RaidJob
 var work_sounds: WorkSounds
@@ -212,7 +213,7 @@ func _ready() -> void:
 	player.global_position = places.spawn
 	camera.follow(player)
 	# Parked cars stand frozen till traffic or a player comes near: their wheel rays cost ~70 µs a tick each.
-	var sleeper := CarSleeper.new()
+	sleeper = CarSleeper.new()
 	add_child(sleeper)
 	sleeper.setup(cars, player)
 	if city != null:
@@ -1282,6 +1283,9 @@ func on_peer_left(peer: int) -> void:
 	var car := _find_car(puppet.car)
 	if car != null:
 		_release(car, car.global_transform)
+	sleeper.remove_target(puppet.body)
+	if streamer != null:
+		streamer.remove_target(puppet.body)
 	puppet.body.queue_free()
 	puppets.erase(peer)
 
@@ -1585,6 +1589,10 @@ func on_peer_state(peer: int, pos: Vector3, yaw: float, car_name: String, car_xf
 		var body := BodyMesh.build(peer % 1000)
 		add_child(body)
 		puppets[peer] = {body = body, car = ""}
+		# The world stays built, and the cars awake, round every player, not only this one.
+		sleeper.add_target(body)
+		if streamer != null:
+			streamer.add_target(body)
 	var puppet: Dictionary = puppets[peer]
 	var body: BodyMesh = puppet.body
 	body.set_speed(body.global_position.distance_to(pos) * Net.SEND_RATE)

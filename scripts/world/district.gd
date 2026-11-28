@@ -67,6 +67,9 @@ const SQUARE := Rect2(212, 212, 56, 44)
 const PUB := Rect2(272, 214, 34, 14)
 ## The motel faces the square (-Z).
 const MOTEL := Rect2(220, 262, 40, 12)
+## A suburban plot (a detached house's; a semi-detached pair's is half as wide again), deep enough for
+## ModernBuilder's front garden.
+const HOUSE_PLOT := Vector2(14.0, 18.0)
 ## A downtown office tower's footprint side, at most.
 const TOWER_SIDE := 28.0
 ## The dealer's showroom faces its lot (+Z).
@@ -359,12 +362,25 @@ static func district_at(at: Vector3) -> String:
 
 ## A suburban block: rows of houses on its streets and gardens of trees (the ground's own grass) behind.
 static func _suburb(l: EstateLayout, r: Rect2, rng: RandomNumberGenerator) -> void:
-	_row(l, r.position, r.size.x, Vector2(0, -1), rng)
+	_houses(l, r.position, r.size.x, Vector2(0, -1), rng)
 	if r.size.y > 80.0:
-		_row(l, Vector2(r.position.x, r.end.y - ROW_DEPTH), r.size.x, Vector2(0, 1), rng)
+		_houses(l, Vector2(r.position.x, r.end.y - HOUSE_PLOT.y), r.size.x, Vector2(0, 1), rng)
 	for i in 10:
-		var at := Vector2(rng.randf_range(r.position.x + 6, r.end.x - 6), rng.randf_range(r.position.y + ROW_DEPTH + 4, r.end.y - ROW_DEPTH - 4))
+		var at := Vector2(rng.randf_range(r.position.x + 6, r.end.x - 6), rng.randf_range(r.position.y + HOUSE_PLOT.y + 4, r.end.y - HOUSE_PLOT.y - 4))
 		LayoutKit.place(l, &"tree", at, rng.randf() * TAU, 2.0, rng.randi())
+
+
+## Fenced plots along a street, `front` towards it: detached houses and semi-detached pairs mixed.
+static func _houses(l: EstateLayout, corner: Vector2, length: float, front: Vector2, rng: RandomNumberGenerator) -> void:
+	var x := 2.0
+	while true:
+		var semi := rng.randf() < 0.35
+		var width: float = HOUSE_PLOT.x * (1.5 if semi else 1.0)
+		if x + width > length - 2.0:
+			return
+		l.buildings.append({kind = &"semi_house" if semi else &"house", rect = Rect2(corner + Vector2(x, 0), Vector2(width, HOUSE_PLOT.y)),
+			front = front, seed = rng.randi()})
+		x += width + 1.0
 
 
 ## The mall: a low block on the suburbs' north street, its car park behind.

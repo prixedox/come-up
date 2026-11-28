@@ -994,3 +994,26 @@ func test_the_bus_drives_its_round_and_waits_at_a_stop() -> void:
 		m.player.global_position = bus.global_position + Vector3(0, 0, 40)
 	assert_gt(bus.global_position.distance_to(start), 40.0, "the bus gets somewhere in twenty seconds")
 	assert_true(stopped, "and waits at a stop")
+
+
+func test_the_world_stays_built_round_a_partner_far_away() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var far := m.places.bank
+	var cell := WorldCells.cell_of(Vector2(far.x, far.z))
+	assert_false(m.streamer.is_loaded(cell), "the bank is beyond the host's cells")
+	m.on_peer_state(2, far, 0.0, "", Transform3D.IDENTITY)
+	for i in 30:
+		await wait_physics_frames(10)
+		if m.streamer.is_loaded(cell):
+			break
+	assert_true(m.streamer.is_loaded(cell), "built round the partner")
+	m.on_peer_left(2)
+	for i in 30:
+		await wait_physics_frames(10)
+		if not m.streamer.is_loaded(cell):
+			break
+	assert_false(m.streamer.is_loaded(cell), "and let go once they leave")
