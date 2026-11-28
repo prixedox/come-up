@@ -573,3 +573,38 @@ func test_a_gun_bought_from_the_dealer_is_in_hand_with_rounds_and_death_costs_a_
 	# What _on_died asks for; Net hands ops to the scene's Main, which in a test is not `main`.
 	main.host_op({op = "hospital"}, 1)
 	assert_eq(main.sim.state.dirty_cash, cash - cash * main.config.hospital_percent / 100)
+
+
+func test_the_flat_grows_and_cooks_and_product_sells_to_a_townsperson() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	m.sim.state.dirty_cash = 5000
+	m.player.global_position = m.places.flat
+	# What _tend_flat and the cook ask for; Net hands ops to the scene's Main, which in a test is not `m`.
+	m.host_op({op = "rent_flat"}, 1)
+	m._tend_flat()
+	m.host_op({op = "plant"}, 1)
+	assert_eq(m.view.flat.plants, 1)
+	m._start_cook()
+	assert_not_null(m._cooking, "H at the flat starts the cook")
+	while not m._cooking.done():
+		m._cooking.marker = m._cooking.target
+		m._cooking.press()
+	m.host_op({op = "cook", product = "chalk", quality = m._cooking.quality()}, 1)
+	m._cooking = null
+	m.sim.advance(Drugs.PRODUCTS.chalk.cook_minutes)
+	m._show_sim_events()
+	m._emit({ev = "view", view = m._sim_view()})
+	assert_eq(m.view.stock.chalk.units, Drugs.PRODUCTS.chalk.units)
+	assert_string_contains(m._hud_text(), "Chalk")
+	var buyer: Pedestrian = m.population.pedestrians[0]
+	buyer.process_mode = Node.PROCESS_MODE_DISABLED
+	buyer.global_position = m.player.global_position + Vector3(1.5, 0, 0)
+	m.player.global_position = buyer.global_position + Vector3(-1.5, 0, 0)
+	assert_eq(m._buyer_near(m.player.global_position), buyer)
+	var cash := m.sim.state.dirty_cash
+	m.host_op({op = "sell_drug", product = "chalk", units = Main.DEAL_UNITS}, 1)
+	assert_gt(m.sim.state.dirty_cash, cash)

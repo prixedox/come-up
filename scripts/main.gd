@@ -29,6 +29,9 @@ const WEAPON_NAMES := {
 	&"sokol": "Heavy pistol", &"shotgun": "Sawn-off shotgun", &"vosa": "Machine pistol", &"samopal": "Assault rifle",
 	&"bolt_rifle": "Hunting rifle", &"molotov": "Molotov", &"grenade": "Grenade",
 }
+## How close a townsperson must be to buy, and how many units they take.
+const DEAL_REACH := 2.5
+const DEAL_UNITS := 2
 ## Dirty cash handed to the car wash per F.
 const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
@@ -79,8 +82,11 @@ var player: Player
 var camera: FollowCamera
 var seat: CarSeat
 var arsenal: Arsenal
-## Which of the gun dealer's goods R last showed (F buys it), or -1.
+## Which of the gun dealer's goods G last showed (F buys it), or -1.
 var _shown_weapon := -1
+## The product G last showed at the flat (H cooks it), and the cook being played, or null.
+var _shown_product := "chalk"
+var _cooking: CookMinigame
 var hud: Label
 ## peer id -> {body: BodyMesh, car: String}
 var puppets := {}
@@ -187,12 +193,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if captured else Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("act") and _cooking != null:
+		_cooking.press()
+		if _cooking.done():
+			Net.request_op({op = "cook", product = _shown_product, quality = _cooking.quality()})
+			_cooking = null
 	elif event.is_action_pressed("act") and seat.car == null:
 		act()
 	elif event.is_action_pressed("quality"):
 		cycle_quality()
 	elif event.is_action_pressed("crew") and seat.car == null:
 		crew_action()
+	elif event.is_action_pressed("hire") and seat.car == null and _flat(player.global_position, places.flat) <= Places.REACH:
+		_start_cook()
 	elif event.is_action_pressed("hire") and seat.car == null:
 		hire_action()
 	elif event.is_action_pressed("second") and seat.car == null:
@@ -217,6 +230,12 @@ func _physics_process(delta: float) -> void:
 		if _view_s <= 0.0:
 			_view_s = 1.0
 			_emit({ev = "view", view = _sim_view()})
+	if _cooking != null:
+		if _flat(player.global_position, places.flat) > Places.REACH:
+			_cooking = null
+			_say("Walked off the bench: the cook's off.")
+		else:
+			_cooking.tick(delta)
 	if _picking != null:
 		var picked := _find_car(_picking_car)
 		if picked == null or _flat(player.global_position, picked.global_position) > STRIP_REACH:
@@ -271,6 +290,10 @@ func act() -> void:
 		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
 	elif _flat(at, places.guns) <= Places.REACH:
 		_buy_shown_weapon()
+	elif _flat(at, places.flat) <= Places.REACH:
+		_tend_flat()
+	elif _buyer_near(at) != null and not view.get("stock", {}).is_empty():
+		_deal()
 	elif _flat(at, places.front) <= Places.REACH:
 		if view.get("has_front", false):
 			Net.request_op({op = "launder", amount = mini(LAUNDER_STEP, view.cash)})
@@ -312,6 +335,12 @@ func second_action() -> void:
 			_say("Ask the fence for an offer first (F).")
 		else:
 			Net.request_op({op = "push"})
+	elif _flat(at, places.flat) <= Places.REACH:
+		var cookable: Array = Drugs.PRODUCTS.keys().filter(func(p: String) -> bool: return not Drugs.PRODUCTS[p].grown)
+		_shown_product = cookable[(cookable.find(_shown_product) + 1) % cookable.size()]
+		var spec: Dictionary = Drugs.PRODUCTS[_shown_product]
+		_say("Bench: %s, ingredients $%d, %d min. H: cook it. G: next." % [spec.name, spec.ingredients,
+			spec.cook_minutes / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE])
 	elif _flat(at, places.guns) <= Places.REACH:
 		var goods: Array = config.weapon_prices.keys()
 		_shown_weapon = (_shown_weapon + 1) % goods.size()
@@ -367,6 +396,47 @@ func hire_action() -> void:
 		return
 	Net.request_op({op = "hire", index = _shown_candidate})
 	_shown_candidate = -1
+
+
+## F at the flat: rent it, cut what's grown, water what's thirsty, or plant another.
+func _tend_flat() -> void:
+	var flat: Dictionary = view.get("flat", {})
+	if not view.get("has_flat", false):
+		Net.request_op({op = "rent_flat"})
+	elif flat.ripe > 0:
+		Net.request_op({op = "harvest"})
+	elif flat.thirsty > 0 or flat.plants >= config.grow_slots:
+		Net.request_op({op = "water"})
+	else:
+		Net.request_op({op = "plant"})
+
+
+## H at the flat: cook what G showed, if the bench is free.
+func _start_cook() -> void:
+	if not view.get("has_flat", false):
+		_say("Rent the flat first (F).")
+	elif view.flat.cooking != "":
+		_say("The bench is busy.")
+	else:
+		_cooking = CookMinigame.new(_rng.randi())
+
+
+## A townsperson close enough to deal with, or null.
+func _buyer_near(at: Vector3) -> Pedestrian:
+	if population == null:
+		return null
+	for person: Pedestrian in population.pedestrians:
+		if not person.is_dead() and _flat(at, person.global_position) <= DEAL_REACH:
+			return person
+	return null
+
+
+## F by a townsperson with product in hand: they take a couple of units of the best we have.
+func _deal() -> void:
+	var stock: Dictionary = view.stock
+	var best: String = stock.keys().reduce(func(a: String, b: String) -> String:
+		return b if Drugs.unit_price(b, stock[b].quality) > Drugs.unit_price(a, stock[a].quality) else a)
+	Net.request_op({op = "sell_drug", product = best, units = mini(DEAL_UNITS, stock[best].units)})
 
 
 ## F at the gun dealer: what R showed, or rounds for it once it's ours.
@@ -597,6 +667,13 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "The car wash is yours. F here hands it dirty cash to wash: up to $%d a night comes out clean, less %d%%." % [config.front_capacity, config.front_fee_percent]})
 		"launder":
 			Net.tell(peer, {ev = "done", text = "Handed over $%d to wash tonight." % int(op.amount)})
+		"rent_flat":
+			Net.tell(peer, {ev = "done", text = "The flat is yours at $%d a day. F: plant, water, cut. G: what the bench can cook, H: cook it." % config.flat_rent_per_day})
+		"sell_drug":
+			if not sim.events.any(func(e: Dictionary) -> bool: return e.ev == "undercover"):
+				Net.tell(peer, {ev = "done", text = "Sold %d %s." % [int(op.units), Drugs.name_of(op.product)]})
+		"harvest":
+			Net.tell(peer, {ev = "done", text = "Cut and dried: %d Moss in hand." % sim.state.stock.get("moss", {units = 0}).units})
 		"buy_weapon":
 			Net.tell(peer, {ev = "done", text = "Dealer: the %s's yours. Keep it out of sight. (Number keys or the wheel to pick it.)" % WEAPON_NAMES[StringName(op.weapon)]})
 		"buy_ammo":
@@ -681,6 +758,10 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
 			"laundered":
 				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
+			"cooked":
+				_emit({ev = "done", text = "The cook's done: %d %s at %d%% quality." % [e.units, Drugs.name_of(e.product), roundi(e.quality * 100)]})
+			"undercover":
+				_emit({ev = "done", text = "The buyer flashed a badge. They took the %s and a $%d fine." % [Drugs.name_of(e.product), e.fine]})
 			"crew_stole":
 				_park_crew_car(e.id)
 				_emit({ev = "done", text = "%s brought in a car: it's by the garage." % sim.crew_member(e.crew).get("name", "Your worker")})
@@ -960,7 +1041,11 @@ func _sim_view() -> Dictionary:
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
-		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate()}
+		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(),
+		has_flat = s.has_flat, stock = s.stock.duplicate(true), flat = {plants = s.plants.size(),
+			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
+			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
+			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)}}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -1262,6 +1347,16 @@ func _hud_text() -> String:
 	var held := arsenal.states[arsenal.current] as WeaponState
 	if arsenal.current != &"fists":
 		lines.append("%s%s" % [WEAPON_NAMES[arsenal.current], "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""])
+	if _cooking != null:
+		lines.append("Cooking: %s %d/%d  %s  F when the needle is on the mark" % [CookMinigame.STEPS[mini(_cooking.step, 2)],
+			_cooking.step + 1, CookMinigame.STEPS.size(), PrintPanel.bar(_cooking.marker, Vector2(_cooking.target - 0.03, _cooking.target + 0.03))])
+	if view.get("has_flat", false):
+		var flat: Dictionary = view.flat
+		var cooking: String = "   cooking %s till %s" % [Drugs.name_of(flat.cooking), _clock(flat.ready_at)] if flat.cooking != "" else ""
+		lines.append("Flat: %d plants (%d ready, %d thirsty)%s" % [flat.plants, flat.ripe, flat.thirsty, cooking])
+	if not view.get("stock", {}).is_empty():
+		lines.append("Product: %s   (F by a townsperson to deal)" % ", ".join(view.stock.keys().map(func(p: String) -> String:
+			return "%d %s (%d%%)" % [view.stock[p].units, Drugs.name_of(p), roundi(view.stock[p].quality * 100)])))
 	if view.get("has_front", false):
 		lines.append("Clean money $%d   Washing at the car wash $%d (F there: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():

@@ -13,7 +13,7 @@ func test_every_address_is_somewhere_a_player_can_stand() -> void:
 	var l := District.layout()
 	var p := District.places()
 	var named := {spawn = p.spawn, garage = p.garage, fence = p.fence, shark = p.shark, fixer = p.fixer,
-		motel = p.motel, dealer = p.dealer, front = p.front, guns = p.guns}
+		motel = p.motel, dealer = p.dealer, front = p.front, guns = p.guns, flat = p.flat}
 	for i in p.drops.size():
 		named["drop %d" % i] = p.drops[i]
 	for name: String in named:
