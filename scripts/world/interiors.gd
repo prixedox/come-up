@@ -1,0 +1,208 @@
+class_name Interiors
+extends Node3D
+## Rooms behind the doors of the places the player works in (milestone 14.4), San Andreas style: E at the
+## place's mark on the street goes in, E at the door inside comes out. Each room is built DEPTH under its
+## mark, centred on it, so everything the mark offers (Main._spot measures flat distance) works inside too.
+## Wanted players can't go in: the police would only wait outside.
+
+const DEPTH := 40.0
+const HEIGHT := 3.0
+## Where the door stands in a room: this far in from its +Z wall.
+const DOOR_IN := 1.2
+## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour}
+const ROOMS := {
+	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
+	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
+	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff")},
+}
+
+var main: Main
+## place id -> the room's Node3D
+var _rooms := {}
+var _materials := {}
+
+
+func setup(game: Main) -> void:
+	main = game
+	name = "Interiors"
+	for id: String in ROOMS:
+		var room := _build(id, ROOMS[id])
+		add_child(room)
+		room.global_position = main.places.get(id) - Vector3(0, DEPTH, 0)
+		_rooms[id] = room
+
+
+## The place whose street door the player stands at, or "".
+func door_outside(at: Vector3) -> String:
+	for id: String in ROOMS:
+		var mark: Vector3 = main.places.get(id)
+		if at.y > mark.y - DEPTH / 2.0 and Main._flat(at, mark) <= Places.REACH:
+			return id
+	return ""
+
+
+## The room the player is in, or "".
+func room_at(at: Vector3) -> String:
+	for id: String in ROOMS:
+		var mark: Vector3 = main.places.get(id)
+		var half: Vector2 = ROOMS[id].size / 2.0
+		if at.y < mark.y - DEPTH / 2.0 and absf(at.x - mark.x) <= half.x and absf(at.z - mark.z) <= half.y:
+			return id
+	return ""
+
+
+## Where the door inside room `id` is.
+func door_inside(id: String) -> Vector3:
+	return _rooms[id].global_position + Vector3(0, 0.05, ROOMS[id].size.y / 2.0 - DOOR_IN)
+
+
+## E: in through the door the player stands at, or out of the room they're in. False when there's no
+## door here (so E is left to the cars).
+func use() -> bool:
+	var at := main.player.global_position
+	var inside := room_at(at)
+	if inside != "":
+		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		return true
+	var door := door_outside(at)
+	if door == "":
+		return false
+	if main.wanted != null and main.wanted.stars > 0:
+		main._say("Not with the police on you: lose them first.")
+		return true
+	main.player.teleport(door_inside(door) - Vector3(0, 0, 0.8))
+	return true
+
+
+func prompt(at: Vector3) -> String:
+	if room_at(at) != "":
+		return "E  Go out"
+	return "E  Go in" if door_outside(at) != "" else ""
+
+
+func _build(id: String, spec: Dictionary) -> Node3D:
+	var room := Node3D.new()
+	room.name = "Room_" + id
+	var size: Vector2 = spec.size
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.WORLD
+	room.add_child(body)
+	var t := 0.3
+	# Floor, ceiling and four walls, each a box: solid to walk on and to keep the camera in.
+	_slab(room, body, Vector3(size.x, t, size.y), Vector3(0, -t / 2.0, 0), _material(spec.floor, Vector3(size.x / 2.0, size.y / 2.0, 1)))
+	_slab(room, body, Vector3(size.x, t, size.y), Vector3(0, HEIGHT + t / 2.0, 0), _material(&"ceiling", Vector3.ONE))
+	var wall := _material(spec.wall, Vector3(size.x / 2.0, HEIGHT / 2.0, 1))
+	_slab(room, body, Vector3(size.x, HEIGHT, t), Vector3(0, HEIGHT / 2.0, -size.y / 2.0 - t / 2.0), wall)
+	_slab(room, body, Vector3(size.x, HEIGHT, t), Vector3(0, HEIGHT / 2.0, size.y / 2.0 + t / 2.0), wall)
+	_slab(room, body, Vector3(t, HEIGHT, size.y), Vector3(-size.x / 2.0 - t / 2.0, HEIGHT / 2.0, 0), wall)
+	_slab(room, body, Vector3(t, HEIGHT, size.y), Vector3(size.x / 2.0 + t / 2.0, HEIGHT / 2.0, 0), wall)
+	# The door: a dark panel on the +Z wall.
+	_box(room, Vector3(1.0, 2.1, 0.06), Vector3(0, 1.05, size.y / 2.0 - 0.03), MeshKit.flat(Color("4a3424")))
+	for item: Array in _furniture(id, size):
+		var piece: Vector3 = item[0]
+		var at: Vector3 = item[1]
+		_slab(room, body, piece, at + Vector3(0, piece.y / 2.0, 0), MeshKit.flat(item[2]))
+	var lamp := OmniLight3D.new()
+	lamp.light_color = spec.light
+	lamp.light_energy = 1.6
+	lamp.omni_range = maxf(size.x, size.y) * 1.1
+	lamp.shadow_enabled = false
+	lamp.position = Vector3(0, HEIGHT - 0.4, 0)
+	room.add_child(lamp)
+	var bulb := Vector3(0.3, 0.15, 0.3)
+	var glow := MeshKit.flat(spec.light)
+	glow.emission_enabled = true
+	glow.emission = spec.light
+	_box(room, bulb, Vector3(0, HEIGHT - 0.1, 0), glow)
+	return room
+
+
+## [size, where (floor centre), colour] for each piece of furniture in room `id`.
+static func _furniture(id: String, size: Vector2) -> Array:
+	var back := -size.y / 2.0
+	var left := -size.x / 2.0
+	match id:
+		"flat":
+			# The cook bench at the middle (where the mark is), plants along the back wall, a bed, a sofa.
+			var out := [[Vector3(2.0, 0.9, 0.7), Vector3(0, 0, -0.6), Color("8a8f96")],
+				[Vector3(2.0, 0.5, 1.5), Vector3(left + 1.1, 0, back + 0.9), Color("6b4a8a")],
+				[Vector3(2.2, 0.8, 0.9), Vector3(size.x / 2.0 - 1.2, 0, 1.0), Color("5a6b3a")]]
+			for i in 4:
+				out.append([Vector3(0.5, 0.45, 0.5), Vector3(-0.9 + i * 0.9, 0, back + 0.4), Color("3e6b2a")])
+			return out
+		"motel":
+			return [[Vector3(1.6, 0.55, 2.1), Vector3(0, 0, back + 1.2), Color("c9c2b0")],
+				[Vector3(0.5, 0.5, 0.5), Vector3(-1.2, 0, back + 0.4), Color("6e5038")],
+				[Vector3(1.2, 1.4, 0.5), Vector3(size.x / 2.0 - 0.8, 0, 0), Color("6e5038")]]
+		"guns":
+			# The counter across the middle, racks on the back wall.
+			return [[Vector3(4.0, 1.0, 0.7), Vector3(0, 0, -0.8), Color("4a3a2a")],
+				[Vector3(5.0, 2.0, 0.4), Vector3(0, 0, back + 0.25), Color("2e2e30")],
+				[Vector3(0.8, 1.2, 0.8), Vector3(left + 0.7, 0, 1.5), Color("3a4a3a")]]
+	push_error("Interiors._furniture: no furniture for room %s" % id)
+	return []
+
+
+func _slab(room: Node3D, body: StaticBody3D, size: Vector3, at: Vector3, mat: Material) -> void:
+	_box(room, size, at, mat)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.position = at
+	body.add_child(shape)
+
+
+func _box(room: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = at
+	room.add_child(mi)
+
+
+## A material from one of Come Up's own room textures, tiled `uv_scale` times.
+func _material(kind: StringName, uv_scale: Vector3) -> StandardMaterial3D:
+	var key := "%s %s" % [kind, uv_scale]
+	if not _materials.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = ImageTexture.create_from_image(texture(kind))
+		mat.uv1_scale = uv_scale
+		mat.roughness = 0.85
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_materials[key] = mat
+	return _materials[key]
+
+
+## 64 px room textures drawn in code: wood planks, carpet, floor tiles, striped wallpaper, painted
+## block wall, a plain ceiling.
+static func texture(kind: StringName) -> Image:
+	var img := Image.create(64, 64, true, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind)
+	for y in 64:
+		for x in 64:
+			var noise := rng.randf_range(-0.04, 0.04)
+			var c: Color
+			match kind:
+				&"planks":
+					var plank := y / 16
+					c = Color("8a6040").lightened(0.08 * (plank % 2)) if (x + plank * 23) % 64 != 0 and y % 16 != 0 else Color("4a3020")
+				&"carpet":
+					c = Color("7a3b3b").lightened(rng.randf_range(0.0, 0.1))
+				&"tiles":
+					c = Color("4a4a4c") if x % 32 == 0 or y % 32 == 0 else Color("b8b4aa")
+				&"wallpaper":
+					c = Color("d8c9a8") if (x / 8) % 2 == 0 else Color("cbb894")
+				&"block":
+					c = Color("6a6c70") if y % 16 == 0 or (x + (y / 16) * 16) % 32 == 0 else Color("a4a6a8")
+				&"ceiling":
+					c = Color("e6e2da")
+				_:
+					push_error("Interiors.texture: no texture %s" % kind)
+					c = Color.MAGENTA
+			img.set_pixel(x, y, Color(c.r + noise, c.g + noise, c.b + noise))
+	img.generate_mipmaps()
+	return img

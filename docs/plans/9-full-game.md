@@ -105,6 +105,10 @@ Done when: screenshots at MEDIUM look like a modern GTA-likes' street, not a gre
 - 14.2 Lighting: night with street lights and lit windows, rain with wet roads, fog, GI/SSAO per quality level.
 - 14.3 Settings screen applies GraphicsQuality (from 4.8).
 - 14.4 Interiors for the places the player works in (garage, lab, flat, bank lobby, store).
+  2026-11-29 first pass: `Interiors`, San Andreas style: E at the flat, motel or gun dealer's mark goes into
+  a room built 40 m under it (textured floor and walls, a lamp, furniture), E at its door comes out; the place's
+  work happens inside, wanted players can't go in. Not yet: store, jeweller, bank lobby and club (their heists
+  stage people and cases on the street), real furniture models.
 
 ### 15. Operator and Boss layers (DESIGN.md phases 3–4)
 - Milestone 5 (crew, fronts, laundering), then territory, rivals with their own AI, lieutenants, politics.

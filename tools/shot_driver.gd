@@ -19,6 +19,7 @@ const VIEWS := {
 	"mall": [Vector3(240, 0.5, 396), Vector3(260, 4.0, 410)],
 	"houses": [Vector3(140, 0.5, 478), Vector3(150, 3.0, 500)],
 	"towers": [Vector3(560, 0.5, 80), Vector3(600, 25.0, 40)],
+	"flat_room": [Vector3(251.5, -39.9, 316.8), Vector3(249, -39.4, 310)],
 }
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60

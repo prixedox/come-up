@@ -91,6 +91,7 @@ var boss_desk: BossDesk
 var sleeper: CarSleeper
 var front_guards: FrontGuards
 var raid_job: RaidJob
+var interiors: Interiors
 var work_sounds: WorkSounds
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
@@ -227,7 +228,7 @@ func _ready() -> void:
 	seat.setup(player, camera, cars)
 	seat.entered.connect(_on_entered)
 	# E at a locked car picks the lock first; the seat only takes E once it's open.
-	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null or _armoured_at_door()
+	seat.e_claimed = func() -> bool: return _locked_car_at_door() != null or _armoured_at_door() or _at_a_room_door()
 	seat.exited.connect(func(car: Car) -> void: Net.send_parked(car.name, car.global_transform))
 	seat.exited.connect(_check_getaway_car)
 	arsenal = Arsenal.new()
@@ -252,6 +253,9 @@ func _ready() -> void:
 		raid_job = RaidJob.new()
 		add_child(raid_job)
 		raid_job.setup(self, walk)
+	interiors = Interiors.new()
+	add_child(interiors)
+	interiors.setup(self)
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -333,6 +337,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		second_action()
 	elif event.is_action_pressed("use") and seat.car == null and _locked_car_at_door() != null:
 		_pick(_locked_car_at_door())
+	elif event.is_action_pressed("use") and seat.car == null and _at_a_room_door():
+		interiors.use()
 
 
 func _physics_process(delta: float) -> void:
@@ -777,6 +783,21 @@ static func _describe(p: Dictionary) -> String:
 
 ## The car whose door the player stands at, when it is still locked to them: not stolen, not yet
 ## picked by this player, and (premium) not hacked. null when E can just open a door.
+## Whether E here goes through a room's door (in or out) rather than to a car.
+func _at_a_room_door() -> bool:
+	var at := player.global_position
+	return interiors.room_at(at) != "" or (interiors.door_outside(at) != "" and _nearest_car_door(at) > CarSeat.ENTER_REACH)
+
+
+## How far the nearest car door is from `at`.
+func _nearest_car_door(at: Vector3) -> float:
+	var best := INF
+	for car: Car in cars.get_children():
+		for side: int in [Car.LEFT, Car.RIGHT]:
+			best = minf(best, _flat(at, car.door_point(side)))
+	return best
+
+
 ## The car whose door is nearest the player, as CarSeat would pick it, if it is a locked one (to pick first).
 func _locked_car_at_door() -> Car:
 	var nearest: Car = null
@@ -1880,7 +1901,7 @@ func _hud_sections() -> Dictionary:
 	if Net.role != Net.Role.OFFLINE:
 		status.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
 	if action.is_empty() and seat.car == null:
-		var prompt := _prompt()
+		var prompt := "   ".join([_prompt(), interiors.prompt(player.global_position)]).strip_edges()
 		if prompt != "":
 			action.append(prompt)
 	return {

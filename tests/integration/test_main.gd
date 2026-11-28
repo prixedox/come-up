@@ -1057,3 +1057,38 @@ func test_a_stolen_car_left_in_the_chop_shops_yard_sells_whole() -> void:
 	await wait_physics_frames(1)
 	assert_gt(main.sim.state.dirty_cash, cash, "no re-VIN needed")
 	assert_false(is_instance_valid(car) and car.is_inside_tree())
+
+
+func test_e_at_the_flat_goes_in_and_the_flat_works_inside() -> void:
+	main.player.global_position = main.places.flat + Vector3(0, 0.1, 0)
+	await wait_physics_frames(2)
+	assert_true(main._at_a_room_door())
+	assert_string_contains(main._hud_text(), "E  Go in")
+	main.interiors.use()
+	await wait_physics_frames(4)
+	assert_eq(main.interiors.room_at(main.player.global_position), "flat")
+	await wait_physics_frames(30)
+	assert_lt(main.player.global_position.y, main.places.flat.y - Interiors.DEPTH / 2.0, "stands on the room's floor")
+	main.player.global_position = main.places.flat - Vector3(0, Interiors.DEPTH - 0.1, 0)
+	assert_eq(main._spot(), "flat", "the flat's work is inside")
+	main.interiors.use()
+	await wait_physics_frames(4)
+	assert_eq(main.interiors.room_at(main.player.global_position), "")
+	assert_gt(main.player.global_position.y, main.places.flat.y - 1.0, "back on the street")
+
+
+func test_a_wanted_player_cant_hide_indoors() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	m.wanted.report(Wanted.Crime.ASSAULT)
+	m.player.global_position = m.places.motel + Vector3(0, 0.1, 0)
+	m.interiors.use()
+	await wait_physics_frames(4)
+	assert_eq(m.interiors.room_at(m.player.global_position), "")
+	m.wanted.clear()
+	m.interiors.use()
+	await wait_physics_frames(30)
+	assert_eq(m.interiors.room_at(m.player.global_position), "motel", "in once the police have gone")
