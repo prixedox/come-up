@@ -67,6 +67,8 @@ const SQUARE := Rect2(212, 212, 56, 44)
 const PUB := Rect2(272, 214, 34, 14)
 ## The motel faces the square (-Z).
 const MOTEL := Rect2(220, 262, 40, 12)
+## A downtown office tower's footprint side, at most.
+const TOWER_SIDE := 28.0
 ## The dealer's showroom faces its lot (+Z).
 const SHOWROOM := Rect2(335, 212, 40, 12)
 const DEALER_LOT := Rect2(332, 234, 56, 40)
@@ -374,10 +376,22 @@ static func _mall(l: EstateLayout, r: Rect2) -> void:
 
 
 ## A downtown block: one tall perimeter block facing the main road or, north of it, the side street.
+## About half of them are instead a plaza with two office towers on it.
 static func _downtown(l: EstateLayout, r: Rect2, rng: RandomNumberGenerator) -> void:
 	var front := Vector2(0, 1) if r.end.y >= BANDS[1].y else Vector2(0, -1)
-	l.buildings.append({kind = &"modern_block", rect = r, front = front, floors = ModernBuilder.MAX_FLOORS, seed = rng.randi()})
-	l.areas.append({rect = r.grow(-ModernBuilder.WING), surface = &"concrete"})
+	if rng.randf() < 0.5:
+		l.buildings.append({kind = &"modern_block", rect = r, front = front, floors = ModernBuilder.MAX_FLOORS, seed = rng.randi()})
+		l.areas.append({rect = r.grow(-ModernBuilder.WING), surface = &"concrete"})
+		return
+	l.areas.append({rect = r, surface = &"concrete"})
+	var side := minf(TOWER_SIDE, minf(r.size.y - 12.0, r.size.x / 2.0 - 10.0))
+	var z := r.end.y - side - 4.0 if front.y > 0.0 else r.position.y + 4.0
+	for i in 2:
+		var x := r.position.x + 6.0 if i == 0 else r.end.x - 6.0 - side
+		l.buildings.append({kind = &"office_tower", rect = Rect2(x, z, side, side), front = front, seed = rng.randi(),
+			floors = rng.randi_range(ModernBuilder.TOWER_MIN_FLOORS, ModernBuilder.TOWER_MAX_FLOORS)})
+	for i in 3:
+		LayoutKit.place(l, &"bench", Vector2(r.get_center().x - 6.0 + i * 6.0, r.get_center().y), 0.0, 0.5)
 
 
 ## A docks yard: a warehouse and a shed along its streets, concrete between, a gantry crane over
@@ -394,6 +408,10 @@ static func _docks(l: EstateLayout, r: Rect2, rng: RandomNumberGenerator) -> voi
 			height = 8.0, seed = rng.randi(), front = Vector2(0, 1), roof = &"gable", sign = -1})
 	var middle := Vector2(r.get_center().x, (r.position.y + 34 + yard_end) / 2.0)
 	LayoutKit.place(l, &"gantry_crane", middle, 0.0, 0.0)
+	# Containers stacked one to three high at the yard's east end, waiting for the crane.
+	for i in 3:
+		if LayoutKit.place(l, &"shipping_container", Vector2(r.end.x - 12.0, middle.y - 6.0 + i * 3.0), 0.0, 0.0, rng.randi()):
+			l.props[-1].tiers = rng.randi_range(1, 3)
 	for i in 2:
 		LayoutKit.place(l, &"wagon", middle + Vector2(-12 + i * 15, 12), PI / 2.0, 0.0, i % 2)
 

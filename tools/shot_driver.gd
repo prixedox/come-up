@@ -17,6 +17,8 @@ const VIEWS := {
 	"suburbs": [Vector3(120, 0.5, 476), Vector3(190, 3.0, 490)],
 	"varga_bar": [Vector3(552, 0.5, 318), Vector3(562, 1.5, 313)],
 	"mall": [Vector3(240, 0.5, 396), Vector3(260, 4.0, 410)],
+	"houses": [Vector3(140, 0.5, 478), Vector3(150, 3.0, 500)],
+	"towers": [Vector3(560, 0.5, 80), Vector3(600, 25.0, 40)],
 }
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60
