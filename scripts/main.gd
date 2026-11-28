@@ -29,6 +29,8 @@ const WEAPON_NAMES := {
 	&"sokol": "Heavy pistol", &"shotgun": "Sawn-off shotgun", &"vosa": "Machine pistol", &"samopal": "Assault rifle",
 	&"bolt_rifle": "Hunting rifle", &"molotov": "Molotov", &"grenade": "Grenade",
 }
+## Holding up the corner shop: aim a gun at the till this long, within reach of the clerk.
+const HOLDUP_S := 5.0
 ## How close a townsperson must be to buy, and how many units they take.
 const DEAL_REACH := 2.5
 const DEAL_UNITS := 2
@@ -87,6 +89,9 @@ var _shown_weapon := -1
 ## The product G last showed at the flat (H cooks it), and the cook being played, or null.
 var _shown_product := "chalk"
 var _cooking: CookMinigame
+## Seconds left aiming at the clerk before they empty the till, or -1 when no holdup is on.
+var _holdup_s := -1.0
+var _holdup_over := false
 var hud: Label
 ## peer id -> {body: BodyMesh, car: String}
 var puppets := {}
@@ -230,6 +235,7 @@ func _physics_process(delta: float) -> void:
 		if _view_s <= 0.0:
 			_view_s = 1.0
 			_emit({ev = "view", view = _sim_view()})
+	_tick_holdup(delta)
 	if _cooking != null:
 		if _flat(player.global_position, places.flat) > Places.REACH:
 			_cooking = null
@@ -396,6 +402,40 @@ func hire_action() -> void:
 		return
 	Net.request_op({op = "hire", index = _shown_candidate})
 	_shown_candidate = -1
+
+
+## Aiming a gun at the shop's clerk starts a holdup; keep at it HOLDUP_S and the till is yours,
+## with the alarm going off. Walking off or lowering the gun calls it off. Once over (done, refused
+## or called off), the gun has to come down before the next try.
+func _tick_holdup(delta: float) -> void:
+	var aiming_gun: bool = arsenal.aiming and WeaponSpecs.get_spec(arsenal.current).kind == &"hitscan" and seat.car == null
+	var at_till := _flat(player.global_position, places.store) <= Places.REACH
+	if _holdup_over:
+		_holdup_over = aiming_gun
+		return
+	if _holdup_s < 0.0:
+		if not (aiming_gun and at_till):
+			return
+		var blocker: String = view.get("heist_blockers", {}).get("store", "")
+		if blocker != "":
+			_say("Clerk: %s" % blocker)
+			_holdup_over = true
+			return
+		_holdup_s = HOLDUP_S
+		_say("\"Easy! Easy, I'm opening it!\" Keep the gun on them.")
+		return
+	if not (aiming_gun and at_till):
+		_holdup_s = -1.0
+		_holdup_over = aiming_gun
+		_say("The clerk hit the floor and the moment's gone.")
+		return
+	_holdup_s -= delta
+	if _holdup_s <= 0.0:
+		_holdup_s = -1.0
+		_holdup_over = true
+		Net.request_op({op = "heist_finish", heist = "store", clean = 1.0})
+		if wanted != null:
+			wanted.report(Wanted.Crime.ASSAULT)
 
 
 ## F at the flat: rent it, cut what's grown, water what's thirsty, or plant another.
@@ -760,6 +800,9 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
 			"dealer_robbed":
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
+			"heist_done":
+				_emit({ev = "done", text = "%s: $%d. The alarm's going: get away." % [Heists.name_of(e.heist), e.take] if e.heist == "store"
+					else "%s done: $%d." % [Heists.name_of(e.heist), e.take]})
 			"cooked":
 				_emit({ev = "done", text = "The cook's done: %d %s at %d%% quality." % [e.units, Drugs.name_of(e.product), roundi(e.quality * 100)]})
 			"undercover":
@@ -1044,6 +1087,9 @@ func _sim_view() -> Dictionary:
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
 		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(),
+		heist_blockers = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
+			out[id] = sim.heist_blocker(id)
+			return out, {}),
 		has_flat = s.has_flat, stock = s.stock.duplicate(true), flat = {plants = s.plants.size(),
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
@@ -1349,6 +1395,8 @@ func _hud_text() -> String:
 	var held := arsenal.states[arsenal.current] as WeaponState
 	if arsenal.current != &"fists":
 		lines.append("%s%s" % [WEAPON_NAMES[arsenal.current], "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""])
+	if _holdup_s >= 0.0:
+		lines.append("HOLDUP: keep the gun on the clerk, %d s" % ceili(_holdup_s))
 	if _cooking != null:
 		lines.append("Cooking: %s %d/%d  %s  F when the needle is on the mark" % [CookMinigame.STEPS[mini(_cooking.step, 2)],
 			_cooking.step + 1, CookMinigame.STEPS.size(), PrintPanel.bar(_cooking.marker, Vector2(_cooking.target - 0.03, _cooking.target + 0.03))])

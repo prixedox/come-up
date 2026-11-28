@@ -608,3 +608,26 @@ func test_the_flat_grows_and_cooks_and_product_sells_to_a_townsperson() -> void:
 	var cash := m.sim.state.dirty_cash
 	m.host_op({op = "sell_drug", product = "chalk", units = Main.DEAL_UNITS}, 1)
 	assert_gt(m.sim.state.dirty_cash, cash)
+
+
+func test_holding_up_the_corner_shop_at_gunpoint_empties_the_till() -> void:
+	main.sim.state.weapons.append("pistol")
+	main._emit({ev = "view", view = main._sim_view()})
+	main.arsenal.select(&"pistol")
+	main.player.global_position = main.places.store
+	main.arsenal.aiming = true
+	main._tick_holdup(0.1)
+	assert_almost_eq(main._holdup_s, Main.HOLDUP_S, 0.01, "the clerk opens up")
+	main.arsenal.aiming = false
+	main._tick_holdup(0.1)
+	assert_eq(main._holdup_s, -1.0, "lowering the gun calls it off")
+	main._tick_holdup(0.1)
+	main.arsenal.aiming = true
+	main._tick_holdup(0.1)
+	for i in 60:
+		main._tick_holdup(0.1)
+	assert_true(main._holdup_over)
+	# What the holdup asks for; Net hands ops to the scene's Main, which in a test is not `main`.
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "heist_finish", heist = "store", clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.store.take_min)

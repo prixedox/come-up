@@ -17,11 +17,12 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.front, "CAR WASH")
 	mark(root, places.guns, "GUNS")
 	mark(root, places.flat, "FLAT")
+	mark(root, places.store, "CORNER SHOP")
 	mark(root, places.dealer, "CAR DEALER")
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:
 		mark(root, at, "DROP")
-	for person: Array in [[places.fence, 7], [places.shark, 3], [places.fixer, 11]]:
+	for person: Array in [[places.fence, 7], [places.shark, 3], [places.fixer, 11], [places.store, 19]]:
 		var body := BodyMesh.build(person[1])
 		root.add_child(body)
 		body.position = person[0] + Vector3(0, 0, -1.5)

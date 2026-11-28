@@ -110,6 +110,7 @@ static func _make_places() -> Places:
 	p.guns = Vector3(150, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
 	# Above a shop in the old rows on the south side street, where nobody asks.
 	p.flat = Vector3(250, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
+	p.store = Vector3(330, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:

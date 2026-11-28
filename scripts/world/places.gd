@@ -28,6 +28,8 @@ var front := Vector3.ZERO
 var guns := Vector3.ZERO
 ## The rented flat: plants on the sills and a cook bench in the kitchen.
 var flat := Vector3.ZERO
+## The corner shop whose till can be held up; the clerk stands behind the counter here.
+var store := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].
