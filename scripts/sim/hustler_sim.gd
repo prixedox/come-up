@@ -15,7 +15,8 @@ var state: HustlerState
 ## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
 ## {ev: "revinned", id}, {ev: "layer_won", day, earned}, {ev: "seen", heat},
-## {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## {ev: "candidates"} (the fixer has new people), {ev: "crew_stole", id, crew} (a worker brought a
+## car in), {ev: "wage_unpaid", crew}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -50,6 +51,8 @@ func advance(minutes: int) -> void:
 			state.job_active = false
 			state.package_due = -1
 			events.append({ev = "job_failed", title = current_job().title})
+		for person in state.crew:
+			_work(person)
 		for car in state.stolen_cars.duplicate():
 			if car.working_until >= 0 and state.minute >= car.working_until:
 				if car.work == "revin":
@@ -107,12 +110,19 @@ func _cant_steal(tier: HustlerConfig.CarTier) -> String:
 	return ""
 
 
+## The player's own theft: it counts toward their lockpick practice.
 func _take_car(tier: HustlerConfig.CarTier) -> void:
+	_add_stolen_car(tier)
+	state.thefts += 1
+
+
+func _add_stolen_car(tier: HustlerConfig.CarTier) -> int:
 	var car: Dictionary = config.car_tiers[tier]
-	state.stolen_cars.append({id = state.next_car_id, tier = tier, value = _roll(car.min_part_value, car.max_part_value),
+	var id := state.next_car_id
+	state.stolen_cars.append({id = id, tier = tier, value = _roll(car.min_part_value, car.max_part_value),
 		parts_off = 0, working_until = -1, place = Place.ALLEY, work = "strip", revinned = false, kind = "", seed = 0, at = []})
 	state.next_car_id += 1
-	state.thefts += 1
+	return id
 
 
 func _after_theft(tier: HustlerConfig.CarTier, seen: bool) -> void:
@@ -438,6 +448,7 @@ func _start_new_day() -> void:
 		state.heat -= maxi(1, state.heat * percent / 100)
 		_ease_investigation()
 	state.crime_today = false
+	_pay_crew()
 	if state.has_motel_room:
 		state.has_motel_room = _try_pay(config.motel_rent_per_day)
 		if not state.has_motel_room:
@@ -448,6 +459,8 @@ func _start_new_day() -> void:
 			events.append({ev = "rent_unpaid", what = "garage"})
 	if state.day() % HustlerConfig.DAYS_PER_WEEK == 0:
 		_collect_installment()
+		if state.layer_won:
+			_new_candidates()
 	elif (state.day() + 1) % HustlerConfig.DAYS_PER_WEEK == 0 and installment_due() > 0:
 		events.append({ev = "installment_soon", due = installment_due(), day = state.day() + 2})
 
@@ -550,6 +563,94 @@ func _ease_investigation() -> void:
 		state.investigation -= 1
 
 
+## Takes on the fixer's candidate `index` for the signing fee.
+func hire(index: int) -> String:
+	if not state.layer_won:
+		return "The fixer finds crew only for someone who's made it: pay off the shark first."
+	if index < 0 or index >= state.candidates.size():
+		return "Nobody by that number: the fixer has %d people this week." % state.candidates.size()
+	if state.crew.size() >= config.crew_slots:
+		return "You can run %d worker(s) for now." % config.crew_slots
+	if not _try_pay(config.crew_signing_fee):
+		return "Signing on costs $%d." % config.crew_signing_fee
+	var person: Dictionary = state.candidates.pop_at(index)
+	person.id = state.next_crew_id
+	state.next_crew_id += 1
+	state.crew.append(person)
+	return ""
+
+
+## Sets what crew member `id` does: one of Crew.TASKS.
+func assign(id: int, task: String) -> String:
+	if not task in Crew.TASKS:
+		push_error("HustlerSim.assign: task %s, expected one of %s" % [task, Crew.TASKS])
+		return "No such work: %s." % task
+	var person := crew_member(id)
+	if person.is_empty():
+		return "Nobody in the crew by id %d." % id
+	person.task = task
+	return ""
+
+
+func crew_member(id: int) -> Dictionary:
+	for person in state.crew:
+		if person.id == id:
+			return person
+	return {}
+
+
+## One in-game minute of `person`'s task. Work moves at worker_pace × their skill of the player's
+## pace; each finished piece starts the next.
+func _work(person: Dictionary) -> void:
+	match person.task:
+		"steal":
+			person.progress += config.worker_pace * person.steal / config.player_steal_minutes
+			if person.progress >= 1.0:
+				person.progress = 0.0
+				var id := _add_stolen_car(HustlerConfig.CarTier.JUNKER)
+				_after_theft(HustlerConfig.CarTier.JUNKER, _roll(1, 100) <= config.witness_percent)
+				events.append({ev = "crew_stole", id = id, crew = person.id})
+		"strip":
+			var car := _car_for_worker()
+			if car.is_empty():
+				return
+			person.progress += config.worker_pace * person.strip / _part_minutes(Place.GARAGE)
+			if person.progress >= 1.0:
+				person.progress = 0.0
+				car.place = Place.GARAGE
+				_part_off(car)
+		"print":
+			if state.has_printer and state.batch.is_empty() and not garage_sealed():
+				start_print_batch(config.worker_print_quality + config.worker_print_quality_span * person.print)
+
+
+## The oldest stolen car nobody is working on, unless it has a new VIN for the dealer; {} when there is
+## none or the garage can't be used.
+func _car_for_worker() -> Dictionary:
+	if not state.has_garage or garage_sealed():
+		return {}
+	for car in state.stolen_cars:
+		if car.working_until < 0 and not car.revinned:
+			return car
+	return {}
+
+
+## Wages at midnight, oldest hire first; whoever isn't paid trusts you less.
+func _pay_crew() -> void:
+	for person in state.crew:
+		if not _try_pay(person.wage):
+			person.loyalty = maxf(0.0, person.loyalty - config.unpaid_loyalty)
+			events.append({ev = "wage_unpaid", crew = person.id})
+
+
+## A fresh set of people the fixer can vouch for, replacing last week's.
+func _new_candidates() -> void:
+	state.candidates.clear()
+	for i in config.crew_candidates:
+		state.candidates.append(Crew.generate(-1, _roll(1, 1 << 30), config.crew_wage))
+	events.append({ev = "candidates"})
+
+
 ## Cash in from a racket, counted for the summary when the layer is won.
 func _earn(racket: String, amount: int) -> void:
 	state.dirty_cash += amount
@@ -562,6 +663,7 @@ func _check_won() -> void:
 	if not state.layer_won and state.debt_balance == 0 and state.has_garage and state.has_printer:
 		state.layer_won = true
 		events.append({ev = "layer_won", day = state.day() + 1, earned = state.earned.duplicate()})
+		_new_candidates()
 
 
 ## The police caught a player: a fine out of the dirty cash, the stolen car they had (`car_id`,

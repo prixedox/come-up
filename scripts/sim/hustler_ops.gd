@@ -14,7 +14,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign",
 ]
 
 
@@ -97,6 +97,14 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.bribe()
 		"busted":
 			return sim.bust(car.get("id", -1))
+		"hire":
+			if not (op.get("index") is int or op.get("index") is float):
+				return "hire needs a candidate index, got %s" % str(op.get("index"))
+			return sim.hire(int(op.index))
+		"assign":
+			if not ((op.get("crew") is int or op.get("crew") is float) and op.get("task") in Crew.TASKS):
+				return "assign needs a crew id and one of %s, got %s / %s" % [Crew.TASKS, str(op.get("crew")), str(op.get("task"))]
+			return sim.assign(int(op.crew), op.task)
 		"hack":
 			# The hacked lock lives in the world, not the simulation; this only checks it may be done.
 			if CAR_TIERS.get(car.get("kind", &"")) != HustlerConfig.CarTier.PREMIUM:

@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 8
+const VERSION := 9
 
 var version := VERSION
 var minute := 0
@@ -52,6 +52,11 @@ var package_due := -1
 ## In-game day the last job was taken, for jobs offered once a day.
 var job_taken_day := -1
 
+## Hired crew (Crew dictionaries), the people the fixer offers this week, and the next crew id.
+var crew: Array[Dictionary] = []
+var candidates: Array[Dictionary] = []
+var next_crew_id := 1
+
 ## Cash earned by racket ("cars", "fake_cash", "jobs"), for the summary when the layer is won.
 var earned := {}
 var layer_won := false
@@ -83,6 +88,7 @@ func to_dict() -> Dictionary:
 		jobs_done = jobs_done, job_active = job_active, package_due = package_due, job_taken_day = job_taken_day,
 		earned = earned.duplicate(), layer_won = layer_won, heat = heat, crime_today = crime_today,
 		investigation = investigation, garage_sealed_until = garage_sealed_until, bribed_day = bribed_day,
+		crew = crew.duplicate(true), candidates = candidates.duplicate(true), next_crew_id = next_crew_id,
 	}
 
 
@@ -106,6 +112,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 6:
 		# Versions 1-6 had no heat.
 		d.merge({heat = 0, crime_today = false, investigation = 0, garage_sealed_until = 0, bribed_day = -1})
+	if int(version) <= 8:
+		# Versions 1-8 had no crew.
+		d.merge({crew = [], candidates = [], next_crew_id = 1})
 	if int(version) <= 4 and d.get("stolen_cars") is Array:
 		# Versions 1-4 had no re-VIN.
 		for car: Variant in d.stolen_cars:
@@ -132,7 +141,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	var s := HustlerState.new()
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
 			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id", "haggle_pushes",
-			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day"]:
+			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day", "next_crew_id"]:
 		if not (d.get(key) is float or d.get(key) is int):
 			push_error("HustlerState: save field %s is %s, expected a number" % [key, str(d.get(key))])
 			return null
@@ -178,6 +187,16 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
 			return null
 		s.earned[racket] = int(d.earned[racket])
+	for key: String in ["crew", "candidates"]:
+		if not d.get(key) is Array:
+			push_error("HustlerState: save field %s is %s, expected a list" % [key, str(d.get(key))])
+			return null
+		for person: Variant in d[key]:
+			var member := Crew.from_save(person)
+			if member.is_empty():
+				push_error("HustlerState: save has a malformed crew member %s in %s" % [str(person), key])
+				return null
+			(s.get(key) as Array).append(member)
 	for lot: Variant in d.fake_cash:
 		if not (lot is Dictionary and lot.get("face_value") is float and lot.get("quality") is float):
 			push_error("HustlerState: save has a malformed fake cash lot %s" % str(lot))

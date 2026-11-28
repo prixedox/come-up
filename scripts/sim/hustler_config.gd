@@ -78,6 +78,22 @@ var investigation_ease := 10
 ## A raid seals the garage for this long and leaves the heat here.
 var raid_garage_days := 2
 var heat_after_raid := 50
+## Crew (Operator layer): the fixer offers this many people each week once the Hustler layer is won;
+## hiring one costs the signing fee, then the wage every day.
+var crew_candidates := 3
+var crew_signing_fee := 300
+var crew_wage := 100
+var crew_slots := 1
+## A worker does a job at this share of the player's pace, times their skill (ECONOMY.md: ~60%),
+## so the player doing it personally always earns more.
+var worker_pace := 0.6
+## How long the player takes for one theft, which a worker's pace is measured against.
+var player_steal_minutes := real_minutes(4)
+## The print quality a worker gets out of the printer: from this at no skill to this plus the span.
+var worker_print_quality := 0.3
+var worker_print_quality_span := 0.4
+## A worker not paid at midnight loses this much loyalty.
+var unpaid_loyalty := 0.1
 ## From this heat on, a theft someone saw brings the police after the thief (a chase).
 var chase_heat := 50
 ## Caught by the police: they keep this share of the dirty cash and the car, and the heat rises.
