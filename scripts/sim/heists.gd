@@ -1,0 +1,24 @@
+class_name Heists
+extends RefCounted
+## Every heist as data (milestone 11). A heist is planned, its preps done one by one (each a job
+## of its own in the world), then the finale pays a take rolled between take_min and take_max,
+## scaled by how clean it went (0..1), and brings `heat`. After it, `cooldown_days` before the
+## same target can be hit again.
+##   preps: ids into PREPS, in the order they're done
+##   needs_gun: no finale with nothing better than fists
+##   min_heat_free: refused while the heat is above this (the target is too well watched)
+
+const LIST := {
+	"store": {name = "Corner shop holdup", preps = [], take_min = 300, take_max = 900, heat = 8,
+		cooldown_days = 1, needs_gun = true, min_heat_free = 100},
+	"van": {name = "Armoured van", preps = ["van_route", "getaway_car"], take_min = 6000, take_max = 12000,
+		heat = 30, cooldown_days = 3, needs_gun = true, min_heat_free = 60},
+}
+const PREPS := {
+	"van_route": {name = "Learn the van's route", brief = "Follow the van from a distance through its stops without being seen."},
+	"getaway_car": {name = "Getaway car", brief = "Steal a fast car and park it by the garage, unseen."},
+}
+
+
+static func name_of(id: String) -> String:
+	return LIST[id].name

@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 13
+const VERSION := 14
 
 var version := VERSION
 var minute := 0
@@ -26,6 +26,9 @@ var plants: Array[Dictionary] = []
 var cook := {}
 var stock := {}
 var cooks_done := 0
+## Heists by Heists id: {preps: [prep ids done], ready_day: day it can be hit again}. Missing = never
+## planned.
+var heists := {}
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -109,7 +112,7 @@ func to_dict() -> Dictionary:
 		crew = crew.duplicate(true), candidates = candidates.duplicate(true), next_crew_id = next_crew_id,
 		clean_cash = clean_cash, has_front = has_front, laundering = laundering, crew_slots = crew_slots,
 		weapons = weapons.duplicate(), has_flat = has_flat, plants = plants.duplicate(true), cook = cook.duplicate(),
-		stock = stock.duplicate(true), cooks_done = cooks_done,
+		stock = stock.duplicate(true), cooks_done = cooks_done, heists = heists.duplicate(true),
 	}
 
 
@@ -145,6 +148,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 11:
 		# Versions 1-11 had no drug racket.
 		d.merge({has_flat = false, plants = [], cook = {}, stock = {}, cooks_done = 0})
+	if int(version) <= 13:
+		# Versions 1-13 had no heists.
+		d.merge({heists = {}})
 	if int(version) <= 12:
 		# Versions 1-12 had no dealing skill: everyone starts average at it.
 		for key: String in ["crew", "candidates"]:
@@ -222,7 +228,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field earned is %s, expected a dictionary" % str(d.get("earned")))
 		return null
 	for racket: Variant in d.earned:
-		if not (racket in ["cars", "fake_cash", "jobs", "drugs"] and (d.earned[racket] is float or d.earned[racket] is int)):
+		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists"] and (d.earned[racket] is float or d.earned[racket] is int)):
 			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
 			return null
 		s.earned[racket] = int(d.earned[racket])
@@ -251,6 +257,16 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has malformed stock %s: %s" % [str(product), str(lot)])
 			return null
 		s.stock[String(product)] = {units = int(lot.units), quality = clampf(lot.quality, 0.0, 1.0)}
+	if not d.get("heists") is Dictionary:
+		push_error("HustlerState: save field heists is %s, expected a dictionary" % str(d.get("heists")))
+		return null
+	for id: Variant in d.heists:
+		var h: Variant = d.heists[id]
+		if not (id in Heists.LIST and h is Dictionary and h.get("preps") is Array and _numbers(h, ["ready_day"])
+				and (h.preps as Array).all(func(p: Variant) -> bool: return p in Heists.LIST[id].preps)):
+			push_error("HustlerState: save has a malformed heist %s: %s" % [str(id), str(h)])
+			return null
+		s.heists[String(id)] = {preps = (h.preps as Array).map(func(p: Variant) -> String: return String(p)), ready_day = int(h.ready_day)}
 	for key: String in ["crew", "candidates"]:
 		if not d.get(key) is Array:
 			push_error("HustlerState: save field %s is %s, expected a list" % [key, str(d.get(key))])

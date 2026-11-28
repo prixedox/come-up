@@ -14,7 +14,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish",
 ]
 
 
@@ -111,6 +111,14 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.buy_weapon(op.weapon) if name == "buy_weapon" else sim.buy_ammo(op.weapon)
 		"hospital":
 			return sim.hospital()
+		"heist_prep":
+			if not (op.get("heist") is String and op.get("prep") is String):
+				return "heist_prep needs a heist and a prep id"
+			return sim.prep_done(op.heist, op.prep)
+		"heist_finish":
+			if not (op.get("heist") is String and (op.get("clean") is float or op.get("clean") is int) and op.clean >= 0.0 and op.clean <= 1.0):
+				return "heist_finish needs a heist and how clean it went, 0..1"
+			return sim.finish_heist(op.heist, float(op.clean))
 		"rent_flat":
 			return sim.rent_flat()
 		"plant":

@@ -19,7 +19,7 @@ var state: HustlerState
 ## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "crew_arrested", crew, bail},
 ## {ev: "crew_talked", crew}, {ev: "crew_skimmed", crew, what, amount}, {ev: "crew_raise", crew, amount},
 ## {ev: "crew_quit", crew}, {ev: "hospital", bill}, {ev: "cooked", product, units, quality},
-## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "dealer_robbed", crew, product, units}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "heist_done", heist, take}, {ev: "dealer_robbed", crew, product, units}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -739,6 +739,65 @@ func _skim(person: Dictionary) -> void:
 		var cash := clampi(state.dirty_cash * config.skim_share / 100, 1, config.skim_max)
 		state.dirty_cash -= cash
 		events.append({ev = "crew_skimmed", crew = person.id, what = "cash", amount = cash})
+
+
+## --- Heists (milestone 11) ------------------------------------------------------------
+
+## What stands between the crew and heist `id`'s finale now, or "" when it can go.
+func heist_blocker(id: String) -> String:
+	if not id in Heists.LIST:
+		return "No such job."
+	var h: Dictionary = Heists.LIST[id]
+	var plan: Dictionary = state.heists.get(id, {preps = [], ready_day = 0})
+	if state.day() < plan.ready_day:
+		return "Too soon: they're still jumpy after the last time. Wait till day %d." % (plan.ready_day + 1)
+	if state.heat > h.min_heat_free:
+		return "Too much heat on you for this one (%d, needs %d or less)." % [state.heat, h.min_heat_free]
+	if h.needs_gun and not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):
+		return "You need a gun for this. The dealer has them."
+	for prep: String in h.preps:
+		if not prep in plan.preps:
+			return "Prep first: %s." % Heists.PREPS[prep].name
+	return ""
+
+
+## The next prep heist `id` needs, or "" when it's ready.
+func next_prep(id: String) -> String:
+	var done: Array = state.heists.get(id, {preps = []}).preps
+	for prep: String in Heists.LIST[id].preps:
+		if not prep in done:
+			return prep
+	return ""
+
+
+## A prep done in the world.
+func prep_done(id: String, prep: String) -> String:
+	if not id in Heists.LIST or not prep in Heists.LIST[id].preps:
+		return "No such prep."
+	if prep != next_prep(id):
+		return "Not that one yet: %s first." % Heists.PREPS[next_prep(id)].name if next_prep(id) != "" else "Every prep is done."
+	var plan: Dictionary = state.heists.get(id, {preps = [], ready_day = 0})
+	plan.preps.append(prep)
+	state.heists[id] = plan
+	return ""
+
+
+## The finale went down: `clean` (0..1) is how much of the take got away; `seen` adds witness heat.
+## The preps are spent and the target is shut for its cooldown.
+func finish_heist(id: String, clean: float) -> String:
+	var blocker := heist_blocker(id)
+	if blocker != "":
+		return blocker
+	if clean < 0.0 or clean > 1.0:
+		push_error("HustlerSim.finish_heist: clean %s is outside 0..1." % clean)
+		return "Invalid outcome."
+	var h: Dictionary = Heists.LIST[id]
+	var take := roundi(_roll(h.take_min, h.take_max) * clean)
+	_earn("heists", take)
+	state.heists[id] = {preps = [], ready_day = state.day() + h.cooldown_days}
+	events.append({ev = "heist_done", heist = id, take = take})
+	_add_heat(h.heat)
+	return ""
 
 
 ## --- Drugs (milestone 10) -------------------------------------------------------------
