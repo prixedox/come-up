@@ -129,11 +129,11 @@ Fixer (tutorial)
 
 ## 7. Look and feel
 
-- [ ] Toon/comic shading, bold colours (DESIGN.md tech; distinct from Schedule I)
-- [ ] Real HUD: cash, debt, due date, phone messages (replace the debug Label)
+- [ ] ~~Toon/comic shading~~ Realistic look instead (Martin, 2026-11-28; plan 9 / milestone 14): textures and markings asked of the engine
+- [x] Real HUD: cash, debt, due date, heat, stars, weapon, prompts (`Hud`); phone messages wait for 7.3
 - [ ] Phone UI for messages and jobs
 - [ ] Sounds for lockpick, strip, sale, printer
-- [ ] Interaction prompts near the fence, shark, garage and cars ("F: sell")
+- [x] Interaction prompts near the fence, shark, garage and cars ("F: sell"), from the same `_spot` check as F
 
 ## 8. Engine requests
 

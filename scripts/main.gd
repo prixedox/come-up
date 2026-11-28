@@ -301,63 +301,115 @@ func _physics_process(delta: float) -> void:
 	hud.refresh(_hud_sections())
 
 
-## F on foot: sell to the fence, pay the loan shark, take a job from the fixer, drop a package,
-## rent the garage, strip the nearest stolen car, or work the printer in the garage.
-func act() -> void:
+## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
+## "van", "fixer", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
+func _spot() -> String:
 	var at := player.global_position
 	if van_job != null and van_job.at_back_doors():
-		van_job.act()
-	elif _flat(at, places.fixer) <= Places.REACH:
-		if view.get("job_active", false):
-			_say("Fixer: %s" % view.job_brief)
-		else:
-			Net.request_op({op = "take_job"})
-	elif view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
-		Net.request_op({op = "deliver"})
-	elif _flat(at, places.dealer) <= Places.REACH:
-		var car := _revinned_on_lot()
-		if car == null:
-			_say("Dealer: bring me a car with a clean VIN, parked on the lot.")
-		else:
-			Net.request_op({op = "sell_car", car = String(car.name)})
-	elif _flat(at, places.motel) <= Places.REACH:
-		Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
-	elif _flat(at, places.guns) <= Places.REACH:
-		_buy_shown_weapon()
-	elif _flat(at, places.flat) <= Places.REACH:
-		_tend_flat()
-	elif _buyer_near(at) != null and not view.get("stock", {}).is_empty():
-		_deal()
-	elif _flat(at, places.front) <= Places.REACH:
-		if view.get("has_front", false):
-			Net.request_op({op = "launder", amount = mini(LAUNDER_STEP, view.cash)})
-		else:
-			Net.request_op({op = "buy_front"})
-	elif _flat(at, places.fence) <= Places.REACH:
-		if view.fence_closed_until > view.minute:
-			_say("The fence won't deal with you until %s." % _clock(view.fence_closed_until))
-		elif view.offer < 0 and view.parts > 0:
-			Net.request_op({op = "offer"})
-		else:
-			Net.request_op({op = "sell"})
-	elif _flat(at, places.shark) <= Places.REACH:
-		Net.request_op({op = "pay_debt"})
-	elif _flat(at, places.garage) <= Places.REACH and not view.get("has_garage", false):
-		Net.request_op({op = "rent_garage"})
-	else:
-		var car := _nearest_stolen(at)
-		if car and view.get("working", {}).has(String(car.name)):
+		return "van"
+	if _flat(at, places.fixer) <= Places.REACH:
+		return "fixer"
+	if view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
+		return "drop"
+	for spot: String in ["dealer", "motel", "guns", "flat"]:
+		if _flat(at, places.get(spot)) <= Places.REACH:
+			return spot
+	if _buyer_near(at) != null and not view.get("stock", {}).is_empty():
+		return "buyer"
+	for spot: String in ["front", "fence", "shark"]:
+		if _flat(at, places.get(spot)) <= Places.REACH:
+			return spot
+	if _flat(at, places.garage) <= Places.REACH and not view.get("has_garage", false):
+		return "rent_garage"
+	var car := _nearest_stolen(at)
+	if car:
+		return "working" if view.get("working", {}).has(String(car.name)) else "strip"
+	if _nearest_locked(at) != null:
+		return "hack"
+	if _flat(at, places.garage) <= Places.REACH:
+		return "printer"
+	return ""
+
+
+## F on foot: what the place the player stands at offers (see _spot).
+func act() -> void:
+	var at := player.global_position
+	match _spot():
+		"van":
+			van_job.act()
+		"fixer":
+			if view.get("job_active", false):
+				_say("Fixer: %s" % view.job_brief)
+			else:
+				Net.request_op({op = "take_job"})
+		"drop":
+			Net.request_op({op = "deliver"})
+		"dealer":
+			var car := _revinned_on_lot()
+			if car == null:
+				_say("Dealer: bring me a car with a clean VIN, parked on the lot.")
+			else:
+				Net.request_op({op = "sell_car", car = String(car.name)})
+		"motel":
+			Net.request_op({op = "sleep" if view.has_motel_room else "rent_motel"})
+		"guns":
+			_buy_shown_weapon()
+		"flat":
+			_tend_flat()
+		"buyer":
+			_deal()
+		"front":
+			if view.get("has_front", false):
+				Net.request_op({op = "launder", amount = mini(LAUNDER_STEP, view.cash)})
+			else:
+				Net.request_op({op = "buy_front"})
+		"fence":
+			if view.fence_closed_until > view.minute:
+				_say("The fence won't deal with you until %s." % _clock(view.fence_closed_until))
+			elif view.offer < 0 and view.parts > 0:
+				Net.request_op({op = "offer"})
+			else:
+				Net.request_op({op = "sell"})
+		"shark":
+			Net.request_op({op = "pay_debt"})
+		"rent_garage":
+			Net.request_op({op = "rent_garage"})
+		"working":
 			_say("Someone is already working on that car.")
-		elif car:
-			_working_car = String(car.name)
+		"strip":
+			_working_car = String(_nearest_stolen(at).name)
 			Net.request_op({op = "strip", car = _working_car})
-		elif _nearest_locked(at) != null:
+		"hack":
 			_start_hack(_nearest_locked(at))
-		elif _flat(at, places.garage) <= Places.REACH:
+		"printer":
 			_work_printer()
-		else:
+		_:
 			_say("Nothing to do here. The fixer has work (F). Pick a car's lock (E), strip it (F) or re-VIN it in "
 				+ "the garage (G), sell at the fence (F, G to haggle), print in the garage (F), pay the shark (F).")
+
+
+## What the keys do where the player stands, for the HUD: the same _spot as F.
+func _prompt() -> String:
+	match _spot():
+		"van": return "F  Crack the van's back doors"
+		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
+			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
+		"drop": return "F  Drop the package"
+		"dealer": return "F  Sell the re-VINned car on the lot"
+		"motel": return "F  %s" % ("Sleep" if view.has_motel_room else "Rent a room ($%d a night)" % config.motel_rent_per_day)
+		"guns": return "G  See the next weapon   F  Buy it"
+		"flat": return "F  %s   G  Pick a cook   H  Cook it" % ("Rent the flat ($%d a day)" % config.flat_rent_per_day
+			if not view.get("has_flat", false) else "Tend the plants")
+		"buyer": return "F  Deal"
+		"front": return "F  %s" % ("Hand over $%d to wash" % LAUNDER_STEP if view.get("has_front", false) else "Buy the car wash ($%d)" % config.front_price)
+		"fence": return "F  %s   G  Push for more" % ("Ask for an offer" if view.offer < 0 and view.parts > 0 else "Sell")
+		"shark": return "F  Pay the shark   G  Bribe his cop"
+		"rent_garage": return "F  Rent the garage ($%d a day)" % config.garage_rent_per_day
+		"strip": return "F  Strip the next part   G  Re-VIN it"
+		"hack": return "F  Hack the lock"
+		"printer": return "F  Work the printer"
+	return ""
 
 
 ## G: at the fence push his offer up, at the risk of him walking off; at the fixer buy the
@@ -1501,6 +1553,10 @@ func _hud_sections() -> Dictionary:
 		status.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
 	if Net.role != Net.Role.OFFLINE:
 		status.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
+	if action.is_empty() and seat.car == null:
+		var prompt := _prompt()
+		if prompt != "":
+			action.append(prompt)
 	return {
 		money = "$%d" % view.cash,
 		debt = "Debt $%d   due by day %d: $%d" % [view.debt, view.due_day, view.due] if view.debt > 0 else "Debt paid",

@@ -674,3 +674,14 @@ func test_the_money_van_is_tailed_stopped_and_cracked() -> void:
 	assert_gte(m.sim.state.dirty_cash - cash, Heists.LIST.van.take_min)
 	await wait_physics_frames(2)
 	assert_null(m.van_job.van(), "the emptied van is gone")
+
+
+func test_the_hud_says_what_the_keys_do_where_the_player_stands() -> void:
+	for spot: String in ["fixer", "motel", "guns", "flat", "front", "fence", "shark"]:
+		main.player.global_position = main.places.get(spot)
+		assert_eq(main._spot(), spot)
+		assert_string_contains(main._hud_text(), "F  ", spot)
+	main.player.global_position = main.places.flat
+	assert_string_contains(main._prompt(), "Rent the flat")
+	main.player.global_position = Vector3(0, 0, 70)
+	assert_eq(main._prompt(), "", "nothing out on the street")
