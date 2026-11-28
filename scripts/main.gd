@@ -672,7 +672,8 @@ func _deal() -> void:
 	var stock: Dictionary = view.stock
 	var best: String = stock.keys().reduce(func(a: String, b: String) -> String:
 		return b if Drugs.unit_price(b, stock[b].quality) > Drugs.unit_price(a, stock[a].quality) else a)
-	Net.request_op({op = "sell_drug", product = best, units = mini(DEAL_UNITS, stock[best].units)})
+	Net.request_op({op = "sell_drug", product = best, units = mini(DEAL_UNITS, stock[best].units),
+		district = "old_town" if city == null else District.district_at(player.global_position)})
 
 
 ## F at the gun dealer: what R showed, or rounds for it once it's ours.
@@ -1709,7 +1710,7 @@ func _hud_sections() -> Dictionary:
 		money = "$%d" % view.cash,
 		debt = "Debt $%d   due by day %d: $%d" % [view.debt, view.due_day, view.due] if view.debt > 0 else "Debt paid",
 		clock = "Day %d  %s%s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute),
-			"" if city == null else "\n%s" % District.district_at(player.global_position)],
+			"" if city == null else "\n%s" % Districts.name_of(District.district_at(player.global_position))],
 		wanted = wanted.stars if wanted != null else 0,
 		heat = view.heat,
 		heat_text = "Heat %d: %s%s" % [view.heat, INVESTIGATION[view.investigation], sealed],

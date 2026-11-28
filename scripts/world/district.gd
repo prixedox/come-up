@@ -325,11 +325,11 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	_row(l, Vector2(r.end.x - ROW_DEPTH, PUB.end.y + 10), r.end.y - ROW_DEPTH - PUB.end.y - 11, Vector2(1, 0), rng)
 
 
-## Which part of the city `at` is in, for the HUD.
+## Which part of the city `at` is in, as a Districts.LIST id.
 static func district_at(at: Vector3) -> String:
 	if at.x < EAST_X:
-		return "Old Town"
-	return "Downtown" if at.z < MAIN_Z else "The Docks"
+		return "old_town"
+	return "downtown" if at.z < MAIN_Z else "docks"
 
 
 ## A downtown block: one tall perimeter block facing the main road or, north of it, the side street.

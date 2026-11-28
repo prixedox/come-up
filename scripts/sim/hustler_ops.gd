@@ -139,7 +139,11 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"sell_drug":
 			if not (op.get("product") is String and (op.get("units") is int or op.get("units") is float)):
 				return "sell_drug needs a product and units, got %s / %s" % [str(op.get("product")), str(op.get("units"))]
-			return sim.sell_drug(op.product, int(op.units))
+			# shortcut: the host trusts the seller's word on where they stand, as with `seen`.
+			var district: Variant = op.get("district", "old_town")
+			if not district is String:
+				return "sell_drug's district must be a name, got %s" % str(district)
+			return sim.sell_drug(op.product, int(op.units), district)
 		"bail", "give_raise":
 			if not (op.get("crew") is int or op.get("crew") is float):
 				return "%s needs a crew id, got %s" % [name, str(op.get("crew"))]

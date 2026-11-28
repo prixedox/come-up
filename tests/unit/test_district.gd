@@ -126,6 +126,6 @@ func test_the_club_managers_car_has_its_own_bit_of_kerb() -> void:
 
 func test_the_bank_is_downtown_and_the_shipment_at_the_docks() -> void:
 	var p := District.places()
-	assert_eq(District.district_at(p.bank), "Downtown")
-	assert_eq(District.district_at(p.warehouse), "The Docks")
-	assert_eq(District.district_at(p.garage), "Old Town")
+	assert_eq(District.district_at(p.bank), "downtown")
+	assert_eq(District.district_at(p.warehouse), "docks")
+	assert_eq(District.district_at(p.garage), "old_town")

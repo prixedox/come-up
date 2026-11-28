@@ -44,3 +44,6 @@ and x = 720 cut the east half into cells like the west's.
   47 ms before, 52 ms after; physics 15 vs 12 ms and script 20 vs 19 ms a tick, 4124 vs 6286 nodes. The
   bigger, streamed city costs little; the frame is script-bound (walkers, traffic). Earlier one-off probes
   swung 30-140 ms with the load and mean nothing alone: always A/B.
+- 13.4 (deals): hand-to-hand sales pay 1.4× downtown and bring 1.5× the heat and undercover chance; the docks
+  pay 0.85× with 0.6× heat and half the undercover chance (`Districts`). Not yet: police response by district,
+  corner dealers per district, a fence at the docks.

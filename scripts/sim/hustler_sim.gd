@@ -939,19 +939,23 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 
 ## Sells `units` of `product` to a townsperson. Past undercover_heat a buyer may be a cop: then the
 ## units are taken and it ends as a bust.
-func sell_drug(product: String, units: int) -> String:
+## Sells `units` of `product` hand to hand in `district` (a Districts.LIST id).
+func sell_drug(product: String, units: int, district := "old_town") -> String:
+	if not district in Districts.LIST:
+		return "No part of town called %s." % district
+	var where: Dictionary = Districts.LIST[district]
 	var lot: Dictionary = state.stock.get(product, {})
 	if lot.is_empty() or lot.units < units or units <= 0:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
-	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent:
+	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		var fine := state.dirty_cash * config.busted_fine_percent / 100
 		state.dirty_cash -= fine
 		_add_heat(config.heat_busted)
 		events.append({ev = "undercover", product = product, units = units, fine = fine})
 		return ""
-	_earn("drugs", Drugs.unit_price(product, lot.quality) * units)
-	_add_heat(Drugs.PRODUCTS[product].heat * units)
+	_earn("drugs", roundi(Drugs.unit_price(product, lot.quality) * units * where.price))
+	_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat))
 	if lot.units == 0:
 		state.stock.erase(product)
 	return ""

@@ -128,3 +128,22 @@ func test_a_version_12_crew_learns_to_deal_at_average() -> void:
 	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
 	assert_not_null(s)
 	assert_eq(s.crew[0].deal, 0.5)
+
+
+func test_downtown_pays_more_and_is_watched_more_than_the_docks() -> void:
+	var takes := {}
+	var heats := {}
+	for district: String in Districts.LIST:
+		var sim := HustlerSim.new(HustlerConfig.new(), HustlerState.new())
+		sim.config.undercover_percent = 0
+		sim.state.stock = {chalk = {units = 10, quality = 0.8}}
+		var cash := sim.state.dirty_cash
+		assert_eq(HustlerOps.apply(sim, {op = "sell_drug", product = "chalk", units = 10, district = district}, {}), "")
+		takes[district] = sim.state.dirty_cash - cash
+		heats[district] = sim.state.heat
+	assert_gt(takes.downtown, takes.old_town)
+	assert_gt(takes.old_town, takes.docks)
+	assert_gt(heats.downtown, heats.docks)
+	var sim := HustlerSim.new(HustlerConfig.new(), HustlerState.new())
+	sim.state.stock = {chalk = {units = 1, quality = 0.8}}
+	assert_ne(HustlerOps.apply(sim, {op = "sell_drug", product = "chalk", units = 1, district = "moon"}, {}), "")
