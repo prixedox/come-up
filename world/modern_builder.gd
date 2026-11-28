@@ -3,11 +3,17 @@ extends RefCounted
 ## Today's city buildings, each one body with one mesh (a surface per shared material), built
 ## in its own frame with the street side at +Z like TownBuilder's rows. A spec is
 ## {kind: one of KINDS, rect: Rect2, front: Vector2 (unit, ±X or ±Z: the street side), seed: int};
-## a &"modern_block" also has `floors` (MIN_FLOORS..MAX_FLOORS).
+## a &"modern_block" also has `floors` (MIN_FLOORS..MAX_FLOORS), an &"office_tower" `floors`
+## (TOWER_MIN_FLOORS..TOWER_MAX_FLOORS).
 ##
 ## modern_block: a perimeter block round a courtyard. Rendered facades in muted paints, glass
 ##   balcony fronts, shops with signs and awnings all round the ground floor, and a gateway
 ##   through the front wing into the courtyard.
+## office_tower: a solid downtown tower: rendered floors in cool greys between vertical fins,
+##   shops round the ground floor, a parapet and plant room on the roof.
+## house, semi_house: a suburban two-storey house (semi_house: a mirrored pair sharing a party wall)
+##   under a gable roof, set back behind a front garden with a path to each door, its plot fenced
+##   all round with a gate in the front fence.
 ## motel: two storeys of numbered rooms, an open walkway along the upper floor, stairs at the right.
 ## car_wash: open drive-in bays under a canopy, an office at the left end.
 ## workshop: a hollow shed a car drives into through a 4 m roller door (see set_roller_door).
@@ -16,9 +22,15 @@ extends RefCounted
 ##
 ## People can walk in every one of them but the motel's rooms and the block's wings: see solid_rects.
 
-const KINDS: Array[StringName] = [&"modern_block", &"motel", &"car_wash", &"workshop", &"scrapyard", &"car_dealer"]
+const KINDS: Array[StringName] = [&"modern_block", &"office_tower", &"house", &"semi_house", &"motel", &"car_wash", &"workshop", &"scrapyard", &"car_dealer"]
 const MIN_FLOORS := 3
 const MAX_FLOORS := 8
+const TOWER_MIN_FLOORS := 9
+const TOWER_MAX_FLOORS := 20
+## Office tower render: cool greys and blue greys, darker than the residential paints.
+## The lift and plant room on a tower's roof, counted in its height.
+const TOWER_PLANT := 3.0
+const TOWER_PAINTS: Array[Color] = [Color("9aa2a8"), Color("7f8a92"), Color("aeb2b0"), Color("8c96a4"), Color("6e7880")]
 const BAY := 3.2
 const GROUND_FLOOR := 4.2
 const FLOOR := 3.0
@@ -36,6 +48,8 @@ const PAINTS: Array[Color] = [
 const AWNINGS: Array[Color] = [Color("2f4a5c"), Color("6a2a2a"), Color("3d5a3d"), Color("4a4a50"), Color("8a6a3a")]
 const FRAME := Color("34373b")
 const GLASS := Color("1e2830")
+## The warm light of a lit shop seen through its glass at night.
+const SHOP_LIGHT := Color("ffd9a0")
 const CLEAR_GLASS := Color(0.55, 0.68, 0.72, 0.35)
 const ROOF := Color("8a8c8c")
 ## The workshop's roller door: the opening a car drives through.
@@ -48,6 +62,16 @@ const MOTEL_STAIR_RUN := 4.0
 const WASH_BAY := 4.5
 const WASH_OFFICE := 4.0
 const YARD_GATE := 6.0
+## A suburban house: its front garden, depth, gap to the plot's sides, widest unit, eaves, roof pitch
+## (rise over depth), and the garden fence's height and gate.
+const GARDEN_FRONT := 5.0
+const HOUSE_DEPTH := 9.0
+const HOUSE_SIDE_GAP := 2.0
+const HOUSE_MAX_WIDTH := 10.0
+const HOUSE_EAVES := 6.0
+const HOUSE_PITCH := 0.35
+const GARDEN_FENCE := 1.0
+const GARDEN_GATE := 1.2
 const FENCE_HEIGHT := 2.2
 ## Smallest footprint of each kind, along the street x back from it.
 const MIN_SIZE := {
@@ -56,8 +80,11 @@ const MIN_SIZE := {
 	&"workshop": Vector2(9.0, 8.0),
 	&"scrapyard": Vector2(16.0, 16.0),
 	&"car_dealer": Vector2(12.0, 10.0),
+	&"office_tower": Vector2(16.0, 16.0),
+	&"house": Vector2(11.0, GARDEN_FRONT + HOUSE_DEPTH + 3.0),
+	&"semi_house": Vector2(16.0, GARDEN_FRONT + HOUSE_DEPTH + 3.0),
 }
-const HEIGHTS := {&"motel": 6.3, &"car_wash": 4.5, &"workshop": 5.0, &"scrapyard": FENCE_HEIGHT, &"car_dealer": 5.0}
+const HEIGHTS := {&"house": HOUSE_EAVES + HOUSE_DEPTH * HOUSE_PITCH, &"semi_house": HOUSE_EAVES + HOUSE_DEPTH * HOUSE_PITCH, &"motel": 6.3, &"car_wash": 4.5, &"workshop": 5.0, &"scrapyard": FENCE_HEIGHT, &"car_dealer": 5.0}
 
 static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
@@ -77,6 +104,10 @@ static func check(spec: Dictionary) -> String:
 		if minf(size.x, size.y) < MIN_BLOCK:
 			return "modern_block is %s, expected at least %.0f m each way for its wings and courtyard" % [size, MIN_BLOCK]
 		return ""
+	if spec.kind == &"office_tower":
+		var floors: int = spec.get("floors", 0)
+		if floors < TOWER_MIN_FLOORS or floors > TOWER_MAX_FLOORS:
+			return "office_tower has %d floors, expected %d..%d" % [floors, TOWER_MIN_FLOORS, TOWER_MAX_FLOORS]
 	var least: Vector2 = MIN_SIZE[spec.kind]
 	if size.x < least.x or size.y < least.y:
 		return "%s is %s along x back from the street, expected at least %s" % [spec.kind, size, least]
@@ -94,6 +125,8 @@ static func gate_x(size: Vector2) -> float:
 static func height_of(spec: Dictionary) -> float:
 	if spec.kind == &"modern_block":
 		return GROUND_FLOOR + (spec.floors - 1) * FLOOR
+	if spec.kind == &"office_tower":
+		return GROUND_FLOOR + (spec.floors - 1) * FLOOR + TOWER_PLANT
 	return HEIGHTS[spec.kind]
 
 
@@ -110,6 +143,10 @@ static func solid_rects(spec: Dictionary) -> Array[Rect2]:
 				Rect2(-hx, hz - WING, size.x, WING), Rect2(-hx, -hz, size.x, WING),
 				Rect2(-hx, -hz + WING, WING, size.y - WING * 2.0), Rect2(hx - WING, -hz + WING, WING, size.y - WING * 2.0),
 			]
+		&"office_tower":
+			local = [Rect2(-hx, -hz, size.x, size.y)]
+		&"house", &"semi_house":
+			local = [_house_rect(spec, size)]
 		&"motel":
 			local = [Rect2(-hx, -hz, size.x - MOTEL_STAIR, size.y - MOTEL_WALKWAY)]
 	var out: Array[Rect2] = []
@@ -147,12 +184,34 @@ static func build(spec: Dictionary) -> StaticBody3D:
 	var size := TownBuilder.row_size(spec)
 	for box: AABB in _colliders(spec, size):
 		MeshKit.add_box_shape(body, box.size, Vector3(box.get_center().x, box.position.y, box.get_center().z))
+	if spec.kind in [&"workshop", &"car_wash"]:
+		BuildingBuilder.add_graffiti(body, yard_graffiti(spec, size))
 	if spec.kind == &"workshop":
 		body.add_child(_roller_door(size))
 	if spec.kind == &"motel":
 		body.add_child(_stair_ramp(size))
 	MeshKit.show_within(body, BuildingBuilder.DETAIL_RANGE)
 	return body
+
+
+## One or two tags sprayed low on a workshop's or car wash's side and back walls (BuildingBuilder.add_graffiti's
+## spots), never on the street front.
+static func yard_graffiti(spec: Dictionary, size: Vector2) -> Array[Dictionary]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([spec.seed, &"yard_graffiti"])
+	var hx := size.x / 2.0
+	var hz := size.y / 2.0
+	# The walls as [outward normal, the length along it, the centre of its outer face].
+	var walls := [[Vector3.LEFT, size.y, Vector3(-hx, 0, 0)], [Vector3.RIGHT, size.y, Vector3(hx, 0, 0)], [Vector3.FORWARD, size.x, Vector3(0, 0, -hz)]]
+	var out: Array[Dictionary] = []
+	for k in rng.randi_range(1, 2):
+		var wall: Array = walls[rng.randi() % walls.size()]
+		var width := minf(rng.randf_range(1.8, 3.0), wall[1] - 1.0)
+		var along := rng.randf_range(-(wall[1] - width) / 2.0, (wall[1] - width) / 2.0)
+		var normal: Vector3 = wall[0]
+		var centre: Vector3 = wall[2] + normal * 0.03 + Vector3.UP.cross(normal) * along + Vector3.UP * (0.5 + width / 4.0)
+		out.append({centre = centre, normal = normal, width = width, tag = rng.randi() % (TexGen.GRAFFITI_COLUMNS * TexGen.GRAFFITI_ROWS)})
+	return out
 
 
 ## Opens (rolls up) or shuts a workshop's roller door; a car fits through when open.
@@ -175,6 +234,8 @@ static func mesh_for(spec: Dictionary) -> ArrayMesh:
 		var size := TownBuilder.row_size(spec)
 		match spec.kind:
 			&"modern_block": _block(tools, spec, size)
+			&"office_tower": _tower(tools, spec, size)
+			&"house", &"semi_house": _house(tools, spec, size)
 			&"motel": _motel(tools, spec, size)
 			&"car_wash": _car_wash(tools, spec, size)
 			&"workshop": _workshop(tools, spec, size)
@@ -186,6 +247,10 @@ static func mesh_for(spec: Dictionary) -> ArrayMesh:
 
 static func paint_of(seed: int, k := 0) -> Color:
 	return PAINTS[posmod(hash([seed, k]), PAINTS.size())]
+
+
+static func tower_paint(seed: int) -> Color:
+	return TOWER_PAINTS[posmod(seed, TOWER_PAINTS.size())]
 
 
 # --- One face of a building: `p0` its bottom left corner seen from outside, `right` along it,
@@ -308,8 +373,13 @@ static func _outer_face(tools: Dictionary, spec: Dictionary, p0: Vector3, right:
 			var y := GROUND_FLOOR + (fl - 1) * FLOOR
 			_face_box(trim, p0, right, normal, k * bay + 0.2, bay - 0.4, y - 0.15, 0.15, 0.0, 1.3, Color("d8d6d0"))
 			_glass_front(tools, p0, right, normal, k * bay + 0.25, (k + 1) * bay - 0.25, y, 1.25)
-	# Ground floor: a dark band of shopfronts two bays wide, one sign and awning each.
-	_face_box(trim, p0, right, normal, 0.0, length, GROUND_FLOOR - 0.35, 0.35, 0.0, 0.25, Color("dedad2"))
+	_shopfronts(tools, spec, p0, right, normal, length, bays, face, gate_at)
+
+
+## The ground floor along a face of `bays` bays: a dark band of shopfronts two bays wide, one sign
+## and awning each, and the gateway's unit where `gate_at` (local x, or negative for none) falls.
+static func _shopfronts(tools: Dictionary, spec: Dictionary, p0: Vector3, right: Vector3, normal: Vector3, length: float, bays: int, face: int, gate_at: float) -> void:
+	_face_box(tool_for(tools, &"trim"), p0, right, normal, 0.0, length, GROUND_FLOOR - 0.35, 0.35, 0.0, 0.25, Color("dedad2"))
 	var units := maxi(bays / 2, 1)
 	var unit := length / units
 	for u in units:
@@ -325,14 +395,15 @@ static func _shop(tools: Dictionary, spec: Dictionary, p0: Vector3, right: Vecto
 	var frame := tool_for(tools, &"trim")
 	var flat := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	_face_quad(frame, p0, right, normal, a0, a1, 0.0, GROUND_FLOOR - 0.35, 0.0, flat, FRAME)
-	_face_box(tool_for(tools, &"glass"), p0, right, normal, a0 + 0.35, a1 - a0 - 0.7, 0.35, 2.85, 0.0, 0.06, GLASS)
+	_face_box(tool_for(tools, &"shop_window"), p0, right, normal, a0 + 0.35, a1 - a0 - 0.7, 0.35, 2.85, 0.0, 0.06, GLASS)
 	# Mullions, and the door in the right-hand pane.
 	for m in 3:
 		_face_box(frame, p0, right, normal, a0 + 0.35 + (a1 - a0 - 0.7) * m / 2.0 - 0.04, 0.08, 0.35, 2.85, 0.0, 0.09, FRAME)
 	_face_box(frame, p0, right, normal, a1 - 1.75, 1.1, 0.0, 2.4, 0.0, 0.1, Color("2a2c2e"))
 	var row := posmod(seed, TexGen.MODERN_SHOP_SIGNS)
 	var width := minf(a1 - a0 - 1.0, 4.4)
-	_sign(tools, p0, right, normal, (a0 + a1) / 2.0, GROUND_FLOOR - 0.35 - width / 8.0 - 0.1, width, 0.08, row)
+	# Lit after dark, like the windows under it.
+	_sign(tools, p0, right, normal, (a0 + a1) / 2.0, GROUND_FLOOR - 0.35 - width / 8.0 - 0.1, width, 0.08, row, true)
 	if posmod(seed / 3, 3) != 0:
 		_awning(tools, p0, right, normal, a0 + 0.3, a1 - 0.3, AWNINGS[posmod(seed / 9, AWNINGS.size())])
 
@@ -383,6 +454,157 @@ static func _block_roof(tools: Dictionary, size: Vector2, height: float) -> void
 		TownBuilder.cbox(trim, Vector3(0.25, 0.7, ring.y * 2.0), Vector3(-ring.x, height, 0), cap)
 
 
+# --- office_tower
+
+static func _tower(tools: Dictionary, spec: Dictionary, size: Vector2) -> void:
+	var hx := size.x / 2.0
+	var hz := size.y / 2.0
+	var height := height_of(spec) - TOWER_PLANT
+	var paint := tower_paint(spec.seed)
+	var trim := tool_for(tools, &"trim")
+	var fin := paint.darkened(0.35)
+	var faces := [
+		[Vector3(-hx, 0, hz), Vector3.RIGHT, Vector3.BACK, size.x], [Vector3(hx, 0, hz), Vector3.FORWARD, Vector3.RIGHT, size.y],
+		[Vector3(hx, 0, -hz), Vector3.LEFT, Vector3.FORWARD, size.x], [Vector3(-hx, 0, -hz), Vector3.BACK, Vector3.LEFT, size.y],
+	]
+	for f in 4:
+		var face: Array = faces[f]
+		var length: float = face[3]
+		var bays := int(maxf(roundf(length / BAY), 2.0))
+		var bay := length / bays
+		_render(tools, face[0], face[1], face[2], 0.0, length, bays, GROUND_FLOOR, height, paint, hash([spec.seed, f]))
+		# Vertical fins between the bays draw the eye up, as on an office tower, not a housing block.
+		for k in range(0, bays + 1):
+			_face_box(trim, face[0], face[1], face[2], k * bay - 0.12, 0.24, GROUND_FLOOR, height - GROUND_FLOOR, 0.0, 0.35, fin)
+		_shopfronts(tools, spec, face[0], face[1], face[2], length, bays, f, -1.0)
+	var roof := tool_for(tools, &"roof")
+	TownBuilder.quad(roof, [Vector3(-hx, height, -hz), Vector3(hx, height, -hz), Vector3(hx, height, hz), Vector3(-hx, height, hz)],
+		Vector3.UP, [Vector2(0, 0), Vector2(size.x / 4.0, 0), Vector2(size.x / 4.0, size.y / 4.0), Vector2(0, size.y / 4.0)], Color.WHITE)
+	var cap := fin
+	TownBuilder.cbox(trim, Vector3(size.x, 1.0, 0.3), Vector3(0, height, hz - 0.15), cap)
+	TownBuilder.cbox(trim, Vector3(size.x, 1.0, 0.3), Vector3(0, height, -hz + 0.15), cap)
+	TownBuilder.cbox(trim, Vector3(0.3, 1.0, size.y), Vector3(hx - 0.15, height, 0), cap)
+	TownBuilder.cbox(trim, Vector3(0.3, 1.0, size.y), Vector3(-hx + 0.15, height, 0), cap)
+	# The lift and plant room.
+	TownBuilder.cbox(trim, Vector3(size.x * 0.4, TOWER_PLANT, size.y * 0.35), Vector3(0, height, -size.y * 0.1), paint.darkened(0.15))
+
+
+# --- house, semi_house
+
+static func _house_units(spec: Dictionary) -> int:
+	return 2 if spec.kind == &"semi_house" else 1
+
+
+## The house's footprint in its own frame (x along the street, y as local Z).
+static func _house_rect(spec: Dictionary, size: Vector2) -> Rect2:
+	var units := _house_units(spec)
+	var width := minf((size.x - HOUSE_SIDE_GAP * 2.0) / units, HOUSE_MAX_WIDTH) * units
+	var front := size.y / 2.0 - GARDEN_FRONT
+	return Rect2(-width / 2.0, front - HOUSE_DEPTH, width, HOUSE_DEPTH)
+
+
+## Local x of unit `u`'s front door middle: the outer end of each half of a pair.
+static func _door_x(spec: Dictionary, size: Vector2, u: int) -> float:
+	var r := _house_rect(spec, size)
+	if _house_units(spec) == 1:
+		return r.position.x + r.size.x * 0.3
+	return r.position.x + 1.4 if u == 0 else r.end.x - 1.4
+
+
+static func _house(tools: Dictionary, spec: Dictionary, size: Vector2) -> void:
+	var r := _house_rect(spec, size)
+	var units := _house_units(spec)
+	var unit := r.size.x / units
+	var zf := r.end.y
+	var zb := r.position.y
+	var trim := tool_for(tools, &"trim")
+	for u in units:
+		var x0 := r.position.x + u * unit
+		var paint := paint_of(spec.seed, u)
+		var bays := maxf(roundf(unit / BAY), 1.0)
+		_render(tools, Vector3(x0, 0, zf), Vector3.RIGHT, Vector3.BACK, 0.0, unit, bays, 0.0, HOUSE_EAVES, paint, hash([spec.seed, u, 0]))
+		_render(tools, Vector3(x0 + unit, 0, zb), Vector3.LEFT, Vector3.FORWARD, 0.0, unit, bays, 0.0, HOUSE_EAVES, paint, hash([spec.seed, u, 1]))
+		var door := _door_x(spec, size, u) - x0
+		_face_box(trim, Vector3(x0, 0, zf), Vector3.RIGHT, Vector3.BACK, door - 0.5, 1.0, 0.0, 2.2, 0.0, 0.1, Color("4a3424"))
+		# A little canopy over the door.
+		_face_box(trim, Vector3(x0, 0, zf), Vector3.RIGHT, Vector3.BACK, door - 0.8, 1.6, 2.45, 0.12, 0.0, 1.0, Color("e4e0d6"))
+		var mid := _door_x(spec, size, u)
+		_floor(tools, Rect2(mid - 0.6, zf, 1.2, size.y / 2.0 - zf), &"concrete_floor")
+	var bays := maxf(roundf(HOUSE_DEPTH / BAY), 1.0)
+	_render(tools, Vector3(r.position.x, 0, zb), Vector3.BACK, Vector3.LEFT, 0.0, HOUSE_DEPTH, bays, 0.0, HOUSE_EAVES, paint_of(spec.seed, 0), hash([spec.seed, 2]))
+	_render(tools, Vector3(r.end.x, 0, zf), Vector3.FORWARD, Vector3.RIGHT, 0.0, HOUSE_DEPTH, bays, 0.0, HOUSE_EAVES, paint_of(spec.seed, units - 1), hash([spec.seed, 3]))
+	_house_roof(tools, spec, r)
+	for run: Array in _garden_runs(spec, size):
+		_garden_fence(tools, run[0], run[1], spec.seed)
+
+
+## A gable roof with its ridge along the street, overhanging a little all round, and a chimney.
+static func _house_roof(tools: Dictionary, spec: Dictionary, r: Rect2) -> void:
+	var roof := TownBuilder.tool_for(tools, TownBuilder.material(&"roof"))
+	var rise := HOUSE_DEPTH * HOUSE_PITCH
+	var zc := r.get_center().y
+	var eave := HOUSE_DEPTH / 2.0 + 0.4
+	var ridge := HOUSE_EAVES + rise
+	var x0 := r.position.x - 0.3
+	var x1 := r.end.x + 0.3
+	var slope := Vector2(eave, rise).length()
+	var y_eave := HOUSE_EAVES - 0.4 * HOUSE_PITCH
+	for side: float in [1.0, -1.0]:
+		var n := Vector3(0, eave, side * rise).normalized()
+		var a := Vector3(x0 if side > 0 else x1, ridge, zc)
+		var b := Vector3(x1 if side > 0 else x0, ridge, zc)
+		var u := (x1 - x0) / 2.4
+		TownBuilder.quad(roof, [a, b, Vector3(b.x, y_eave, zc + eave * side), Vector3(a.x, y_eave, zc + eave * side)], n,
+			[Vector2(0, 0), Vector2(u, 0), Vector2(u, slope / 2.4), Vector2(0, slope / 2.4)], Color.WHITE)
+	var gable := tool_for(tools, &"render")
+	var half := HOUSE_DEPTH / 2.0
+	for end: Array in [[r.position.x, -1.0, 0], [r.end.x, 1.0, _house_units(spec) - 1]]:
+		var ex: float = end[0]
+		var s: float = end[1]
+		TownBuilder.tri(gable, [Vector3(ex, HOUSE_EAVES, zc + half * s), Vector3(ex, ridge, zc), Vector3(ex, HOUSE_EAVES, zc - half * s)], Vector3(s, 0, 0), paint_of(spec.seed, end[2]))
+	TownBuilder.cbox(TownBuilder.tool_for(tools, TownBuilder.material(&"brick")), Vector3(0.6, rise + 1.0, 0.7), Vector3(r.position.x + r.size.x * 0.25, HOUSE_EAVES + 0.2, zc - 1.0), Color.WHITE)
+
+
+## The garden fence as [from, to] runs in the house's frame: round the plot with a gate gap at each
+## path in the front, and for a pair a fence down the middle of the front and back gardens.
+static func _garden_runs(spec: Dictionary, size: Vector2) -> Array:
+	var hx := size.x / 2.0
+	var hz := size.y / 2.0
+	var r := _house_rect(spec, size)
+	var gates: Array[float] = []
+	for u in _house_units(spec):
+		gates.append(_door_x(spec, size, u))
+	gates.sort()
+	var runs := []
+	var x := -hx
+	for g in gates:
+		runs.append([Vector3(x, 0, hz), Vector3(g - GARDEN_GATE / 2.0, 0, hz)])
+		x = g + GARDEN_GATE / 2.0
+	runs.append([Vector3(x, 0, hz), Vector3(hx, 0, hz)])
+	runs.append([Vector3(hx, 0, hz), Vector3(hx, 0, -hz)])
+	runs.append([Vector3(hx, 0, -hz), Vector3(-hx, 0, -hz)])
+	runs.append([Vector3(-hx, 0, -hz), Vector3(-hx, 0, hz)])
+	if _house_units(spec) == 2:
+		var mid := r.get_center().x
+		runs.append([Vector3(mid, 0, hz), Vector3(mid, 0, r.end.y)])
+		runs.append([Vector3(mid, 0, r.position.y), Vector3(mid, 0, -hz)])
+	return runs
+
+
+## A low board fence from `a` to `b`: boards between posts, white or stained by `seed`.
+static func _garden_fence(tools: Dictionary, a: Vector3, b: Vector3, seed: int) -> void:
+	var length := a.distance_to(b)
+	if length < 0.1:
+		return
+	var dir := (b - a) / length
+	var st := tool_for(tools, &"trim")
+	var colour := Color("e8e4dc") if posmod(seed, 2) == 0 else Color("7a5a3c")
+	var posts := ceili(length / 2.0)
+	for k in posts + 1:
+		TownBuilder.cbox(st, Vector3(0.1, GARDEN_FENCE + 0.1, 0.1), a + dir * length * k / posts, colour.darkened(0.15))
+	TownBuilder.cbox(st, dir.abs() * length + (Vector3.ONE - dir.abs()) * Vector3(0.04, GARDEN_FENCE - 0.15, 0.04), (a + b) / 2.0 + Vector3.UP * 0.1, colour)
+
+
 # --- motel
 
 static func _motel(tools: Dictionary, spec: Dictionary, size: Vector2) -> void:
@@ -392,7 +614,7 @@ static func _motel(tools: Dictionary, spec: Dictionary, size: Vector2) -> void:
 	var trim := tool_for(tools, &"trim")
 	var front_z := hz - MOTEL_WALKWAY
 	var rooms_x1 := hx - MOTEL_STAIR
-	TownBuilder.cbox(trim, Vector3(rooms_x1 + hx, FLOOR * 2.0, size.y - MOTEL_WALKWAY), Vector3((rooms_x1 - hx) / 2.0, 0, (front_z - hz) / 2.0), paint)
+	TownBuilder.grounded_box(tool_for(tools, &"render"), Vector3(rooms_x1 + hx, FLOOR * 2.0, size.y - MOTEL_WALKWAY), Vector3((rooms_x1 - hx) / 2.0, 0, (front_z - hz) / 2.0), paint)
 	var per_floor := maxi(floori((rooms_x1 + hx) / MOTEL_ROOM), 1)
 	var room := (rooms_x1 + hx) / per_floor
 	var door: Color = [Color("6a2a24"), Color("2a4a5a"), Color("3a5a3a")][posmod(spec.seed, 3)]
@@ -476,18 +698,19 @@ static func _car_wash(tools: Dictionary, spec: Dictionary, size: Vector2) -> voi
 	var office_x1 := -hx + WASH_OFFICE
 	_floor(tools, Rect2(-hx, -hz, size.x, size.y), &"concrete_floor")
 	# The office: a rendered box with a window and a door on the street.
-	TownBuilder.cbox(trim, Vector3(WASH_OFFICE, 3.2, size.y), Vector3(-hx + WASH_OFFICE / 2.0, 0, 0), wall)
+	TownBuilder.grounded_box(tool_for(tools, &"render"), Vector3(WASH_OFFICE, 3.2, size.y), Vector3(-hx + WASH_OFFICE / 2.0, 0, 0), wall)
 	var p0 := Vector3(-hx, 0, hz)
 	_face_box(tool_for(tools, &"glass"), p0, Vector3.RIGHT, Vector3.BACK, 0.4, 1.8, 0.9, 1.3, 0.0, 0.05, GLASS)
 	_face_box(trim, p0, Vector3.RIGHT, Vector3.BACK, 2.5, 1.0, 0.0, 2.2, 0.0, 0.06, blue)
 	# The bays: a back wall, low dividers, columns at the front and a canopy over all of them.
 	var bays := maxi(floori((hx - office_x1) / WASH_BAY), 1)
 	var bay := (hx - office_x1) / bays
-	TownBuilder.cbox(trim, Vector3(hx - office_x1, 4.2, 0.3), Vector3((office_x1 + hx) / 2.0, 0, -hz + 0.15), wall)
+	var block := tool_for(tools, &"block")
+	TownBuilder.grounded_box(block, Vector3(hx - office_x1, 4.2, 0.3), Vector3((office_x1 + hx) / 2.0, 0, -hz + 0.15), wall)
 	for k in bays + 1:
 		var x := office_x1 + k * bay
 		if k > 0:
-			TownBuilder.cbox(trim, Vector3(0.25, 3.0, size.y - 1.2), Vector3(x - 0.125 if k == bays else x, 0, -0.6), wall)
+			TownBuilder.grounded_box(block, Vector3(0.25, 3.0, size.y - 1.2), Vector3(x - 0.125 if k == bays else x, 0, -0.6), wall)
 			TownBuilder.cbox(trim, Vector3(0.3, 4.2, 0.3), Vector3(x - 0.15 if k == bays else x, 0, hz - 0.3), blue)
 		if k < bays:
 			# A pair of brushes either side of the car's way in, near the back.
@@ -509,7 +732,7 @@ static func _workshop(tools: Dictionary, spec: Dictionary, size: Vector2) -> voi
 	var t := 0.3
 	_floor(tools, Rect2(-hx, -hz, size.x, size.y), &"concrete_floor")
 	for wall: AABB in _workshop_walls(size):
-		TownBuilder.cbox(trim, wall.size, Vector3(wall.get_center().x, wall.position.y, wall.get_center().z), paint)
+		TownBuilder.grounded_box(tool_for(tools, &"metal"), wall.size, Vector3(wall.get_center().x, wall.position.y, wall.get_center().z), paint)
 	TownBuilder.cbox(tool_for(tools, &"roof"), Vector3(size.x + 0.3, 0.25, size.y + 0.3), Vector3(0, h, 0), Color.WHITE)
 	var door := _roller_x(size)
 	# The roller's housing over the opening, a side door and a window, and the sign.
@@ -715,6 +938,15 @@ static func _colliders(spec: Dictionary, size: Vector2) -> Array[AABB]:
 				AABB(Vector3(g1, 0, hz - WING), Vector3(hx - g1, h, WING)),
 				AABB(Vector3(g0, GATE.y, hz - WING), Vector3(GATE.x, h - GATE.y, WING)),
 			])
+		&"house", &"semi_house":
+			var r := _house_rect(spec, size)
+			out.append(AABB(Vector3(r.position.x, 0, r.position.y), Vector3(r.size.x, HOUSE_EAVES, r.size.y)))
+			for run: Array in _garden_runs(spec, size):
+				var a: Vector3 = run[0]
+				var b: Vector3 = run[1]
+				out.append(AABB(a.min(b) - Vector3(0.05, 0, 0.05), (b - a).abs() + Vector3(0.1, GARDEN_FENCE, 0.1)))
+		&"office_tower":
+			out.append(AABB(Vector3(-hx, 0, -hz), Vector3(size.x, height_of(spec) - TOWER_PLANT, size.y)))
 		&"motel":
 			var front := hz - MOTEL_WALKWAY
 			out.append_array([
@@ -767,7 +999,7 @@ static func tool_for(tools: Dictionary, kind: StringName) -> MeshParts:
 	return TownBuilder.tool_for(tools, material(kind))
 
 
-## A shared material: facade, roof, signs, neon, numbers, clear_glass, chain, sheet, the floors,
+## A shared material: facade, roof, render, block, metal, shop_window, signs, neon, numbers, clear_glass, chain, sheet, the floors,
 ## or one of TownBuilder's plain vertex-coloured ones (trim, glass).
 static func material(kind: StringName) -> StandardMaterial3D:
 	if kind in [&"trim", &"glass"]:
@@ -784,6 +1016,14 @@ static func material(kind: StringName) -> StandardMaterial3D:
 				mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 				mat.emission_on_uv2 = true
 			&"roof": mat = TexCache.material(&"concrete", 5)
+			# Painted render, bare block and sheet metal: tinted by the vertex colour, with relief.
+			&"render", &"block", &"metal":
+				var tex: StringName = {&"render": &"render_grime", &"block": &"block_wall", &"metal": &"corrugated_wall"}[kind]
+				mat = TexCache.material(tex, 0)
+				mat.normal_enabled = true
+				mat.normal_texture = TexCache.normal(tex, 0, {&"render": 1.5, &"block": 3.0, &"metal": 4.0}[kind])
+				mat.metallic = 0.4 if kind == &"metal" else 0.0
+				mat.roughness = 0.6 if kind == &"metal" else 0.92
 			&"concrete_floor": mat = TexCache.material(&"concrete", 4)
 			&"gravel_floor": mat = TexCache.material(&"gravel", 0)
 			&"signs", &"neon", &"numbers":
@@ -793,6 +1033,13 @@ static func material(kind: StringName) -> StandardMaterial3D:
 					mat.emission_texture = mat.albedo_texture
 					mat.emission = Color.WHITE
 					mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			# A shop's glass, dark by day and glowing warm from the lit shop at night.
+			&"shop_window":
+				mat = StandardMaterial3D.new()
+				mat.vertex_color_use_as_albedo = true
+				mat.roughness = 0.1
+				mat.metallic = 0.4
+				mat.emission = SHOP_LIGHT
 			&"clear_glass":
 				mat = StandardMaterial3D.new()
 				mat.vertex_color_use_as_albedo = true
@@ -816,4 +1063,6 @@ static func material(kind: StringName) -> StandardMaterial3D:
 		NightLights.register(_materials[kind], 1.0)
 	elif kind == &"neon":
 		NightLights.register(_materials[kind], 2.5)
+	elif kind == &"shop_window":
+		NightLights.register(_materials[kind], 0.45)
 	return _materials[kind]
