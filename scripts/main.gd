@@ -1331,6 +1331,12 @@ func _on_busted() -> void:
 func _add_traffic(lanes: LaneGraph) -> void:
 	var order := range(lanes.lanes.size())
 	_shuffle(order)
+	# Lanes round the spawn first: traffic beyond the streamed cells sleeps (CarSleeper) until Population
+	# recycles it, so a whole-city spread leaves the player's streets empty.
+	var home := Vector2(places.spawn.x, places.spawn.z)
+	var near := func(lane: int) -> bool:
+		return (lanes.lanes[lane].points[lanes.lanes[lane].points.size() / 2] as Vector2).distance_to(home) <= Population.TRAFFIC_TO.y
+	order = order.filter(near) + order.filter(func(lane: int) -> bool: return not near.call(lane))
 	var placed: Array[Vector2] = []
 	for lane: int in order:
 		if placed.size() == TRAFFIC:
