@@ -8,6 +8,10 @@ const PORT := 24570
 const MAX_GUESTS := 3
 ## Position updates per second.
 const SEND_RATE := 20.0
+## ENet drops a peer silent for this long (ms). A guest building a big city's snapshot of cars stalls
+## for seconds on a slow machine; ENet's own 5 s minimum dropped it while it loaded.
+const PEER_TIMEOUT_MIN := 20000
+const PEER_TIMEOUT_MAX := 60000
 ## Anything further out than this is a broken or hostile packet, not a place in the block.
 const MAX_COORD := 10000.0
 
@@ -26,6 +30,7 @@ func _ready() -> void:
 			host()
 		elif arg.begins_with("--join="):
 			join(arg.trim_prefix("--join="))
+	multiplayer.peer_connected.connect(_patient)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(func(id: int) -> void: _call_main("on_peer_left", [id]))
 	multiplayer.server_disconnected.connect(func() -> void:
@@ -72,6 +77,13 @@ func leave() -> void:
 	joined = false
 	multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
+
+
+## Gives peer `id` the long timeout, on whichever side this is.
+func _patient(id: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet != null and enet.get_peer(id) != null:
+		enet.get_peer(id).set_timeout(0, PEER_TIMEOUT_MIN, PEER_TIMEOUT_MAX)
 
 
 func is_host_or_offline() -> bool:
