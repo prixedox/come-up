@@ -40,5 +40,7 @@ and x = 720 cut the east half into cells like the west's.
   warehouses, sheds, gantry cranes and wagons), joined by a side street at x = 400; the city builds
   streamed around each player. 13.3: the bank stands downtown on the east avenue, the shipment truck in the
   first docks yard; the HUD names the part of town (Old Town, Downtown, The Docks).
-- Perf not measured cleanly yet: other sessions were running Godot during every probe (load 7); redo on a
-  quiet machine.
+- Perf, A/B against d78b737 back to back under the same load (~6-7, other sessions running Godot): LOW
+  47 ms before, 52 ms after; physics 15 vs 12 ms and script 20 vs 19 ms a tick, 4124 vs 6286 nodes. The
+  bigger, streamed city costs little; the frame is script-bound (walkers, traffic). Earlier one-off probes
+  swung 30-140 ms with the load and mean nothing alone: always A/B.

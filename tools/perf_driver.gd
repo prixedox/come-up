@@ -21,6 +21,9 @@ func _ready() -> void:
 	for quality: Settings.Quality in [Settings.Quality.HIGH, Settings.Quality.MEDIUM, Settings.Quality.LOW]:
 		GraphicsQuality.apply(quality, get_viewport(), main.environment, main.sun)
 		print("PERF all at %s: %.1f ms, %d draw calls" % [Settings.Quality.keys()[quality], await _measure(), _draw_calls()])
+	print("PERF physics %.1f ms, process %.1f ms a tick, %d active bodies, %d nodes" % [
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	var people := main.population.pedestrians
 	for i in range(people.size() / 2, people.size()):
 		people[i].process_mode = Node.PROCESS_MODE_DISABLED
