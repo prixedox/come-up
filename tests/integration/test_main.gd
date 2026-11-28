@@ -510,3 +510,27 @@ func test_a_chase_sends_police_and_busted_costs_cash() -> void:
 	# What _on_busted asks for; Net hands it to the scene's Main, which in a test is not `m`.
 	m.host_op({op = "busted", car = ""}, 1)
 	assert_eq(m.sim.state.dirty_cash, 1000 - 1000 * m.config.busted_fine_percent / 100)
+
+
+func test_a_worker_hired_at_the_fixer_brings_stolen_cars_to_the_garage() -> void:
+	main.sim.state.layer_won = true
+	main.sim.state.dirty_cash = 5000
+	main.sim._new_candidates()
+	main._emit({ev = "view", view = main._sim_view()})
+	main.player.global_position = main.places.fixer
+	main.crew_action()
+	assert_string_contains(main._message, main.sim.state.candidates[0].name)
+	# What hire_action and crew_action ask for; Net hands ops to the scene's Main, which in a test is not `main`.
+	main.host_op({op = "hire", index = main._shown_candidate}, 1)
+	assert_eq(main.sim.state.crew.size(), 1)
+	var worker: Dictionary = main.sim.state.crew[0]
+	main.host_op({op = "assign", crew = worker.id, task = "steal"}, 1)
+	var before := main.cars.get_child_count()
+	main.sim.advance(ceili(main.config.player_steal_minutes / (main.config.worker_pace * worker.steal)) + 1)
+	main._show_sim_events()
+	await wait_physics_frames(2)
+	assert_eq(main.cars.get_child_count(), before + 1, "the worker's car stands by the garage")
+	var car: Car = main.cars.get_child(main.cars.get_child_count() - 1)
+	assert_true(car.has_meta("stolen"))
+	assert_eq(car.get_meta("sim_id"), main.sim.state.stolen_cars[0].id)
+	assert_string_contains(main._hud_text(), worker.name)

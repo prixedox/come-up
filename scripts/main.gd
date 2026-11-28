@@ -22,7 +22,10 @@ const PEOPLE: Array[PackedScene] = [
 
 ## Come Up's own keys beside the engine's: act (F) does what the place offers, second (R) its
 ## other offer (push the fence, buy from the fixer).
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R, &"quality": KEY_F8}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_R, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H}
+## What each crew task reads as on the HUD.
+const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "strip": "stripping in the garage",
+	"print": "running the printer"}
 ## The player's settings (graphics quality for now), kept between games.
 const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
@@ -89,6 +92,8 @@ var environment: Environment
 var sun: DirectionalLight3D
 var overlay: CanvasLayer
 var _view_s := 0.0
+## Which of the fixer's candidates C last showed (H signs them), or -1.
+var _shown_candidate := -1
 var _message := ""
 var _message_s := 0.0
 
@@ -170,6 +175,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		act()
 	elif event.is_action_pressed("quality"):
 		cycle_quality()
+	elif event.is_action_pressed("crew") and seat.car == null:
+		crew_action()
+	elif event.is_action_pressed("hire") and seat.car == null:
+		hire_action()
 	elif event.is_action_pressed("second") and seat.car == null:
 		second_action()
 	elif event.is_action_pressed("use") and seat.car == null and _locked_car_at_door() != null:
@@ -291,6 +300,44 @@ func second_action() -> void:
 		else:
 			_working_car = String(car.name)
 			Net.request_op({op = "revin", car = _working_car})
+
+
+## C: at the fixer, the next person he can vouch for; anywhere else, the next job for our worker.
+func crew_action() -> void:
+	if _flat(player.global_position, places.fixer) <= Places.REACH:
+		var people: Array = view.get("candidates", [])
+		if not view.get("layer_won", false):
+			_say("Fixer: crew? Pay off the shark first, then we talk.")
+		elif people.is_empty():
+			_say("Fixer: nobody new this week.")
+		else:
+			_shown_candidate = (_shown_candidate + 1) % people.size()
+			_say("Fixer: %s. H: sign them for $%d. C: next." % [_describe(people[_shown_candidate]), view.signing_fee])
+		return
+	var crew: Array = view.get("crew", [])
+	if crew.is_empty():
+		_say("No crew yet. The fixer finds people once you've made it (C at the fixer).")
+		return
+	var worker: Dictionary = crew[0]
+	var next: String = Crew.TASKS[(Crew.TASKS.find(worker.task) + 1) % Crew.TASKS.size()]
+	Net.request_op({op = "assign", crew = worker.id, task = next})
+	_say("%s: %s." % [worker.name, TASK_NAMES[next]])
+
+
+## H at the fixer: sign the person C showed.
+func hire_action() -> void:
+	if _flat(player.global_position, places.fixer) > Places.REACH or _shown_candidate < 0:
+		_say("Hire at the fixer: C to hear who's looking for work, H to sign them.")
+		return
+	Net.request_op({op = "hire", index = _shown_candidate})
+	_shown_candidate = -1
+
+
+## One line on a crew member: their best and worst sides and their record.
+static func _describe(p: Dictionary) -> String:
+	var skills := Crew.SKILLS.map(func(k: String) -> String: return "%s %d" % [k, roundi(p[k] * 10)])
+	var traits := Crew.TRAITS.map(func(k: String) -> String: return "%s %d" % [k, roundi(p[k] * 10)])
+	return "%s (%s; %s; %d arrests)" % [p.name, ", ".join(skills), ", ".join(traits), p.record]
 
 
 ## The car whose door the player stands at, when it is still locked to them: not stolen, not yet
@@ -552,6 +599,13 @@ func _show_sim_events() -> void:
 					if slot >= 0:
 						_emit(_new_car(slot))
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
+			"crew_stole":
+				_park_crew_car(e.id)
+				_emit({ev = "done", text = "%s brought in a car: it's by the garage." % sim.crew_member(e.crew).get("name", "Your worker")})
+			"candidates":
+				_emit({ev = "done", text = "Fixer: I know some people looking for work. Come by (C)."})
+			"wage_unpaid":
+				_emit({ev = "done", text = "%s wasn't paid tonight. They won't forget it." % sim.crew_member(e.crew).get("name", "Your worker")})
 			"job_paid":
 				_emit({ev = "done", text = "Fixer paid $%d: \"%s\" done. Come see me for more." % [e.pay, e.title]})
 			"batch_done":
@@ -654,6 +708,19 @@ func _park_loaded_stolen_cars() -> void:
 		_spawn_car({name = "Car%d" % _next_car, kind = StringName(stolen.kind) if stolen.kind != "" else KIND_OF_TIER[stolen.tier],
 			seed = stolen.seed if stolen.kind != "" else _rng.randi() % 100000, slot = -1, xform = xform, stolen = true,
 			sim_id = stolen.id, parts_off = stolen.parts_off, hacked = false, revinned = stolen.revinned})
+
+
+## Host: a car a worker stole, on the first free spot by the garage (the last one if all are taken).
+func _park_crew_car(id: int) -> void:
+	var spot: Transform3D = places.stolen_parking[-1]
+	for xform in places.stolen_parking:
+		if cars.get_children().all(func(c: Car) -> bool: return _flat(c.global_position, xform.origin) > 2.0):
+			spot = xform
+			break
+	_next_car += 1
+	var kind: StringName = [&"beater", &"estate"][_rng.randi() % 2]
+	_emit({ev = "spawn", name = "Car%d" % _next_car, kind = kind, seed = _rng.randi() % 100000, slot = -1, xform = spot,
+		stolen = true, sim_id = id, parts_off = 0, hacked = false, revinned = false})
 
 
 ## A street car for `slot`, unless a stolen car was left standing in it: that car takes the slot
@@ -797,7 +864,9 @@ func _sim_view() -> Dictionary:
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
 		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
-		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until}
+		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until,
+		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, progress = p.progress}),
+		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -1089,6 +1158,9 @@ func _hud_text() -> String:
 		"Parts $%d   Stolen cars waiting %d   Garage %s   Motel room %s" % [view.parts, view.stolen,
 			"yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
 	]
+	if not view.get("crew", []).is_empty():
+		lines.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
+			return "%s, %s (%d%%)" % [p.name, TASK_NAMES[p.task], roundi(p.progress * 100)])))
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
 		var left := maxi(0, work.until - view.minute)
