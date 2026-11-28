@@ -15,6 +15,8 @@ const STREET_KINDS: Array[StringName] = [&"beater", &"estate", &"sedan", &"van",
 ## The greybox keeps its first six kinds, so its tests stay as they were.
 const MIXED: Array[float] = [3, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0]
 
+const CHOP_YARD := 14.0
+
 var spawn := Vector3.ZERO
 ## The garage door's mark; the floor a car stands on to be worked "in the garage".
 var garage := Vector3.ZERO
@@ -46,6 +48,8 @@ var fronts := {}
 var city_hall := Vector3.ZERO
 ## Dorn's yard at the docks, where smuggled crates are picked up (milestone 16.5).
 var dorn := Vector3.ZERO
+## The chop shop's gate at the docks: a stolen car left in its yard (CHOP_YARD) is bought whole.
+var chop := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].

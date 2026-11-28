@@ -49,6 +49,9 @@ var alley_strip_time_percent := 200
 ## part value. First pass: about the same per hour as stripping (ECONOMY.md).
 var revin_minutes := 8 * GAME_MINUTES_PER_REAL_MINUTE
 var dealer_percent := 80
+## The docks' chop shop buys a stolen car whole, VIN and all, for this share of its parts value.
+var chop_percent := 45
+var heat_chop := 2
 var fence_payout_percent := 60
 var haggle_range_percent := 15
 ## Haggling at the fence: he opens at haggle -1 and each push moves it up an equal step to +1.

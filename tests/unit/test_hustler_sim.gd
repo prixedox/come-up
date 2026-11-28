@@ -589,3 +589,25 @@ func test_busted_costs_a_share_of_the_cash_the_car_and_heat() -> void:
 	assert_eq(sim.events[0], {ev = "busted", fine = 300, car_id = id})
 	assert_eq(sim.bust(-1), "", "caught on foot")
 	assert_eq(sim.events[-1].car_id, -1)
+
+
+func test_the_chop_shop_pays_less_than_the_dealer_but_wants_no_new_vin() -> void:
+	var sim := _sim()
+	sim.state.lockpick_level = 3
+	sim.steal_car(Tier.MID)
+	var car: Dictionary = sim.state.stolen_cars[0]
+	var cash := sim.state.dirty_cash
+	assert_eq(sim.chop_car(car.id), "")
+	assert_eq(sim.state.dirty_cash - cash, car.value * sim.config.chop_percent / 100)
+	assert_lt(sim.config.chop_percent, sim.config.dealer_percent)
+	assert_ne(sim.chop_car(car.id), "", "sold once")
+
+
+func test_a_theft_downtown_brings_more_heat_than_at_the_docks() -> void:
+	var heats := {}
+	for district: String in ["downtown", "docks"]:
+		var sim := _sim()
+		sim.state.lockpick_level = 3
+		sim.steal_car_witnessed(Tier.MID, false, district)
+		heats[district] = sim.state.heat
+	assert_gt(heats.downtown, heats.docks)

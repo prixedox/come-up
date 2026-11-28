@@ -20,7 +20,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten", "chop_car",
 ]
 
 
@@ -45,15 +45,18 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"steal":
 			if not CAR_TIERS.has(car.get("kind", &"")):
 				return "no car to steal by the name %s" % str(op.get("car"))
+			var district: String = car.get("district", "old_town")
+			if not district in Districts.LIST:
+				return "no part of town called %s" % district
 			if car.get("carjack", false):
-				return sim.carjack_car(CAR_TIERS[car.kind])
+				return sim.carjack_car(CAR_TIERS[car.kind], district)
 			# The stealing player's townspeople say whether anyone saw; a world without any leaves it to chance.
 			# shortcut: the host trusts the player's word; fine among friends, not for strangers' games.
 			if not op.has("seen"):
-				return sim.steal_car(CAR_TIERS[car.kind])
+				return sim.steal_car(CAR_TIERS[car.kind], district)
 			if not op.seen is bool:
 				return "seen must be true or false, got %s" % str(op.seen)
-			return sim.steal_car_witnessed(CAR_TIERS[car.kind], op.seen)
+			return sim.steal_car_witnessed(CAR_TIERS[car.kind], op.seen, district)
 		"strip":
 			if not car.has("id"):
 				return "no stolen car to strip by the name %s" % str(op.get("car"))
@@ -66,6 +69,10 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			if not car.has("id"):
 				return "no stolen car to re-VIN by the name %s" % str(op.get("car"))
 			return sim.start_revin(car.id, car.place)
+		"chop_car":
+			if not car.has("id"):
+				return "no stolen car in the chop shop's yard by the name %s" % str(op.get("car"))
+			return sim.chop_car(car.id)
 		"sell_car":
 			if not car.has("id"):
 				return "no stolen car at the dealer by the name %s" % str(op.get("car"))

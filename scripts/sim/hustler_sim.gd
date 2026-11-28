@@ -81,7 +81,7 @@ func advance(minutes: int) -> void:
 
 ## A theft where no townspeople could look (the greybox, balance runs): it is seen by chance,
 ## witness_percent of the time.
-func steal_car(tier: HustlerConfig.CarTier) -> String:
+func steal_car(tier: HustlerConfig.CarTier, district := "old_town") -> String:
 	var err := _cant_steal(tier)
 	if err != "":
 		return err
@@ -89,25 +89,37 @@ func steal_car(tier: HustlerConfig.CarTier) -> String:
 	_rng.state = state.rng_state
 	var seen := _rng.randi_range(1, 100) <= config.witness_percent
 	state.rng_state = _rng.state
-	_after_theft(tier, seen)
+	_after_theft(tier, seen, district)
 	return ""
 
 
 ## A theft the stealing player's townspeople saw or didn't (`seen`): no dice.
-func steal_car_witnessed(tier: HustlerConfig.CarTier, seen: bool) -> String:
+func steal_car_witnessed(tier: HustlerConfig.CarTier, seen: bool, district := "old_town") -> String:
 	var err := _cant_steal(tier)
 	if err != "":
 		return err
 	_take_car(tier)
-	_after_theft(tier, seen)
+	_after_theft(tier, seen, district)
+	return ""
+
+
+## A stolen car sold whole at the docks' chop shop, old VIN and all: less than the dealer pays for a
+## re-VINned one, but no garage work.
+func chop_car(id: int) -> String:
+	var car := stolen_car(id)
+	if car.is_empty():
+		return "No stolen car to chop."
+	_earn("cars", car.value * config.chop_percent / 100)
+	state.stolen_cars.erase(car)
+	_add_heat(config.heat_chop)
 	return ""
 
 
 ## Pulling a driver out of a running car: the door is open and the engine on, so no lock to beat,
 ## but the driver saw it all.
-func carjack_car(tier: HustlerConfig.CarTier) -> String:
+func carjack_car(tier: HustlerConfig.CarTier, district := "old_town") -> String:
 	_take_car(tier)
-	_after_theft(tier, true)
+	_after_theft(tier, true, district)
 	return ""
 
 
@@ -135,8 +147,9 @@ func _add_stolen_car(tier: HustlerConfig.CarTier) -> int:
 	return id
 
 
-func _after_theft(tier: HustlerConfig.CarTier, seen: bool) -> void:
-	var heat: int = config.heat_per_theft[tier]
+## `district` (a Districts.LIST id) scales the heat: downtown is watched, the docks look away.
+func _after_theft(tier: HustlerConfig.CarTier, seen: bool, district: String) -> void:
+	var heat := roundi(config.heat_per_theft[tier] * Districts.LIST[district].heat)
 	if seen:
 		heat += heat * config.witness_extra_percent / 100
 		events.append({ev = "seen", heat = heat})
@@ -737,7 +750,7 @@ func _work(person: Dictionary) -> void:
 					events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 					return
 				var id := _add_stolen_car(HustlerConfig.CarTier.JUNKER)
-				_after_theft(HustlerConfig.CarTier.JUNKER, seen)
+				_after_theft(HustlerConfig.CarTier.JUNKER, seen, "old_town")
 				events.append({ev = "crew_stole", id = id, crew = person.id})
 		"strip":
 			var car := _car_for_worker()

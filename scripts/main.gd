@@ -396,7 +396,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "fixer", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "bank", "fixer", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -415,6 +415,8 @@ func _spot() -> String:
 		return boss
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
+	if _flat(at, places.chop) <= Places.REACH:
+		return "chop"
 	if _flat(at, places.dorn) <= Places.REACH:
 		return "dorn"
 	if not view.get("contraband", {}).is_empty() and _flat(at, _crate_drop()) <= Places.REACH:
@@ -464,6 +466,12 @@ func act() -> void:
 				_say("Fixer: %s" % view.job_brief)
 			else:
 				Net.request_op({op = "take_job"})
+		"chop":
+			var stolen := _stolen_in_chop_yard()
+			if stolen == null:
+				_say("Chop shop: drive a stolen car into the yard, get out, then F. VIN or no VIN.")
+			else:
+				Net.request_op({op = "chop_car", car = String(stolen.name)})
 		"dorn":
 			Net.request_op({op = "contraband_pickup"})
 		"crate":
@@ -528,6 +536,7 @@ func _prompt() -> String:
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
 			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
+		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
 		"dorn": return "F  Take a crate" if view.get("contraband", {}).is_empty() else "Dorn's yard: the crate's on you (Tab: where)"
 		"crate": return "F  Hand over Dorn's crate"
 		"drop": return "F  Drop the package"
@@ -889,7 +898,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 	var car: Car = _find_car(car_name) if car_name is String else null
 	var target := {}
 	if car != null and op.get("op") in ["steal", "hack"] and not car.has_meta("stolen"):
-		target = {kind = car.kind, carjack = car.has_meta("carjack")}
+		target = {kind = car.kind, carjack = car.has_meta("carjack"),
+			district = District.district_at(car.global_position) if city != null else "old_town"}
 	if op.get("op") == "steal" and target.has("kind") and HustlerOps.CAR_TIERS[car.kind] == HustlerConfig.CarTier.PREMIUM \
 			and not car.has_meta("hacked") and not car.has_meta("carjack"):
 		Net.tell(peer, {ev = "refused", reason = "The lock needs hacking first (F by the car).", op = op})
@@ -903,6 +913,9 @@ func host_op(op: Dictionary, peer: int) -> void:
 			return
 	if car != null and op.get("op") == "sell_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
 			and car != seat.car and _flat(car.global_position, places.dealer) <= places.dealer_lot:
+		target = {id = car.get_meta("sim_id")}
+	if car != null and op.get("op") == "chop_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
+			and car != seat.car and _flat(car.global_position, places.chop) <= Places.CHOP_YARD:
 		target = {id = car.get_meta("sim_id")}
 	if car != null and op.get("op") == "busted" and car.get_meta("sim_id", -1) >= 0:
 		target = {id = car.get_meta("sim_id")}
@@ -962,12 +975,13 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
 		"revin":
 			Net.tell(peer, {ev = "done", text = "Grinding off the old VIN and stamping a new one: %d s. Stay with it." % config.revin_minutes})
-		"sell_car":
+		"sell_car", "chop_car":
 			var slot: int = car.get_meta("slot")
 			_emit({ev = "removed", car = String(car.name)})
 			if slot >= 0:
 				_emit(_new_car(slot))
-			Net.tell(peer, {ev = "done", text = "The dealer paid $%d for the car, no questions asked." % (sim.state.dirty_cash - cash_before)})
+			Net.tell(peer, {ev = "done", text = ("The dealer paid $%d for the car, no questions asked." if op.op == "sell_car"
+				else "The chop shop paid $%d. It'll be in pieces by morning.") % (sim.state.dirty_cash - cash_before)})
 		"busted":
 			if car != null and target.has("id"):
 				var slot: int = car.get_meta("slot")
@@ -1749,6 +1763,14 @@ func _nearest_stolen(at: Vector3) -> Car:
 
 
 ## A re-VINned car parked on the dealer's lot.
+## A stolen car standing empty in the chop shop's yard.
+func _stolen_in_chop_yard() -> Car:
+	for car: Car in cars.get_children():
+		if car.has_meta("stolen") and car.get_meta("sim_id", -1) >= 0 and car != seat.car and _flat(places.chop, car.global_position) <= Places.CHOP_YARD:
+			return car
+	return null
+
+
 func _revinned_on_lot() -> Car:
 	for car: Car in cars.get_children():
 		if car.has_meta("revinned") and _flat(places.dealer, car.global_position) <= places.dealer_lot:

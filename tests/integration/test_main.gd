@@ -1042,3 +1042,18 @@ func test_a_driver_stopped_beside_a_parked_car_can_still_be_carjacked() -> void:
 
 func _flat_d(at: Vector3, car: Car) -> float:
 	return minf(Main._flat(at, car.door_point(Car.LEFT)), Main._flat(at, car.door_point(Car.RIGHT)))
+
+
+func test_a_stolen_car_left_in_the_chop_shops_yard_sells_whole() -> void:
+	var car := _junker()
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	main.player.global_position = main.places.chop
+	assert_eq(main._spot(), "chop")
+	assert_null(main._stolen_in_chop_yard())
+	car.global_position = main.places.chop + Vector3(4, 0.6, 0)
+	assert_eq(main._stolen_in_chop_yard(), car)
+	var cash: int = main.sim.state.dirty_cash
+	main.host_op({op = "chop_car", car = String(car.name)}, 1)
+	await wait_physics_frames(1)
+	assert_gt(main.sim.state.dirty_cash, cash, "no re-VIN needed")
+	assert_false(is_instance_valid(car) and car.is_inside_tree())
