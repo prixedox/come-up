@@ -134,6 +134,7 @@ Fixer (tutorial)
 - [ ] Phone UI for messages and jobs
 - [x] Sounds: the engine's Sfx was never in the tree (guns, steps, doors were silent); now it is, plus a till for money in, clicks on lock pins, metal knocks per part, stings for busted, killed and the layer won. Ambience beds and events (traffic hum, rain, crickets, birds, dogs) follow the clock and weather. Music: a car radio (Q: pop, brass, off) and a tense cue while wanted or mid-heist. Not yet: printer and cook loops
 - [x] Weather (14.2): the engine's Weather, clouds (SkyLayers), rain streaks and wet, darker paving; the host's weather rides the view so guests see the same sky
+- [x] Menu on Esc with a settings screen (14.3): mouse, volume, music, fullscreen, graphics quality; save and quit
 - [x] Interaction prompts near the fence, shark, garage and cars ("F: sell"), from the same `_spot` check as F
 
 ## 8. Engine requests
