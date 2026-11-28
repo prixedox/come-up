@@ -80,6 +80,11 @@ Progress 2026-11-28 (11.7): the bank on the avenue: an inside man ($3000) and a 
 there by day, a getaway car, then in opening hours F starts the vault drill: two stars at once, 60 s held at the
 vault, each co-op player inside makes it go faster; $20-40k, a week's cooldown. It sits in the first district
 until downtown exists (13). Not yet: a bank building and lobby, a stealth way in, a scripted siege.
+Progress 2026-11-28 (11.8): heist crew: a worker ordered to "come on the next heist" takes a 10% cut, adds up
+to 25% to the take by drive and nerve and keeps up to 20% of its heat off by nerve, then waits for orders again.
+H away from the fixer picks which worker C orders (C only reached the first before). In co-op players fill the
+roles themselves (the bank's drill goes faster per player). Not yet: crew bodies at the heist, separate roles
+(driver, hacker, gunman) with their own effects.
 
 ### 12. More people, cars and weapons (content)
 Done when: the streets feel full and varied on the dev machine at LOW quality.

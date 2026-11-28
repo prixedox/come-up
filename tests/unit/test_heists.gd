@@ -69,3 +69,27 @@ func test_a_bought_prep_costs_its_price() -> void:
 	assert_eq(sim.prep_done("shipment", "inside_info"), "")
 	assert_eq(sim.state.dirty_cash, 0)
 	assert_eq(sim.heist_blocker("shipment"), "", "no gun needed for a truck")
+
+
+func test_crew_on_a_heist_take_a_cut_add_to_the_take_and_go_back_to_waiting() -> void:
+	var solo := _sim()
+	var crewed := _sim()
+	for s: HustlerSim in [solo, crewed]:
+		s.state.weapons.append("pistol")
+		s.state.heat = 0
+	var person := Crew.generate(1, 77, 100)
+	person.drive = 1.0
+	person.nerve = 1.0
+	person.task = "heist"
+	crewed.state.crew.append(person)
+	# The same roll for both: the take differs only by the crew.
+	crewed.state.rng_state = solo.state.rng_state
+	var solo_cash := solo.state.dirty_cash
+	var crewed_cash := crewed.state.dirty_cash
+	assert_eq(solo.finish_heist("store", 1.0), "")
+	assert_eq(crewed.finish_heist("store", 1.0), "")
+	var solo_take := solo.state.dirty_cash - solo_cash
+	var gross := solo_take * (1.0 + crewed.config.heist_bonus_percent / 100.0)
+	assert_almost_eq(float(crewed.state.dirty_cash - crewed_cash), gross * (1.0 - crewed.config.heist_cut_percent / 100.0), 2.0)
+	assert_lt(crewed.state.heat, solo.state.heat, "steady nerve keeps some heat off")
+	assert_eq(person.task, "", "back to waiting for orders")

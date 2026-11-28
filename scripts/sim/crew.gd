@@ -10,7 +10,8 @@ extends RefCounted
 const SKILLS: Array[String] = ["steal", "strip", "print", "drive", "deal"]
 const TRAITS: Array[String] = ["loyalty", "greed", "nerve"]
 ## What a worker can be told to do; "" is waiting for orders.
-const TASKS: Array[String] = ["", "steal", "strip", "print", "deal"]
+## "heist": along on the next heist (HustlerSim.finish_heist), then back to waiting.
+const TASKS: Array[String] = ["", "steal", "strip", "print", "deal", "heist"]
 const FIRST_NAMES: Array[String] = [
 	"Dario", "Mick", "Tomas", "Leon", "Vince", "Andre", "Kasia", "Nina", "Rosa", "Petra", "Jules", "Marek",
 	"Ozzy", "Sam", "Lina", "Rafa", "Ivo", "Dee", "Kurt", "Mila",

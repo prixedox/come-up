@@ -49,7 +49,7 @@ const DEAL_UNITS := 2
 const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
 const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "strip": "stripping in the garage",
-	"print": "running the printer", "deal": "dealing on the corner"}
+	"print": "running the printer", "deal": "dealing on the corner", "heist": "coming on the next heist"}
 ## The player's settings (graphics quality for now), kept between games.
 const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
@@ -144,6 +144,8 @@ var sun: DirectionalLight3D
 var overlay: CanvasLayer
 var _view_s := 0.0
 ## Which of the fixer's candidates C last showed (H signs them), or -1.
+## Which worker C orders, an index into the crew (H away from the fixer steps it).
+var _shown_worker := 0
 var _shown_candidate := -1
 var _message := ""
 var _message_s := 0.0
@@ -540,7 +542,7 @@ func crew_action() -> void:
 	if crew.is_empty():
 		_say("No crew yet. The fixer finds people once you've made it (C at the fixer).")
 		return
-	var worker: Dictionary = crew[0]
+	var worker: Dictionary = crew[_shown_worker % crew.size()]
 	if worker.jailed:
 		Net.request_op({op = "bail", crew = worker.id})
 		return
@@ -554,6 +556,13 @@ func crew_action() -> void:
 
 ## H at the fixer: sign the person C showed.
 func hire_action() -> void:
+	var crew: Array = view.get("crew", [])
+	if _flat(player.global_position, places.fixer) > Places.REACH and not crew.is_empty():
+		# Away from the fixer H picks which worker C gives orders to.
+		_shown_worker = (_shown_worker + 1) % crew.size()
+		var worker: Dictionary = crew[_shown_worker]
+		_say("%s, %s. C: give them the next order." % [worker.name, TASK_NAMES[worker.task]])
+		return
 	if _flat(player.global_position, places.fixer) > Places.REACH or _shown_candidate < 0:
 		_say("Hire at the fixer: C to hear who's looking for work, H to sign them.")
 		return
@@ -1003,8 +1012,9 @@ func _show_sim_events() -> void:
 			"dealer_robbed":
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
 			"heist_done":
-				_emit({ev = "done", text = "%s: $%d. The alarm's going: get away." % [Heists.name_of(e.heist), e.take] if e.heist in ["store", "jewels", "bank"]
-					else "%s done: $%d." % [Heists.name_of(e.heist), e.take]})
+				var crew_part: String = " The crew (%d) took $%d." % [e.crew, e.cut] if e.crew > 0 else ""
+				_emit({ev = "done", text = ("%s: $%d.%s The alarm's going: get away." if e.heist in ["store", "jewels", "bank"]
+					else "%s done: $%d.%s") % [Heists.name_of(e.heist), e.take, crew_part]})
 			"cooked":
 				_emit({ev = "done", text = "The cook's done: %d %s at %d%% quality." % [e.units, Drugs.name_of(e.product), roundi(e.quality * 100)]})
 			"undercover":

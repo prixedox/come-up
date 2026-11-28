@@ -761,6 +761,15 @@ func heist_blocker(id: String) -> String:
 	return ""
 
 
+## Free workers told to come on the next heist.
+func heist_crew() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for person: Dictionary in state.crew:
+		if person.task == "heist" and person.jailed_until < 0:
+			out.append(person)
+	return out
+
+
 ## The next prep heist `id` needs, or "" when it's ready.
 func next_prep(id: String) -> String:
 	var done: Array = state.heists.get(id, {preps = []}).preps
@@ -795,11 +804,21 @@ func finish_heist(id: String, clean: float) -> String:
 		push_error("HustlerSim.finish_heist: clean %s is outside 0..1." % clean)
 		return "Invalid outcome."
 	var h: Dictionary = Heists.LIST[id]
-	var take := roundi(_roll(h.take_min, h.take_max) * clean)
+	var gross := _roll(h.take_min, h.take_max) * clean
+	var crew := heist_crew()
+	var bonus := 0.0
+	var heat_off := 0.0
+	for person: Dictionary in crew:
+		bonus += (person.drive + person.nerve) / 2.0 * config.heist_bonus_percent / 100.0
+		heat_off += person.nerve * config.heist_heat_off_percent / 100.0
+		person.task = ""
+	gross *= 1.0 + bonus
+	var cut := roundi(gross * config.heist_cut_percent / 100.0) * crew.size()
+	var take := roundi(gross) - cut
 	_earn("heists", take)
 	state.heists[id] = {preps = [], ready_day = state.day() + h.cooldown_days}
-	events.append({ev = "heist_done", heist = id, take = take})
-	_add_heat(h.heat)
+	events.append({ev = "heist_done", heist = id, take = take, crew = crew.size(), cut = cut})
+	_add_heat(roundi(h.heat * maxf(0.0, 1.0 - heat_off)))
 	return ""
 
 
