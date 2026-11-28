@@ -526,7 +526,7 @@ func test_a_worker_hired_at_the_fixer_brings_stolen_cars_to_the_garage() -> void
 	var worker: Dictionary = main.sim.state.crew[0]
 	main.host_op({op = "assign", crew = worker.id, task = "steal"}, 1)
 	var before := main.cars.get_child_count()
-	main.sim.advance(ceili(main.config.player_steal_minutes / (main.config.worker_pace * worker.steal)) + 1)
+	main.sim.advance(ceili(main.config.player_steal_minutes / main.sim.pace(worker.steal)) + 1)
 	main._show_sim_events()
 	await wait_physics_frames(2)
 	assert_eq(main.cars.get_child_count(), before + 1, "the worker's car stands by the garage")

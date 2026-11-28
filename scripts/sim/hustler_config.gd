@@ -83,8 +83,9 @@ var heat_after_raid := 50
 var crew_candidates := 3
 var crew_signing_fee := 300
 var crew_wage := 100
-## A worker does a job at this share of the player's pace, times their skill (ECONOMY.md: ~60%),
-## so the player doing it personally always earns more.
+## A worker does a job at this share of the player's pace, scaled by skill from half (no skill)
+## to all of it (full skill): ~47% for an average worker, under 60% for the best (ECONOMY.md), so
+## the player doing it personally always earns more.
 var worker_pace := 0.6
 ## How long the player takes for one theft, which a worker's pace is measured against.
 var player_steal_minutes := real_minutes(4)
@@ -97,13 +98,15 @@ var unpaid_loyalty := 0.1
 ## arrest adds caught_per_record). Bail costs bail_price within bail_hours, or they talk: talk_heat.
 var caught_percent := 40
 var caught_per_record := 5
-var bail_price := 800
+var bail_price := 400
 var bail_hours := 24
 var talk_heat := 20
 ## Each night a greedy, disloyal worker may skim: greed × (1 - loyalty) × skim_percent percent of
 ## the time, taking skim_share percent of the parts in hand or the dirty cash.
 var skim_percent := 30
 var skim_share := 10
+## Never more than this a night: pocket money, not the bank.
+var skim_max := 300
 ## After this many days a worker asks for a raise of raise_amount; not given by the next night,
 ## loyalty drops by refused_loyalty. A worker at no loyalty walks.
 var raise_after_days := 7

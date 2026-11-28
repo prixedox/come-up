@@ -611,7 +611,7 @@ func _work(person: Dictionary) -> void:
 		return
 	match person.task:
 		"steal":
-			person.progress += config.worker_pace * person.steal / config.player_steal_minutes
+			person.progress += pace(person.steal) / config.player_steal_minutes
 			if person.progress >= 1.0:
 				person.progress = 0.0
 				var seen := _roll(1, 100) <= config.witness_percent
@@ -619,7 +619,6 @@ func _work(person: Dictionary) -> void:
 				if seen and _roll(1, 100) <= caught_chance:
 					person.jailed_until = state.minute + config.bail_hours * 60
 					person.record += 1
-					person.task = ""
 					_add_heat(config.heat_per_theft[HustlerConfig.CarTier.JUNKER])
 					events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 					return
@@ -630,7 +629,7 @@ func _work(person: Dictionary) -> void:
 			var car := _car_for_worker()
 			if car.is_empty():
 				return
-			person.progress += config.worker_pace * person.strip / _part_minutes(Place.GARAGE)
+			person.progress += pace(person.strip) / _part_minutes(Place.GARAGE)
 			if person.progress >= 1.0:
 				person.progress = 0.0
 				car.place = Place.GARAGE
@@ -638,6 +637,11 @@ func _work(person: Dictionary) -> void:
 		"print":
 			if state.has_printer and state.batch.is_empty() and not garage_sealed():
 				start_print_batch(config.worker_print_quality + config.worker_print_quality_span * person.print)
+
+
+## A worker's share of the player's pace at a task they have `skill` in.
+func pace(skill: float) -> float:
+	return config.worker_pace * (0.5 + skill / 2.0)
 
 
 ## The oldest stolen car nobody is working on, unless it has a new VIN for the dealer; {} when there is
@@ -706,11 +710,11 @@ func _pay_crew() -> void:
 
 func _skim(person: Dictionary) -> void:
 	if state.parts_value > 0:
-		var parts := maxi(1, state.parts_value * config.skim_share / 100)
+		var parts := clampi(state.parts_value * config.skim_share / 100, 1, config.skim_max)
 		state.parts_value -= parts
 		events.append({ev = "crew_skimmed", crew = person.id, what = "parts", amount = parts})
 	elif state.dirty_cash > 0:
-		var cash := maxi(1, state.dirty_cash * config.skim_share / 100)
+		var cash := clampi(state.dirty_cash * config.skim_share / 100, 1, config.skim_max)
 		state.dirty_cash -= cash
 		events.append({ev = "crew_skimmed", crew = person.id, what = "cash", amount = cash})
 

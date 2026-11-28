@@ -952,8 +952,9 @@ func apply_event(event: Dictionary) -> void:
 				"Earned from cars:      $%d" % earned.get("cars", 0),
 				"Earned from fake cash: $%d" % earned.get("fake_cash", 0),
 				"Paid by the fixer:     $%d" % earned.get("jobs", 0), "",
-				"Next comes the Operator layer: workers do the routine, you handle what they can't.",
-				"(Not built yet: keep hustling meanwhile.)",
+				"Now the Operator layer: workers do the routine, you handle what they can't.",
+				"The fixer knows people looking for work (C there, H to sign one).",
+				"The car wash by the garage is for sale: a front to wash your dirty cash clean (F there).",
 			]))
 		"hacked":
 			var car := _find_car(event.car)

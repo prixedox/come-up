@@ -94,7 +94,8 @@ func test_a_worker_steals_at_most_sixty_percent_of_the_players_pace() -> void:
 	var hours := 8
 	sim.advance(HustlerConfig.real_minutes(60) * hours)
 	var player_cars := hours * 60.0 / (sim.config.player_steal_minutes / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE)
-	assert_eq(sim.state.stolen_cars.size(), floori(player_cars * sim.config.worker_pace * 0.9))
+	assert_eq(sim.state.stolen_cars.size(), floori(player_cars * sim.pace(0.9)))
+	assert_lt(sim.pace(1.0), sim.config.worker_pace + 0.001, "never above 60% of the player")
 	assert_eq(sim.state.thefts, 0, "a worker's thefts are no lockpick practice for the player")
 	assert_gt(sim.state.heat, 0, "their thefts bring heat all the same")
 	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_stole"))
@@ -109,7 +110,7 @@ func test_a_worker_strips_in_the_garage_slower_than_the_player() -> void:
 	var part := sim._part_minutes(HustlerSim.Place.GARAGE)
 	sim.advance(part)
 	assert_eq(sim.state.stolen_cars[0].parts_off, 0, "the player would have the first part off by now")
-	sim.advance(ceili(part / (sim.config.worker_pace * 0.9)) - part)
+	sim.advance(ceili(part / sim.pace(0.9)) - part)
 	assert_eq(sim.state.stolen_cars[0].parts_off, 1)
 	assert_gt(sim.state.parts_value, 0)
 
@@ -174,7 +175,7 @@ func test_a_worker_seen_stealing_may_be_arrested_and_talks_unless_bailed() -> vo
 	sim.config.witness_percent = 100
 	sim.config.caught_percent = 1000
 	var person := _worker(sim, "steal")
-	sim.advance(ceili(sim.config.player_steal_minutes / (sim.config.worker_pace * 0.9)) + 1)
+	sim.advance(ceili(sim.config.player_steal_minutes / sim.pace(0.9)) + 1)
 	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "crew_arrested"))
 	assert_gte(person.jailed_until, 0)
 	assert_true(sim.state.stolen_cars.is_empty(), "no car out of it")
@@ -185,7 +186,7 @@ func test_a_worker_seen_stealing_may_be_arrested_and_talks_unless_bailed() -> vo
 	# Inside again, and this time nobody pays.
 	person.task = "steal"
 	sim.events.clear()
-	sim.advance(ceili(sim.config.player_steal_minutes / (sim.config.worker_pace * 0.9)) + 1)
+	sim.advance(ceili(sim.config.player_steal_minutes / sim.pace(0.9)) + 1)
 	var heat := sim.state.heat
 	sim.advance(sim.config.bail_hours * 60 + 1)
 	assert_true(sim.state.crew.is_empty(), "they talked and they're gone")

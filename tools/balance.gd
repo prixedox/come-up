@@ -32,6 +32,7 @@ func _init() -> void:
 	print("")
 	_debt_scenarios()
 	_heat_scenarios()
+	_operator_scenarios()
 	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -265,6 +266,68 @@ func _play_heat(seed: int, greedy: bool) -> Dictionary:
 
 ## Normal play's answer to heat: lie low for a day once an informant talks, bribe once the garage
 ## is watched.
+## Milestone 5.7: workers never out-earn the player per hour; with two workers the player's
+## income is at least 1.5x solo.
+func _operator_scenarios() -> void:
+	print("\nOperator (garage, junkers, workers of average skill, wages paid, per real hour):")
+	var hours := 6
+	var solo := 0.0
+	var crew_only := 0.0
+	var together := 0.0
+	for seed in range(1, SEEDS + 1):
+		solo += _operator_run(seed, hours, false, true)
+		crew_only += _operator_run(seed, hours, true, false)
+		together += _operator_run(seed, hours, true, true)
+	solo /= SEEDS
+	crew_only /= SEEDS
+	together /= SEEDS
+	print("  %-26s %8d" % ["Player alone", roundi(solo)])
+	print("  %-26s %8d" % ["Two workers (steal, strip)", roundi(crew_only)])
+	print("  %-26s %8d" % ["Player steals, two strip", roundi(together)])
+	_check("Two workers earn less than the player alone", crew_only < solo)
+	_check("Player and two workers earn at least 1.5x solo (%.2fx)" % (together / solo), together >= 1.5 * solo)
+
+
+func _operator_run(seed: int, hours: int, workers: bool, player: bool) -> float:
+	var sim := _bench(seed, 100000)
+	sim.state.has_garage = true
+	sim.state.layer_won = true
+	sim.state.crew_slots = 2
+	sim.config.raise_after_days = 1000
+	if workers:
+		sim._new_candidates()
+		# Alone the crew steal and strip; beside a player who steals, both strip.
+		for task: String in (["strip", "strip"] if player else ["steal", "strip"]):
+			_require(sim.hire(0))
+			var person: Dictionary = sim.state.crew[-1]
+			for key in Crew.SKILLS + Crew.TRAITS:
+				person[key] = 0.55
+			person.record = 0
+			person.task = task
+	var start := sim.state.dirty_cash + sim.state.parts_value
+	var end := sim.state.minute + HustlerConfig.real_minutes(60) * hours
+	while sim.state.minute < end:
+		# Normal play bails a worker out before they talk.
+		for person in sim.state.crew:
+			if person.jailed_until >= 0:
+				_require(sim.bail(person.id))
+		if player and not workers:
+			_chop_run(sim, Tier.JUNKER)
+		elif player:
+			# With a stripper in the garage the player only steals and sells.
+			_require(sim.steal_car(Tier.JUNKER))
+			sim.advance(steal_minutes)
+			if sim.state.parts_value > 0:
+				_require(sim.sell_parts(0.0))
+				sim.advance(sell_minutes)
+		else:
+			sim.advance(sell_minutes)
+			if sim.state.parts_value > 0:
+				_require(sim.sell_parts(0.0))
+		_mind_the_heat(sim)
+	return (sim.state.dirty_cash + sim.state.parts_value - start) / float(hours)
+
+
 func _mind_the_heat(sim: HustlerSim) -> void:
 	if sim.state.investigation == 3:
 		sim.advance(HustlerConfig.MINUTES_PER_DAY)

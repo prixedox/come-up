@@ -189,3 +189,25 @@ and never stops.
 | Normal play, 10 days | PASS: never raided, peak heat 69 |
 | Greedy play | PASS: raided by median day 5.3 |
 | Debt, cars only / + printer | PASS: median day 9.6 / 10.5 (was 7.8 / 8.2 before heat: now near the day-10 target) |
+
+### Operator pass (2026-11-28, milestone 5.7)
+
+`tools/balance.gd` now has Operator rows: garage, junkers, two workers of average skill (0.55), wages
+paid, bail paid, per real hour over 6 hours and 50 seeds. Workers work at `worker_pace` (60%) × (0.5 +
+skill/2) of the player's pace: ~47% for an average worker.
+
+| Row | $/real hour |
+|---|---|
+| Player alone (steal, strip, sell) | 1,113 |
+| Two workers alone (one steals, one strips) | 368 |
+| Player steals and sells, two workers strip | 892 |
+
+- PASS: two workers earn less than the player alone (pillar 1).
+- FAIL: player + two workers reach only 0.8× solo, not the plan's 1.5×. They move 1.4× the cars, but the
+  extra thefts keep heat at the investigation steps, and the scripted play then bribes daily and lies low
+  a day at the informant step. Heat, not wages, eats the gain.
+- Tuning done on the way: bail $800 → $400 (it cost more than the junkers a worker brings in), skimming
+  capped at $300 a night (it took 10% of all dirty cash), a bailed worker goes back to their task.
+- Open question for Martin: should the Operator layer's extra volume be safe from heat (workers' thefts in
+  other districts, lower heat per worker theft), or is heat the intended brake, with the 1.5× target
+  reached through higher-value work (mid cars, printing, the front)?
