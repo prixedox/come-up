@@ -62,6 +62,8 @@ const PUT_DOWN_Y := 0.6
 const DEFAULT_SAVE := "user://save.json"
 ## Light traffic: this many cars driven by townspeople, started this far apart.
 const TRAFFIC := 8
+## Townspeople in the pool; how many are out round the player is each district's CROWD share of it.
+const PEDESTRIANS := 40
 const TRAFFIC_GAP := 30.0
 const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
 
@@ -240,7 +242,7 @@ func _ready() -> void:
 		var walk := WalkGraph.from_layout(layout)
 		lanes = LaneGraph.from_layout(layout)
 		# An empty lane graph: Come Up drives its own traffic (_add_traffic), in its own kinds.
-		population = Population.spawn(layout, walk, LaneGraph.new(), 2026, cars, player, crime_log)
+		population = Population.spawn(layout, walk, LaneGraph.new(), 2026, cars, player, crime_log, PEDESTRIANS, 0, _crowd)
 		add_child(population)
 		arsenal.noise.connect(population.hear)
 		_add_police(walk)
@@ -783,6 +785,11 @@ static func _describe(p: Dictionary) -> String:
 
 ## The car whose door the player stands at, when it is still locked to them: not stolen, not yet
 ## picked by this player, and (premium) not hacked. null when E can just open a door.
+## How busy the streets at `xz` are (Population's density): downtown crowds, quiet docks and suburbs.
+static func _crowd(xz: Vector2) -> float:
+	return Districts.LIST[District.district_at(Vector3(xz.x, 0, xz.y))].crowd
+
+
 ## Whether E here goes through a room's door (in or out) rather than to a car.
 func _at_a_room_door() -> bool:
 	var at := player.global_position

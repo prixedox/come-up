@@ -475,9 +475,11 @@ func test_traffic_drives_the_district_and_a_carjack_needs_no_lock_but_is_seen() 
 	assert_false(car.has_meta("traffic"))
 	assert_null(car.get_node_or_null("TrafficDriver"), "the driver is out")
 	# What _on_entered asks for; Net hands it to the scene's Main, which in a test is not `m`.
+	var district := District.district_at(car.global_position)
 	m.host_op({op = "steal", car = String(car.name), seen = false}, 1)
 	assert_true(car.has_meta("stolen"))
-	var base: int = m.config.heat_per_theft[HustlerConfig.CarTier.PREMIUM]
+	# The district's police scale the heat (Districts.LIST heat), then the witness adds to it.
+	var base := roundi(m.config.heat_per_theft[HustlerConfig.CarTier.PREMIUM] * Districts.LIST[district].heat)
 	assert_eq(m.sim.state.heat, base + base * m.config.witness_extra_percent / 100, "the driver saw")
 
 
