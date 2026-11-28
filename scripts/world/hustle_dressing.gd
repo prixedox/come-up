@@ -18,6 +18,8 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.guns, "GUNS")
 	mark(root, places.flat, "FLAT")
 	mark(root, places.store, "CORNER SHOP")
+	mark(root, places.jewels, "JEWELLER")
+	jewel_cases(root, places.jewels)
 	mark(root, places.dealer, "CAR DEALER")
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:
@@ -26,6 +28,33 @@ static func add(root: Node3D, places: Places) -> void:
 		var body := BodyMesh.build(person[1])
 		root.add_child(body)
 		body.position = person[0] + Vector3(0, 0, -1.5)
+
+
+## The jeweller's display cases in a row behind its mark, glass over gold; JewelJob hides each one smashed.
+static func jewel_cases(root: Node3D, at: Vector3) -> void:
+	var cases := Node3D.new()
+	cases.name = JewelJob.CASES_NODE
+	root.add_child(cases)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.75, 0.9, 1.0, 0.35)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.05
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color("d9b44a")
+	gold.metallic = 1.0
+	gold.roughness = 0.25
+	for i in JewelJob.CASES:
+		var case := Node3D.new()
+		case.position = at + Vector3((i - (JewelJob.CASES - 1) / 2.0) * 1.1, 0, -1.0)
+		cases.add_child(case)
+		for part: Array in [[Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.5), gold], [Vector3(0, 1.05, 0), Vector3(0.9, 0.3, 0.5), glass]]:
+			var mesh := MeshInstance3D.new()
+			var cube := BoxMesh.new()
+			cube.size = part[1]
+			cube.material = part[2]
+			mesh.mesh = cube
+			mesh.position = part[0]
+			case.add_child(mesh)
 
 
 ## Three walls and a roof around the garage floor, open on the side facing the garage's mark: for

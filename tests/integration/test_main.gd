@@ -722,3 +722,36 @@ func test_the_phone_keeps_messages_and_lists_the_work() -> void:
 	assert_string_starts_with(jobs[0], "Fixer:")
 	assert_eq(jobs.size(), 1 + Heists.LIST.size())
 	assert_true(jobs.any(func(l: String) -> bool: return l.contains(Heists.PREPS.van_route.brief)), "the van's next prep")
+
+
+func test_the_jeweller_is_cased_then_smashed_case_by_case() -> void:
+	var job := main.jewel_job
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main.view.heist_next.jewels, "casing")
+	main.player.global_position = main.places.jewels
+	assert_eq(main._spot(), "jewels")
+	job._case(JewelJob.CASING_S / 2.0)
+	assert_almost_eq(job.casing_s, JewelJob.CASING_S / 2.0, 0.01)
+	main.arsenal.aiming = true
+	job._case(1.0)
+	assert_eq(job.casing_s, 0.0, "a gun out spoils the casing")
+	main.arsenal.aiming = false
+	# Preps done (what the jobs ask for; Net hands ops to the scene's Main, which in a test is not `main`).
+	main.sim.state.weapons.append("pistol")
+	main.host_op({op = "heist_prep", heist = "jewels", prep = "casing"}, 1)
+	main.host_op({op = "heist_prep", heist = "jewels", prep = "getaway_car"}, 1)
+	assert_eq(main.view.heist_blockers.jewels, "")
+	job.act()
+	assert_true(job.robbing())
+	assert_eq(job.smashed, 1)
+	job.act()
+	assert_eq(job.smashed, 1, "one case at a time")
+	for i in JewelJob.CASES:
+		job._since_smash = JewelJob.SMASH_S
+		job._smash()
+	assert_eq(job.smashed, JewelJob.CASES)
+	assert_false(job.robbing(), "every case empty ends the grab")
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "heist_finish", heist = "jewels", clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.jewels.take_min)
+	assert_ne(main.view.heist_blockers.jewels, "", "cooling down")

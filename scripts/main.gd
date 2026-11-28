@@ -88,6 +88,7 @@ var wanted: Wanted
 var dispatch: PoliceDispatch
 ## The armoured van heist's van and its jobs; null in the greybox.
 var van_job: VanJob
+var jewel_job: JewelJob
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
 ## Host and offline: the Hustler state is written here after every change and each in-game hour.
@@ -220,6 +221,9 @@ func _ready() -> void:
 		van_job = VanJob.new()
 		van_job.setup(self)
 		add_child(van_job)
+	jewel_job = JewelJob.new()
+	jewel_job.setup(self)
+	add_child(jewel_job)
 	overlay = CanvasLayer.new()
 	add_child(overlay)
 	hud = Hud.new()
@@ -343,12 +347,14 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "fixer", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "fixer", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
 	if van_job != null and van_job.at_back_doors():
 		return "van"
+	if jewel_job.at_window():
+		return "jewels"
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
 	if view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
@@ -379,6 +385,8 @@ func act() -> void:
 	match _spot():
 		"van":
 			van_job.act()
+		"jewels":
+			jewel_job.act()
 		"fixer":
 			if view.get("job_active", false):
 				_say("Fixer: %s" % view.job_brief)
@@ -434,6 +442,8 @@ func act() -> void:
 func _prompt() -> String:
 	match _spot():
 		"van": return "F  Crack the van's back doors"
+		"jewels": return "F  Smash the next case (%d/%d)" % [jewel_job.smashed, JewelJob.CASES] if jewel_job.robbing() \
+			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
 			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
 		"drop": return "F  Drop the package"
@@ -596,9 +606,11 @@ func _armoured_at_door() -> bool:
 
 ## Prep "getaway_car": a stolen car left by the garage while the van job wants one.
 func _check_getaway_car(car: Car) -> void:
-	if car.has_meta("stolen") and _flat(car.global_position, places.garage) <= GETAWAY_REACH \
-			and view.get("van_next_prep", "") == "getaway_car":
-		Net.request_op({op = "heist_prep", heist = "van", prep = "getaway_car"})
+	if not (car.has_meta("stolen") and _flat(car.global_position, places.garage) <= GETAWAY_REACH):
+		return
+	for id: String in view.get("heist_next", {}):
+		if view.heist_next[id] == "getaway_car":
+			Net.request_op({op = "heist_prep", heist = id, prep = "getaway_car"})
 
 
 ## A townsperson close enough to deal with, or null.
@@ -954,7 +966,7 @@ func _show_sim_events() -> void:
 			"dealer_robbed":
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
 			"heist_done":
-				_emit({ev = "done", text = "%s: $%d. The alarm's going: get away." % [Heists.name_of(e.heist), e.take] if e.heist == "store"
+				_emit({ev = "done", text = "%s: $%d. The alarm's going: get away." % [Heists.name_of(e.heist), e.take] if e.heist in ["store", "jewels"]
 					else "%s done: $%d." % [Heists.name_of(e.heist), e.take]})
 			"cooked":
 				_emit({ev = "done", text = "The cook's done: %d %s at %d%% quality." % [e.units, Drugs.name_of(e.product), roundi(e.quality * 100)]})
@@ -1748,7 +1760,7 @@ func _save_and_quit() -> void:
 
 ## The tense cue: the police are after us, or a holdup or the van is under way.
 func _tense() -> bool:
-	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0)
+	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing()
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.

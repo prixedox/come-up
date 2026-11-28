@@ -13,9 +13,12 @@ const LIST := {
 		cooldown_days = 1, needs_gun = true, min_heat_free = 100},
 	"van": {name = "Armoured van", preps = ["van_route", "getaway_car"], take_min = 6000, take_max = 12000,
 		heat = 30, cooldown_days = 3, needs_gun = true, min_heat_free = 60},
+	"jewels": {name = "Jeweller smash and grab", preps = ["casing", "getaway_car"], take_min = 3000, take_max = 7000,
+		heat = 20, cooldown_days = 2, needs_gun = true, min_heat_free = 70},
 }
 const PREPS := {
 	"van_route": {name = "Learn the van's route", brief = "Follow the van from a distance through its stops without being seen."},
+	"casing": {name = "Case the jeweller", brief = "Hang around the jeweller's window a while, looking like a customer."},
 	"getaway_car": {name = "Getaway car", brief = "Steal a fast car and park it by the garage, unseen."},
 }
 

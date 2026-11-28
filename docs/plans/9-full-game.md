@@ -63,6 +63,11 @@ Done when: six heist types, each with planning, prep jobs and a finale, playable
 - 11.7 Bank: the big one, with several preps (getaway cars, drill, inside man), stealth or loud, a police siege.
 - 11.8 Heist crew: hire a driver, hacker and gunman with skills and cuts; in co-op, players take the roles.
 
+Progress 2026-11-28 (11.4): the jeweller's smash and grab on the main road across from the square:
+case it (30 s near the window, no gun out, no stars), a getaway car by the garage, then F at the window
+sets off the alarm and each F smashes one of six cases in 40 s; the take is the share emptied. Not yet:
+stealth, photos, a real interior.
+
 ### 12. More people, cars and weapons (content)
 Done when: the streets feel full and varied on the dev machine at LOW quality.
 - 12.1 People: 20+ MakeHuman models (age, size, clothes by neighbourhood), more townspeople with distance LOD,
