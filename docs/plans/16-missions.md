@@ -35,3 +35,8 @@ unlock rackets, heists and districts.
   anything. Save v15. The phone lists each met contact's mission with progress; a finished one calls with what's
   next. The bank ends the story with a summary, then free play. Not yet: Dorn (16.5), voiced or written scenes,
   contacts as people in the world.
+- 2026-11-28: 16.5 first pass. Dorn calls once Kovac's warehouse job is done. F at his yard in the docks (DORN mark)
+  hands out a crate worth $600-1500 for one of the three drops, due within three game hours; the phone says which
+  drop and by when. Delivered, it pays into the new "smuggling" racket and adds a little heat; late, it's lost; with
+  heat 60+, a quarter of drops are stopped and the crate seized. His chain: 1, 5, then 10 runs. Save v17. Not yet:
+  a boat or truck run, containers (13), police tailing a crate.

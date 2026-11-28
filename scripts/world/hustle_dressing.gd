@@ -26,6 +26,7 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.fronts.varga, "VARGA BAR")
 	mark(root, places.fronts.kings, "KINGS")
 	mark(root, places.city_hall, "CITY HALL")
+	mark(root, places.dorn, "DORN")
 	mark(root, places.dealer, "CAR DEALER")
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:

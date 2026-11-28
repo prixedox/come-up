@@ -44,6 +44,8 @@ var bank := Vector3.ZERO
 ## The rivals' fronts (Empire.RIVALS ids -> where), shaken down at gunpoint, and City Hall, where officials are bought.
 var fronts := {}
 var city_hall := Vector3.ZERO
+## Dorn's yard at the docks, where smuggled crates are picked up (milestone 16.5).
+var dorn := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].

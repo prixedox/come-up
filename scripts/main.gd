@@ -390,7 +390,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "fixer", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "bank", "fixer", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -409,6 +409,10 @@ func _spot() -> String:
 		return boss
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
+	if _flat(at, places.dorn) <= Places.REACH:
+		return "dorn"
+	if not view.get("contraband", {}).is_empty() and _flat(at, _crate_drop()) <= Places.REACH:
+		return "crate"
 	if view.get("package_due", -1) >= 0 and _flat(at, _drop()) <= Places.REACH:
 		return "drop"
 	for spot: String in ["dealer", "motel", "guns", "flat"]:
@@ -454,6 +458,10 @@ func act() -> void:
 				_say("Fixer: %s" % view.job_brief)
 			else:
 				Net.request_op({op = "take_job"})
+		"dorn":
+			Net.request_op({op = "contraband_pickup"})
+		"crate":
+			Net.request_op({op = "contraband_drop"})
 		"drop":
 			Net.request_op({op = "deliver"})
 		"dealer":
@@ -514,6 +522,8 @@ func _prompt() -> String:
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
 			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
+		"dorn": return "F  Take a crate" if view.get("contraband", {}).is_empty() else "Dorn's yard: the crate's on you (Tab: where)"
+		"crate": return "F  Hand over Dorn's crate"
 		"drop": return "F  Drop the package"
 		"dealer": return "F  Sell the re-VINned car on the lot"
 		"motel": return "F  %s" % ("Sleep" if view.has_motel_room else "Rent a room ($%d a night)" % config.motel_rent_per_day)
@@ -801,6 +811,11 @@ func _start_hack(car: Car) -> void:
 	_say("Hacking the lock: stay by the car.")
 
 
+## Where Dorn's crate on the way goes.
+func _crate_drop() -> Vector3:
+	return places.drops[view.contraband.to % places.drops.size()]
+
+
 ## Where the current package goes.
 func _drop() -> Vector3:
 	return places.drops[int(view.get("jobs_done", 0)) % places.drops.size()]
@@ -1062,6 +1077,12 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
 			"protection", "district_taken", "shaken_down", "betrayed", "rival_hit", "market", "police_operation":
 				_emit({ev = "done", text = boss_desk.news(e)})
+			"contraband_paid":
+				_emit({ev = "done", text = "Dorn's crate handed over: $%d." % e.value})
+			"contraband_seized":
+				_emit({ev = "done", text = "Plain clothes were waiting at the drop: the crate's gone and they've got your face. Heat up."})
+			"contraband_late":
+				_emit({ev = "done", text = "Dorn: the crate was due and it never came. That's on you."})
 			"story_done":
 				var next: String = " Next: %s (Tab)." % e.next if e.next != "" else " That's all I've got. For now."
 				_emit({ev = "done", text = "%s: \"%s\" done. $%d.%s" % [Story.name_of(e.contact), e.title, e.pay, next]})
@@ -1365,7 +1386,7 @@ func _sim_view() -> Dictionary:
 			var t: Dictionary = s.territory[d]
 			out[d] = {crew = t.crew, rival = t.rival, lieutenant_name = sim.crew_member(t.lieutenant).get("name", "") if t.lieutenant >= 0 else ""}
 			return out, {}),
-		officials = s.officials.duplicate(),
+		officials = s.officials.duplicate(), contraband = s.contraband.duplicate(),
 		rival_anger = s.rivals.keys().reduce(func(out: Dictionary, r: String) -> Dictionary:
 			out[r] = s.rivals[r].anger
 			return out, {}),
@@ -1699,6 +1720,9 @@ func phone_jobs() -> Array[String]:
 		jobs.append("Fixer: %s. %s" % [view.job_title, view.job_brief])
 	else:
 		jobs.append("Fixer: has work for you (F at the fixer).")
+	var crate: Dictionary = view.get("contraband", {})
+	if not crate.is_empty():
+		jobs.append("Dorn: crate for drop %d by %s." % [crate.to % places.drops.size() + 1, _clock(crate.due)])
 	for m: Dictionary in view.get("story", []):
 		var count: String = " (%d/%d)" % [m.progress, m.count] if m.count > 1 else ""
 		jobs.append("%s: %s%s. %s" % [m.contact, m.title, count, m.brief])

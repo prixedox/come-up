@@ -54,6 +54,7 @@ func advance(minutes: int) -> void:
 			state.job_active = false
 			state.package_due = -1
 			events.append({ev = "job_failed", title = current_job().title})
+		_contraband_clock()
 		for person in state.crew:
 			_work(person)
 		if not state.cook.is_empty() and state.minute >= state.cook.ready_at:
@@ -420,6 +421,41 @@ func deliver() -> String:
 	return ""
 
 
+## --- Smuggling (milestone 16.5): Dorn's crates from the docks to a drop against the clock ---
+
+func contraband_pickup() -> String:
+	if not story_met("dorn"):
+		return "Nobody at the docks knows you yet."
+	if not state.contraband.is_empty():
+		return "You've a crate already: drop %d by %02d:%02d." % [state.contraband.to + 1,
+			state.contraband.due / 60 % 24, state.contraband.due % 60]
+	state.contraband = {to = _roll(0, config.contraband_drops - 1), due = state.minute + config.contraband_minutes,
+		value = _roll(config.contraband_min, config.contraband_max)}
+	return ""
+
+
+## The crate handed over at its drop (Main checks the player is at it).
+func contraband_drop() -> String:
+	if state.contraband.is_empty():
+		return "No crate to drop."
+	var crate: Dictionary = state.contraband
+	state.contraband = {}
+	if state.heat >= config.contraband_stop_heat and _roll(1, 100) <= config.contraband_stop_percent:
+		_add_heat(config.heat_busted)
+		events.append({ev = "contraband_seized"})
+		return ""
+	_earn("smuggling", crate.value)
+	_add_heat(config.contraband_heat)
+	events.append({ev = "contraband_paid", value = crate.value})
+	return ""
+
+
+func _contraband_clock() -> void:
+	if not state.contraband.is_empty() and state.minute > state.contraband.due:
+		state.contraband = {}
+		events.append({ev = "contraband_late"})
+
+
 ## --- Story (milestone 16) ---------------------------------------------------------------
 
 ## Whether contact `id` has met the crew: what they call about is in reach. Once they've counted
@@ -430,6 +466,8 @@ func story_met(id: String) -> bool:
 	match Story.CONTACTS[id].met:
 		"has_flat":
 			return state.has_flat
+		"docks":
+			return state.story.get("kovac", {index = 0}).index > Story.KOVAC_SHIPMENT
 		"armed":
 			return state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan")
 	push_error("HustlerSim.story_met: contact %s has an unknown condition %s" % [id, Story.CONTACTS[id].met])

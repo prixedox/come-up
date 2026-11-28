@@ -124,6 +124,16 @@ var max_crew_slots := 3
 ## the take, and adds up to heist_bonus_percent to it (by drive and nerve: a sharp driver gets more
 ## of it away) and takes heist_heat_off_percent of its heat with steady nerve.
 var heist_cut_percent := 10
+## Smuggling (16.5): a crate from Dorn's yard pays contraband_min..max at one of contraband_drops drops
+## within contraband_minutes; with heat at contraband_stop_heat or more, contraband_stop_percent of runs are
+## stopped and seized.
+var contraband_drops := 3
+var contraband_minutes := 180
+var contraband_min := 600
+var contraband_max := 1500
+var contraband_heat := 4
+var contraband_stop_heat := 60
+var contraband_stop_percent := 25
 var heist_bonus_percent := 25
 var heist_heat_off_percent := 20
 ## The gun dealer's prices (dirty cash) by WeaponSpecs id, in the order he shows them, and a box

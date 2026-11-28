@@ -71,3 +71,52 @@ func test_the_bank_ends_the_story() -> void:
 		sim.prep_done("bank", prep)
 	assert_eq(HustlerOps.apply(sim, {op = "heist_finish", heist = "bank", clean = 1.0}, {}), "")
 	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "story_end"))
+
+
+func test_dorn_calls_after_the_warehouse_job_and_his_crates_pay_on_time() -> void:
+	var sim := _sim()
+	assert_ne(sim.contraband_pickup(), "", "a stranger at the docks gets nothing")
+	sim.state.story = {kovac = {index = Story.KOVAC_SHIPMENT + 1, progress = 0}}
+	assert_eq(sim.story_mission("dorn").title, "First crate")
+	assert_eq(HustlerOps.apply(sim, {op = "contraband_pickup"}, {}), "")
+	var crate: Dictionary = sim.state.contraband
+	assert_between(crate.value, sim.config.contraband_min, sim.config.contraband_max)
+	assert_between(crate.to, 0, sim.config.contraband_drops - 1)
+	assert_ne(sim.contraband_pickup(), "", "one crate at a time")
+	var cash := sim.state.dirty_cash
+	assert_eq(HustlerOps.apply(sim, {op = "contraband_drop"}, {}), "")
+	assert_eq(sim.state.dirty_cash - cash, crate.value + Story.CONTACTS.dorn.missions[0].pay)
+	assert_eq(sim.state.earned.get("smuggling", 0), crate.value)
+	assert_eq(sim.story_mission("dorn").title, "Regular")
+	assert_ne(sim.contraband_drop(), "", "nothing left to drop")
+
+
+func test_a_late_crate_is_lost_and_a_hot_one_can_be_seized() -> void:
+	var sim := _sim()
+	sim.state.story = {dorn = {index = 0, progress = 0}}
+	sim.contraband_pickup()
+	sim.advance(sim.config.contraband_minutes + 1)
+	assert_eq(sim.state.contraband, {})
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "contraband_late"))
+	sim.contraband_pickup()
+	sim.state.heat = sim.config.contraband_stop_heat
+	sim.config.contraband_stop_percent = 100
+	var cash := sim.state.dirty_cash
+	assert_eq(sim.contraband_drop(), "")
+	assert_eq(sim.state.dirty_cash, cash, "seized, unpaid")
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "contraband_seized"))
+
+
+func test_a_crate_on_the_way_survives_a_save_and_an_old_save_has_none() -> void:
+	var sim := _sim()
+	sim.state.contraband = {to = 1, due = 900, value = 700}
+	var copy := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
+	assert_eq(copy.contraband, {to = 1, due = 900, value = 700})
+	var old := sim.state.to_dict()
+	old.version = 16
+	old.erase("contraband")
+	assert_eq(HustlerState.from_dict(old).contraband, {})
+	var bad := sim.state.to_dict()
+	bad.contraband = {to = "far"}
+	assert_null(HustlerState.from_dict(bad))
+	assert_push_error("contraband")

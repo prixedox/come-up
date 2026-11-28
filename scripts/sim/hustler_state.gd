@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 16
+const VERSION := 17
 
 var version := VERSION
 var minute := 0
@@ -37,6 +37,8 @@ var territory := Empire.fresh_territory()
 var rivals := {varga = {anger = 0, truce_until = -1}, kings = {anger = 0, truce_until = -1}}
 var officials := {}
 var market := {}
+## Dorn's crate on its way: {to: drop index, due: minute, value: $}, or {}.
+var contraband := {}
 
 var debt_balance := 0
 var debt_paid_this_week := 0
@@ -122,7 +124,7 @@ func to_dict() -> Dictionary:
 		weapons = weapons.duplicate(), has_flat = has_flat, plants = plants.duplicate(true), cook = cook.duplicate(),
 		stock = stock.duplicate(true), cooks_done = cooks_done, heists = heists.duplicate(true),
 		story = story.duplicate(true), territory = territory.duplicate(true), rivals = rivals.duplicate(true),
-		officials = officials.duplicate(), market = market.duplicate(true),
+		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
 	}
 
 
@@ -168,6 +170,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		# Versions 1-15 had no Boss layer: the city starts as the rivals hold it.
 		var fresh := HustlerState.new()
 		d.merge({territory = fresh.territory, rivals = fresh.rivals, officials = {}, market = {}})
+	if int(version) <= 16:
+		# Versions 1-16 had no smuggling.
+		d.merge({contraband = {}})
 	if int(version) <= 12:
 		# Versions 1-12 had no dealing skill: everyone starts average at it.
 		for key: String in ["crew", "candidates"]:
@@ -245,7 +250,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field earned is %s, expected a dictionary" % str(d.get("earned")))
 		return null
 	for racket: Variant in d.earned:
-		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists", "territory"] and (d.earned[racket] is float or d.earned[racket] is int)):
+		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists", "territory", "smuggling"] and (d.earned[racket] is float or d.earned[racket] is int)):
 			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
 			return null
 		s.earned[racket] = int(d.earned[racket])
@@ -286,6 +291,12 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		s.heists[String(id)] = {preps = (h.preps as Array).map(func(p: Variant) -> String: return String(p)), ready_day = int(h.ready_day)}
 	if not _read_empire(d, s):
 		return null
+	var crate: Variant = d.get("contraband")
+	if not (crate is Dictionary and (crate.is_empty() or (_numbers(crate, ["to", "due", "value"]) and crate.to >= 0))):
+		push_error("HustlerState: save field contraband is %s, expected {} or {to, due, value}" % str(crate))
+		return null
+	if not crate.is_empty():
+		s.contraband = {to = int(crate.to), due = int(crate.due), value = int(crate.value)}
 	if not d.get("story") is Dictionary:
 		push_error("HustlerState: save field story is %s, expected a dictionary" % str(d.get("story")))
 		return null

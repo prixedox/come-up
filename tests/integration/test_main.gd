@@ -906,3 +906,20 @@ func test_the_rivals_guard_their_fronts_and_come_back_later() -> void:
 	m.front_guards._physics_process(FrontGuards.RETURN_S + 1.0)
 	m.front_guards._physics_process(0.1)
 	assert_false(m.front_guards.clear("varga"), "new men at the door once the player is long gone")
+
+
+func test_dorn_hands_out_a_crate_at_the_docks_and_it_is_handed_over_at_its_drop() -> void:
+	main.sim.state.story = {dorn = {index = 0, progress = 0}}
+	main.player.global_position = main.places.dorn
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main._spot(), "dorn")
+	assert_string_contains(main._prompt(), "Take a crate")
+	main.host_op({op = "contraband_pickup"}, 1)
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Dorn: crate for drop")))
+	main.player.global_position = main._crate_drop()
+	assert_eq(main._spot(), "crate")
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "contraband_drop"}, 1)
+	assert_gt(main.sim.state.dirty_cash, cash)
+	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("crate handed over")))

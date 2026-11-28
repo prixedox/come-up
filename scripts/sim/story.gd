@@ -5,8 +5,10 @@ extends RefCounted
 ## makes anyway: `op` (a HustlerOps name) whose fields match `when`, `count` times (for sell_drug, units
 ## sold count). Done, it pays `pay` and the next one comes up. A mission with `heist` unlocks that heist:
 ## until the chain reaches it, the heist is shut (HustlerSim.heist_blocker).
-##   met: "has_flat" or "armed" (HustlerSim.story_met)
+##   met: "has_flat", "armed" or "docks" (Kovac's warehouse job done) (HustlerSim.story_met)
 
+## Kovac's mission index of the warehouse job: once past it, Dorn calls.
+const KOVAC_SHIPMENT := 2
 ## The contact whose last mission ends the story (the bank).
 const FINALE := "kovac"
 
@@ -24,6 +26,14 @@ const CONTACTS := {
 			brief = "You've cooked enough to try neon. It's what the clubs downtown want."},
 		{title = "Uptown", op = "sell_drug", when = {district = "downtown"}, count = 20, pay = 2000,
 			brief = "Sell twenty units downtown. They pay more there, and they watch more."},
+	]},
+	"dorn": {name = "Dorn", met = "docks", missions = [
+		{title = "First crate", op = "contraband_drop", pay = 500,
+			brief = "Take a crate from my yard at the docks (F there) to the drop it's marked for. Don't stop to look."},
+		{title = "Regular", op = "contraband_drop", count = 5, pay = 1500,
+			brief = "Five more runs. Same yard, different drops. The clock's on the crate."},
+		{title = "Trusted", op = "contraband_drop", count = 10, pay = 4000,
+			brief = "Ten runs. After that you're family, and family gets the good crates."},
 	]},
 	"kovac": {name = "Kovac", met = "armed", missions = [
 		{title = "Show me", op = "heist_finish", when = {heist = "store"}, heist = "store", pay = 300,
