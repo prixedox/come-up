@@ -10,8 +10,10 @@ const REACH := 4.0
 const GARAGE_CARS := 2
 ## The kinds parked on the street, and how often each parks where nobody is better or worse off:
 ## mostly cheap cars, a few worth working up to. Neighbourhoods weight them their own way.
-const STREET_KINDS: Array[StringName] = [&"beater", &"estate", &"sedan", &"van", &"suv", &"coupe"]
-const MIXED: Array[float] = [3, 3, 2, 2, 1, 1]
+const STREET_KINDS: Array[StringName] = [&"beater", &"estate", &"sedan", &"van", &"suv", &"coupe", &"hatch",
+	&"pickup", &"exec", &"sports"]
+## The greybox keeps its first six kinds, so its tests stay as they were.
+const MIXED: Array[float] = [3, 3, 2, 2, 1, 1, 0, 0, 0, 0]
 
 var spawn := Vector3.ZERO
 ## The garage door's mark; the floor a car stands on to be worked "in the garage".

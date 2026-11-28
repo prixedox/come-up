@@ -71,7 +71,11 @@ func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
 		var total := 0.0
 		for w in mix:
 			total += w
-		return (mix[4] + mix[5]) / total
+		var rich := 0.0
+		for k in mix.size():
+			if HustlerOps.CAR_TIERS[Places.STREET_KINDS[k]] == HustlerConfig.CarTier.PREMIUM:
+				rich += mix[k]
+		return rich / total
 	var avenue := -1
 	var flats := -1
 	for i in p.slots.size():
@@ -103,3 +107,12 @@ func test_traffic_can_reach_every_lane_and_passes_the_parked_cars() -> void:
 	for pair: Vector2 in [Vector2(District.MAIN_LANE, District.MAIN_PARKING), Vector2(District.AVENUE_LANE, District.AVENUE_PARKING),
 			Vector2(District.SIDE_LANE, District.SIDE_PARKING)]:
 		assert_gte(pair.y - pair.x, widest + TrafficDriver.PARKED_CLEARANCE, "lane %.2f, parking %.2f" % [pair.x, pair.y])
+
+
+func test_every_street_kind_is_a_registered_car_with_a_tier_and_a_weight_in_each_mix() -> void:
+	assert_true(CityCars.register_all())
+	for kind in Places.STREET_KINDS:
+		assert_false(CarSpecs.get_spec(kind).is_empty(), kind)
+		assert_true(HustlerOps.CAR_TIERS.has(kind), kind)
+	for mix: Array[float] in [District.MAIN_MIX, District.FLATS_MIX, District.RICH_MIX, Places.MIXED]:
+		assert_eq(mix.size(), Places.STREET_KINDS.size())

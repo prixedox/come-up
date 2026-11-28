@@ -60,6 +60,39 @@ const CHANGES := {
 		style = {rear_doors = false, grille = &"badge", rear_wiper = false, tail = Vector2(0.45, 0.08),
 			rim = Color("d8dadc"), hub = Color("b02020"), holes = 5},
 	},
+	# Small modern city hatchback: everyone's first new car.
+	&"hatch": {
+		name = "Hatch", mass = 1100.0, top_speed = 44.0, engine_force = 4300.0,
+		body = Vector3(1.72, 0.8, 4.05), cabin = Vector3(1.56, 0.64, 2.2), cabin_offset = 0.15,
+		wheelbase = 2.55, track = 1.48,
+		shape = {nose_drop = 0.34, nose_len = 0.7, tail_drop = 0.05, tail_len = 0.1, screen = 0.9, rear_screen = 0.35},
+		style = {grille = &"badge", rim = Color("9a9c9e"), hub = Color("4a4a4a"), holes = 4},
+	},
+	# Double-cab pickup with an open bed.
+	&"pickup": {
+		name = "Pickup", mass = 2100.0, top_speed = 46.0, engine_force = 8000.0,
+		body = Vector3(1.92, 0.95, 5.2), cabin = Vector3(1.76, 0.7, 2.3), cabin_offset = 0.9,
+		wheelbase = 3.1, track = 1.64,
+		shape = {nose_drop = 0.22, nose_len = 1.1, tail_drop = 0.0, tail_len = 0.0, screen = 0.7, rear_screen = 0.05},
+		style = {grille = &"bars", rear_wiper = false, rim = Color("3a3a3a"), hub = Color("b0b2b4"), holes = 6},
+	},
+	# Long executive saloon: tinted, quiet, expensive.
+	&"exec": {
+		name = "Executive", mass = 1950.0, top_speed = 60.0, engine_force = 9500.0, drive = &"rear",
+		body = Vector3(1.92, 0.8, 5.1), cabin = Vector3(1.7, 0.6, 2.7), cabin_offset = 0.0,
+		wheelbase = 3.1, track = 1.62,
+		shape = {nose_drop = 0.3, nose_len = 1.15, tail_drop = 0.22, tail_len = 0.8, screen = 0.9, rear_screen = 0.7},
+		style = {grille = &"bars", rear_wiper = false, tail = Vector2(0.5, 0.08), rim = Color("d0d2d4"), hub = Color("d0d2d4"), holes = 5},
+	},
+	# Mid-engined supercar: the most money on four wheels in the district.
+	&"sports": {
+		name = "Supercar", mass = 1400.0, top_speed = 78.0, engine_force = 12500.0, drive = &"rear",
+		body = Vector3(1.98, 0.58, 4.45), cabin = Vector3(1.5, 0.46, 1.7), cabin_offset = -0.1,
+		wheelbase = 2.7, track = 1.7,
+		shape = {nose_drop = 0.45, nose_len = 1.2, tail_drop = 0.3, tail_len = 0.9, screen = 1.1, rear_screen = 1.0},
+		style = {rear_doors = false, grille = &"badge", rear_wiper = false, tail = Vector2(0.55, 0.06),
+			rim = Color("1e1e20"), hub = Color("e0b020"), holes = 5},
+	},
 }
 
 
