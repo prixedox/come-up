@@ -236,6 +236,7 @@ func _ready() -> void:
 	arsenal = Arsenal.new()
 	player.add_child(arsenal)
 	arsenal.setup(player, camera, crime_log)
+	arsenal.fired.connect(_on_fired)
 	player.died.connect(_on_died)
 	if not use_greybox:
 		var layout := District.layout()
@@ -792,6 +793,34 @@ static func _crowd(xz: Vector2) -> float:
 	return Districts.LIST[District.district_at(Vector3(xz.x, 0, xz.y))].crowd
 
 
+## A shot fired here, for the other players to see and hear (9.5). Only what it looked like travels:
+## each player's townspeople, guards and police are their own, so the hit stays on the shooter's machine.
+func _on_fired(weapon: StringName, result: Dictionary) -> void:
+	if Net.role == Net.Role.OFFLINE or not result.has("point"):
+		return
+	Net.request_op({op = "shot", weapon = String(weapon), from = player.chest(), to = result.point})
+
+
+## Host: draws a guest's shot here and passes it to every other guest.
+func _relay_shot(op: Dictionary, peer: int) -> void:
+	if not (op.get("from") is Vector3 and op.get("to") is Vector3 and op.get("weapon") is String
+			and StringName(op.weapon) in WeaponSpecs.order() and (op.from as Vector3).is_finite() and (op.to as Vector3).is_finite()):
+		push_warning("Main: a malformed shot from peer %d: %s" % [peer, op])
+		return
+	var event := {ev = "shot", peer = peer, weapon = op.weapon, from = op.from, to = op.to}
+	if peer != 1:
+		_draw_shot(event)
+	Net.broadcast(event)
+
+
+func _draw_shot(event: Dictionary) -> void:
+	var from: Vector3 = event.from
+	var to: Vector3 = event.to
+	ImpactFx.muzzle(self, from, to - from)
+	Sfx.at(StringName("shot_%s" % WeaponSpecs.sound_id(StringName(event.weapon))), from)
+	WeaponMeshes.tracer(self, from, to, Arsenal.TRACER_S)
+
+
 ## Whether E here goes through a room's door (in or out) rather than to a car.
 func _at_a_room_door() -> bool:
 	var at := player.global_position
@@ -924,6 +953,9 @@ func witnessed(car: Car) -> bool:
 
 ## Host: a player (peer 1 is the host) asks for a change.
 func host_op(op: Dictionary, peer: int) -> void:
+	if op.get("op") == "shot":
+		_relay_shot(op, peer)
+		return
 	var car_name: Variant = op.get("car", "")
 	var car: Car = _find_car(car_name) if car_name is String else null
 	var target := {}
@@ -1534,6 +1566,9 @@ func load_snapshot(world: Dictionary) -> void:
 ## A change the host made (or a message only for us).
 func apply_event(event: Dictionary) -> void:
 	match event.ev:
+		"shot":
+			if event.peer != multiplayer.get_unique_id():
+				_draw_shot(event)
 		"spawn":
 			_spawn_car(event)
 		"stolen":

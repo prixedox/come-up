@@ -1111,3 +1111,14 @@ func test_a_vest_from_the_gun_dealer_soaks_up_fire() -> void:
 	assert_gt(main.player.health.hp, hp - 20.0, "the vest took some of it")
 	main.sim.state.dirty_cash = 0
 	assert_ne(HustlerOps.apply(main.sim, {op = "buy_armour"}, {}), "", "no money, no vest")
+
+
+func test_a_guests_shot_is_drawn_on_the_host_and_a_bad_one_is_dropped() -> void:
+	var before := main.get_child_count()
+	main.host_op({op = "shot", weapon = "pistol", from = main.player.chest(), to = main.player.chest() + Vector3(10, 0, 0)}, 2)
+	assert_gt(main.get_child_count(), before, "tracer and flash for the guest's shot")
+	before = main.get_child_count()
+	main.host_op({op = "shot", weapon = "pistol", from = "here", to = Vector3.ZERO}, 2)
+	assert_eq(main.get_child_count(), before, "nothing drawn for a malformed shot")
+	main.host_op({op = "shot", weapon = "pistol", from = main.player.chest(), to = Vector3.ZERO}, 1)
+	assert_eq(main.get_child_count(), before, "the host's own shot is already on screen")
