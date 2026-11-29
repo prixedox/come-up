@@ -205,3 +205,17 @@ func test_each_district_wants_its_own_product() -> void:
 		sim.sell_drug("chalk", 10, district)
 		takes[district] = sim.state.dirty_cash - cash
 	assert_eq(takes.docks, roundi(Drugs.unit_price("chalk", 1.0) * 10 * Districts.price_mult("docks", "chalk")))
+
+
+func test_halo_needs_eight_cooks_and_pays_most() -> void:
+	var sim := _sim(100000)
+	sim.rent_flat()
+	assert_ne(sim.start_cook("halo", 1.0), "", "halo takes practice")
+	for i in Drugs.PRODUCTS.halo.unlock_cooks:
+		assert_eq(sim.start_cook("chalk", 0.5), "")
+		sim.advance(Drugs.PRODUCTS.chalk.cook_minutes)
+	assert_eq(sim.start_cook("halo", 1.0), "")
+	sim.advance(Drugs.PRODUCTS.halo.cook_minutes)
+	assert_eq(sim.state.stock.halo.units, Drugs.PRODUCTS.halo.units)
+	for product: String in Drugs.PRODUCTS:
+		assert_lte(Drugs.PRODUCTS[product].price, Drugs.PRODUCTS.halo.price, product)

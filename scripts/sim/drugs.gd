@@ -1,7 +1,7 @@
 class_name Drugs
 extends RefCounted
-## The drug racket's products, as data. All fictional: Moss is grown in the flat, Chalk and Neon
-## are cooked at the bench there. Each sells unit by unit to townspeople at `price` × (0.5 +
+## The drug racket's products, as data. All fictional: Moss is grown in the flat, Chalk, Neon and
+## Halo are cooked at the bench there. Each sells unit by unit to townspeople at `price` × (0.5 +
 ## quality), and every deal brings `heat`.
 ##   grown: from plants (HustlerConfig.grow_*), else cooked from `ingredients` ($) in `cook_minutes`
 ##   units: what one plant or one cook yields at full quality
@@ -13,6 +13,9 @@ const PRODUCTS := {
 		cook_minutes = 10 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 0},
 	"neon": {name = "Neon", grown = false, units = 20, price = 130, heat = 3, ingredients = 900,
 		cook_minutes = 15 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 3},
+	# The top shelf: dear to cook, slow, hot to sell, and only after a lot of practice.
+	"halo": {name = "Halo", grown = false, units = 15, price = 260, heat = 5, ingredients = 2200,
+		cook_minutes = 20 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 8},
 }
 
 

@@ -7,14 +7,14 @@ extends RefCounted
 ##   undercover: share of the undercover chance
 ##   crowd: how busy its pavements are, 0..1 of the townspeople pool (Main._crowd)
 ##   demand: product -> share of its price there (missing: 1.0): the clubs want neon, the docks' workers
-##     chalk, the suburbs' kids moss
+##     chalk, the suburbs' kids moss and their parents halo
 
 const LIST := {
 	"old_town": {name = "Old Town", price = 1.0, heat = 1.0, undercover = 1.0, crowd = 0.8, demand = {}},
 	"downtown": {name = "Downtown", price = 1.4, heat = 1.5, undercover = 1.5, crowd = 1.0, demand = {neon = 1.3, moss = 0.8}},
-	"docks": {name = "The Docks", price = 0.85, heat = 0.6, undercover = 0.5, crowd = 0.3, demand = {chalk = 1.3, neon = 0.6}},
+	"docks": {name = "The Docks", price = 0.85, heat = 0.6, undercover = 0.5, crowd = 0.3, demand = {chalk = 1.3, neon = 0.6, halo = 0.5}},
 	# Quiet streets with money in them: good prices, and the neighbours call everything in.
-	"suburbs": {name = "Suburbs", price = 1.2, heat = 1.3, undercover = 0.8, crowd = 0.4, demand = {moss = 1.3, chalk = 0.7}},
+	"suburbs": {name = "Suburbs", price = 1.2, heat = 1.3, undercover = 0.8, crowd = 0.4, demand = {moss = 1.3, chalk = 0.7, halo = 1.2}},
 }
 
 

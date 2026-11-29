@@ -44,7 +44,7 @@ func test_a_counted_mission_counts_units_and_only_the_right_district() -> void:
 	for i in 4:
 		HustlerOps.apply(sim, {op = "sell_drug", product = "chalk", units = 5, district = "downtown"}, {})
 	assert_eq(sim.state.story.ruth.index, 6, "twenty units downtown")
-	assert_true(sim.story_mission("ruth").is_empty(), "the end of her chain")
+	assert_eq(sim.story_mission("ruth").title, "Halo", "then her last: the top shelf")
 
 
 func test_story_survives_a_save_and_an_old_save_starts_it_fresh() -> void:

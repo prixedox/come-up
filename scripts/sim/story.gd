@@ -26,6 +26,8 @@ const CONTACTS := {
 			brief = "You've cooked enough to try neon. It's what the clubs downtown want."},
 		{title = "Uptown", op = "sell_drug", when = {district = "downtown"}, count = 20, pay = 2000,
 			brief = "Sell twenty units downtown. They pay more there, and they watch more."},
+		{title = "Halo", op = "cook", when = {product = "halo"}, pay = 3000,
+			brief = "Eight cooks in, you're ready for halo. It costs a fortune to make and the suburbs pay one for it."},
 	]},
 	"dorn": {name = "Dorn", met = "docks", missions = [
 		{title = "First crate", op = "contraband_drop", pay = 500,
