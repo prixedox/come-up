@@ -72,6 +72,7 @@ func _physics_process(delta: float) -> void:
 		if crack_s <= 0.0:
 			crack_s = -1.0
 			Net.request_op({op = "heist_finish", heist = "van", clean = WRECK_CLEAN if v.is_wrecked() else 1.0})
+			Sfx.at(CrimeSounds.ALARM, main.player.global_position)
 			if main.wanted != null:
 				main.wanted.report(Wanted.Crime.ASSAULT_OFFICER)
 

@@ -49,6 +49,7 @@ func act() -> void:
 	grab_s = GRAB_S
 	smashed = 0
 	_since_smash = SMASH_S
+	Sfx.at(CrimeSounds.ALARM, main.player.global_position)
 	if main.wanted != null:
 		main.wanted.report(Wanted.Crime.ASSAULT)
 	main._say("The alarm's screaming. Smash the cases (F, F, F): %d s till the police." % roundi(GRAB_S))

@@ -77,6 +77,8 @@ func _physics_process(delta: float) -> void:
 	if loading():
 		clock_s -= delta
 		_since_load += delta
+		if clock_s <= 0.0:
+			Sfx.at(CrimeSounds.ALARM, main.player.global_position)
 		if clock_s <= 0.0 and main.wanted != null:
 			main.wanted.report(Wanted.Crime.ASSAULT)
 		if not at_bay() or clock_s <= 0.0:

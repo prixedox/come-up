@@ -49,6 +49,7 @@ func act() -> void:
 	if drilling():
 		return
 	vault_s = VAULT_S
+	Sfx.at(CrimeSounds.ALARM, main.player.global_position)
 	if main.wanted != null:
 		# Two stars: the most the engine's police have.
 		main.wanted.report(Wanted.Crime.ASSAULT_OFFICER)

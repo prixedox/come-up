@@ -185,6 +185,7 @@ func _ready() -> void:
 	AudioBuses.ensure()
 	# The engine's sounds synthesise on a worker while the world builds; nothing plays before the wait.
 	WorkSounds.register()
+	CrimeSounds.register()
 	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
 	var score := WorkerThreadPool.add_task(SoundBank.warm_music)
 	_add_environment()
@@ -1187,7 +1188,7 @@ func _show_sim_events() -> void:
 						_emit({ev = "removed", car = String(car.name)})
 						if slot >= 0:
 							_emit(_new_car(slot))
-				_emit({ev = "done", text = "POLICE RAID! They took %d stolen car(s), $%d of parts and %d units of product. The garage is sealed until day %d." % [
+				_emit({ev = "done", cue = "sting_caught", text = "POLICE RAID! They took %d stolen car(s), $%d of parts and %d units of product. The garage is sealed until day %d." % [
 					e.car_ids.size(), e.parts, e.product, e.until / HustlerConfig.MINUTES_PER_DAY + 1]})
 			"revinned":
 				var car := _car_of_sim(e.id)
@@ -1206,20 +1207,22 @@ func _show_sim_events() -> void:
 			"laundered":
 				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
 			"dealer_robbed":
-				_emit({ev = "done", text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
-			"protection", "district_taken", "shaken_down", "betrayed", "rival_hit", "market", "police_operation":
+				_emit({ev = "done", cue = CrimeSounds.THREAT, text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
+			"protection", "district_taken", "market", "police_operation":
 				_emit({ev = "done", text = boss_desk.news(e)})
+			"shaken_down", "betrayed", "rival_hit":
+				_emit({ev = "done", cue = CrimeSounds.THREAT, text = boss_desk.news(e)})
 			"raid_coming":
-				_emit({ev = "done", text = "Word is %s are sending men to your %s. Be there before %s, or they take what they find." % [
+				_emit({ev = "done", cue = CrimeSounds.THREAT, text = "Word is %s are sending men to your %s. Be there before %s, or they take what they find." % [
 					Empire.RIVALS[e.rival].name, e.target, _clock(e.due)]})
 			"raid_beaten":
-				_emit({ev = "done", text = "The raid's broken: $%d off them, and %s think twice now." % [e.take, Empire.RIVALS[e.rival].name]})
+				_emit({ev = "done", cue = "sting_won", text = "The raid's broken: $%d off them, and %s think twice now." % [e.take, Empire.RIVALS[e.rival].name]})
 			"burglar_seen":
 				_emit({ev = "done", text = "A light went on next door: someone's calling it in. Go."})
 			"contraband_paid":
 				_emit({ev = "done", text = "Dorn's crate handed over: $%d." % e.value})
 			"contraband_seized":
-				_emit({ev = "done", text = "Plain clothes were waiting at the drop: the crate's gone and they've got your face. Heat up."})
+				_emit({ev = "done", cue = "sting_caught", text = "Plain clothes were waiting at the drop: the crate's gone and they've got your face. Heat up."})
 			"contraband_late":
 				_emit({ev = "done", text = "Dorn: the crate was due and it never came. That's on you."})
 			"story_done":
@@ -1702,6 +1705,8 @@ func apply_event(event: Dictionary) -> void:
 				_say("Someone called it in: police on the way. Lose them.")
 		"done":
 			_say(event.text)
+			if event.has("cue"):
+				Sfx.ui(StringName(event.cue))
 
 
 ## Guest: where the host's traffic is now. The velocity is kept on the frozen copy so a car going

@@ -82,6 +82,7 @@ func _drill(delta: float) -> void:
 	if not loud and (main.arsenal.aiming or (main.wanted != null and main.wanted.stars > 0)):
 		loud = true
 		main._say("Staff saw you. Finish fast: the count's being hidden.")
+		Sfx.at(CrimeSounds.ALARM, main.player.global_position)
 		if main.wanted != null:
 			main.wanted.report(Wanted.Crime.ASSAULT)
 	drill_s -= delta
