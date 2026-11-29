@@ -93,6 +93,41 @@ const CHANGES := {
 		style = {rear_doors = false, grille = &"badge", rear_wiper = false, tail = Vector2(0.55, 0.06),
 			rim = Color("1e1e20"), hub = Color("e0b020"), holes = 5},
 	},
+	# Seventies muscle car: long bonnet, short boot, all engine and no brakes.
+	&"muscle": {
+		name = "Muscle", mass = 1650.0, top_speed = 62.0, engine_force = 10500.0, drive = &"rear",
+		body = Vector3(1.9, 0.72, 5.0), cabin = Vector3(1.58, 0.56, 2.0), cabin_offset = -0.35,
+		wheelbase = 2.9, track = 1.58,
+		shape = {nose_drop = 0.18, nose_len = 1.5, tail_drop = 0.15, tail_len = 0.7, screen = 0.75, rear_screen = 0.8},
+		style = {rear_doors = false, grille = &"bars", head = &"rect", bumper = &"black", rear_wiper = false,
+			tail = Vector2(0.5, 0.1), rim = Color("c8cacc"), hub = Color("2a2a2a"), holes = 5},
+	},
+	# People carrier: a tall box on a hatch's wheels, sliding doors, the school run.
+	&"minivan": {
+		name = "Minivan", mass = 1750.0, top_speed = 42.0, engine_force = 5200.0,
+		body = Vector3(1.86, 1.05, 4.75), cabin = Vector3(1.74, 0.72, 3.4), cabin_offset = 0.2,
+		wheelbase = 2.95, track = 1.6,
+		shape = {nose_drop = 0.4, nose_len = 0.75, tail_drop = 0.03, tail_len = 0.08, screen = 1.0, rear_screen = 0.15},
+		style = {grille = &"badge", rim = Color("8e9092"), hub = Color("4a4a4a"), holes = 5},
+	},
+	# Small two-seat roadster, the top always down in the brochure.
+	&"roadster": {
+		name = "Roadster", mass = 1150.0, top_speed = 66.0, engine_force = 8200.0, drive = &"rear",
+		body = Vector3(1.76, 0.6, 3.95), cabin = Vector3(1.4, 0.38, 1.4), cabin_offset = -0.35,
+		wheelbase = 2.4, track = 1.5,
+		shape = {nose_drop = 0.42, nose_len = 1.05, tail_drop = 0.22, tail_len = 0.55, screen = 1.2, rear_screen = 1.0},
+		style = {rear_doors = false, grille = &"badge", rear_wiper = false, tail = Vector2(0.4, 0.07),
+			rim = Color("b8babc"), hub = Color("1e1e20"), holes = 5},
+	},
+	# Box truck: a cab and a tall cargo box, the docks' and the shops' delivery.
+	&"box_truck": {
+		name = "Box truck", mass = 2500.0, top_speed = 32.0, engine_force = 7500.0,
+		body = Vector3(1.98, 1.6, 6.4), cabin = Vector3(1.9, 0.8, 4.6), cabin_offset = 0.75,
+		wheelbase = 3.8, track = 1.7,
+		shape = {nose_drop = 0.45, nose_len = 0.45, tail_drop = 0.0, tail_len = 0.0, screen = 0.55, rear_screen = 0.0},
+		style = {rear_doors = false, grille = &"bars", bumper = &"black", rear_wiper = false, rim = Color("4a4a4a"),
+			hub = Color("9a9c9e"), holes = 6},
+	},
 }
 
 

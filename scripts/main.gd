@@ -975,10 +975,11 @@ func _start_hack(car: Car) -> void:
 	_say("Hacking the lock: stay by the car.")
 
 
-## A stolen van, empty, standing within `reach` of `at`: Dorn's truckloads and the mall's stock ride in one.
+## A stolen van (or box truck), empty, standing within `reach` of `at`: Dorn's truckloads and the mall's
+## stock ride in one.
 func stolen_van_near(at: Vector3, reach := VAN_REACH) -> Car:
 	for car: Car in cars.get_children():
-		if car.kind == &"van" and car.has_meta("stolen") and car != seat.car and _flat(car.global_position, at) <= reach:
+		if car.kind in [&"van", &"box_truck"] and car.has_meta("stolen") and car != seat.car and _flat(car.global_position, at) <= reach:
 			return car
 	return null
 

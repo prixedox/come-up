@@ -15,6 +15,10 @@ const CAR_TIERS := {
 	&"pickup": HustlerConfig.CarTier.MID,
 	&"exec": HustlerConfig.CarTier.PREMIUM,
 	&"sports": HustlerConfig.CarTier.PREMIUM,
+	&"muscle": HustlerConfig.CarTier.MID,
+	&"minivan": HustlerConfig.CarTier.JUNKER,
+	&"roadster": HustlerConfig.CarTier.PREMIUM,
+	&"box_truck": HustlerConfig.CarTier.MID,
 	CarSpecs.BIKE: HustlerConfig.CarTier.MID,
 	CarSpecs.BUS: HustlerConfig.CarTier.JUNKER,
 }

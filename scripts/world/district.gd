@@ -78,15 +78,15 @@ const DEALER_LOT := Rect2(332, 234, 56, 40)
 ## The unmarked police car stands at the kerb across the main road from the garage.
 const UNMARKED_AT := Vector3(124, 0.6, MAIN_Z - 5)
 ## Who parks where, as weights over Places.STREET_KINDS (beater, estate, sedan, van, suv, coupe,
-## hatch, pickup, exec, sports, motorbike): shoppers' sedans, hatches and vans on the main road, old cars by the
+## hatch, pickup, exec, sports, motorbike, muscle, minivan, roadster, box truck): shoppers' sedans, hatches and vans on the main road, old cars by the
 ## flats on the side streets, the money on the avenue's north end.
-const MAIN_MIX: Array[float] = [1, 1, 4, 3, 0.5, 0.5, 3, 1.5, 0.3, 0.1, 1]
-const FLATS_MIX: Array[float] = [4, 4, 1.5, 1, 0.2, 0.2, 2, 1, 0, 0, 1.5]
-const RICH_MIX: Array[float] = [0, 0.5, 2, 0.5, 3, 3, 0.5, 0.5, 3, 1.5, 0.5]
+const MAIN_MIX: Array[float] = [1, 1, 4, 3, 0.5, 0.5, 3, 1.5, 0.3, 0.1, 1, 1, 2, 0.3, 1]
+const FLATS_MIX: Array[float] = [4, 4, 1.5, 1, 0.2, 0.2, 2, 1, 0, 0, 1.5, 1, 1.5, 0, 0.3]
+const RICH_MIX: Array[float] = [0, 0.5, 2, 0.5, 3, 3, 0.5, 0.5, 3, 1.5, 0.5, 0.5, 1, 2, 0]
 ## Work vehicles by the docks' yards: vans and pickups, old cars.
-const DOCKS_MIX: Array[float] = [2, 1, 1, 5, 0.5, 0, 1, 4, 0, 0, 0.5]
+const DOCKS_MIX: Array[float] = [2, 1, 1, 5, 0.5, 0, 1, 4, 0, 0, 0.5, 0.5, 0.3, 0, 4]
 ## Family cars in the suburbs: estates, hatches, SUVs and pickups.
-const SUBURB_MIX: Array[float] = [1, 4, 2, 0.5, 2.5, 0.5, 3, 2, 0.3, 0.2, 0.5]
+const SUBURB_MIX: Array[float] = [1, 4, 2, 0.5, 2.5, 0.5, 3, 2, 0.3, 0.2, 0.5, 1, 3, 0.5, 0.3]
 ## The suburbs' mall: a low modern block with the car park beside it.
 const MALL_CELL := Vector2i(2, 4)
 ## Where buses stop on the main road: by the industry, the square and the dealer.
