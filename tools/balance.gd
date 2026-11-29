@@ -379,6 +379,8 @@ func _late_rackets() -> void:
 	}
 	for product: String in ["chalk", "neon", "halo"]:
 		rows["Cook and sell " + product] = _cook_and_sell.bind(product)
+	for mix: String in Drugs.MIXES:
+		rows["Halo + " + mix] = _cook_and_sell.bind("halo", mix)
 	rows["Every heist when ready"] = _heists_when_ready
 	var rates := {}
 	for row: String in rows:
@@ -414,10 +416,13 @@ func _late_rackets() -> void:
 ## The bench kept busy at quality 0.7 and the batch sold hand to hand in the best-paying part of town,
 ## half a real minute a unit, while the heat is under the second investigation step (past it buyers
 ## turn out to be police too often); the flat's rent is paid.
-func _cook_and_sell(sim: HustlerSim, product: String) -> void:
+func _cook_and_sell(sim: HustlerSim, product: String, mix := "") -> void:
 	# No cooking ahead of what can be sold: a pile at the flat is what a raid takes.
 	if sim.state.cook.is_empty() and sim.state.stock.get(product, {units = 0}).units < Drugs.PRODUCTS[product].units:
 		_require(sim.start_cook(product, 0.7))
+	# A fresh batch is mixed on the way out of the flat.
+	if mix != "" and sim.state.stock.has(product) and not sim.state.stock[product].has("mix"):
+		_require(sim.mix_drug(product, mix))
 	if sim.state.stock.has(product) and sim.state.heat < sim.config.investigation_at[1]:
 		# Price against the risk of an undercover buyer, as a player soon learns to weigh them.
 		var worth := func(d: String) -> float: return Districts.price_mult(d, product) / Districts.LIST[d].undercover

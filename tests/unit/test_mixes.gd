@@ -12,7 +12,7 @@ func _sim() -> HustlerSim:
 func test_soda_stretches_a_lot_and_weakens_it() -> void:
 	var sim := _sim()
 	assert_eq(HustlerOps.apply(sim, {op = "mix_drug", product = "chalk", mix = "soda"}, {}), "")
-	assert_eq(sim.state.dirty_cash, 10000 - 20 * Drugs.MIXES.soda.cost)
+	assert_eq(sim.state.dirty_cash, 10000 - Drugs.mix_cost("chalk", "soda", 20))
 	assert_eq(sim.state.stock.chalk.units, 30)
 	assert_almost_eq(sim.state.stock.chalk.quality, 0.4, 0.001)
 	assert_ne(sim.mix_drug("chalk", "rush"), "", "one mix a lot")

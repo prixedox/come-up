@@ -621,7 +621,7 @@ func _prompt() -> String:
 			if lot == "":
 				return "Corner shop: every lot on you is mixed already"
 			return "F  Mix %s into your %s ($%d: %s)   G  Something else" % [mix.name.to_lower(), Drugs.name_of(lot),
-				mix.cost * view.stock[lot].units, mix.brief]
+				Drugs.mix_cost(lot, Drugs.MIXES.keys()[_shown_mix], view.stock[lot].units), mix.brief]
 		"payphone":
 			return "F  Answer the payphone (a contract)" if view.get("contract", {}).is_empty() else "The payphone: you've a job on (Tab: where)"
 		"agent":
@@ -662,7 +662,7 @@ func second_action() -> void:
 	elif _flat(at, places.store) <= Places.REACH and not view.get("stock", {}).is_empty():
 		_shown_mix = (_shown_mix + 1) % Drugs.MIXES.size()
 		var mix: Dictionary = Drugs.MIXES.values()[_shown_mix]
-		_say("Corner shop: %s, $%d a unit mixed in: %s. F: mix. G: next." % [mix.name, mix.cost, mix.brief])
+		_say("Corner shop: %s, %d%% of the product's price a unit: %s. F: mix. G: next." % [mix.name, roundi(mix.cost * 100), mix.brief])
 	elif _flat(at, places.agent) <= Places.REACH:
 		_shown_business = (_shown_business + 1) % Businesses.LIST.size()
 		var b: Dictionary = Businesses.LIST.values()[_shown_business]

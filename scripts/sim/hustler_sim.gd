@@ -1069,8 +1069,9 @@ func mix_drug(product: String, mix: String) -> String:
 	if lot.has("mix"):
 		return "That lot's mixed already."
 	var spec: Dictionary = Drugs.MIXES[mix]
-	if not _try_pay(spec.cost * lot.units):
-		return "%s for %d units is $%d." % [spec.name, lot.units, spec.cost * lot.units]
+	var cost := Drugs.mix_cost(product, mix, lot.units)
+	if not _try_pay(cost):
+		return "%s for %d units is $%d." % [spec.name, lot.units, cost]
 	var units := roundi(lot.units * spec.stretch)
 	lot.quality = lot.quality * lot.units / units
 	lot.units = units

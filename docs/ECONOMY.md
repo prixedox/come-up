@@ -267,3 +267,19 @@ at midnight. Payback, counting a full night's washing (capacity × 0.85 + income
 
 All four together wash $16,500 a night: about the late rackets' dirty income (ECONOMY late rackets), so a
 player who owns them all can wash everything they earn. Not yet in `tools/balance.gd`.
+
+### Mixes (2026-11-29)
+
+The corner shop's mixes cost a share of the product's list price per unit (a flat price made the
+energy drink worth +66% on halo, above the heists). `tools/balance.gd` cooks and sells halo with each:
+
+| Row | $/real hour |
+|---|---|
+| Halo, plain | 6,842 |
+| Halo + cough syrup (4% a unit, 0.6 heat) | 7,140 |
+| Halo + energy drink (22% a unit, 1.2× price) | 7,502 |
+| Halo + baking soda (5% a unit, 1.5× units, weaker) | 7,585 |
+| Every heist as soon as it's ready | 8,207 |
+
+Cough syrup does little for a player dealing by hand (a halo deal's heat rounds to 2 either way in the
+suburbs); it's meant for corner dealers, whose per-unit heat it cuts. Not measured for crews yet.
