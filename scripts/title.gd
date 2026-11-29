@@ -60,6 +60,7 @@ func _ready() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
+	AudioBuses.ensure()
 	if FileAccess.file_exists(Main.SETTINGS_PATH) and _settings.load(Main.SETTINGS_PATH) == OK:
 		PauseMenu.apply_fullscreen(_settings.fullscreen)
 		AudioBuses.set_master_volume(_settings.master_volume)
