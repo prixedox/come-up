@@ -223,14 +223,18 @@ drug unit sold hand to hand 0.5, a heist prep 3 and a finale 5 (80% clean).
 
 | Row | $/real hour |
 |---|---|
-| Cook and sell chalk (the docks) | 2,516 |
-| Cook and sell neon | 5,115 |
-| Street races | 5,623 |
-| Cook and sell halo | 6,056 |
-| Burglary (whole day, nothing else by day) | 6,304 |
-| Dorn's truckloads | 7,608 |
-| Dorn's crates | 7,818 |
-| Every heist as soon as it's ready | 9,574 |
+| Cook and sell chalk (the docks) | 1,373 |
+| Cook and sell neon | 4,006 |
+| Street races | 5,657 |
+| Burglary (whole day, nothing else by day) | 6,211 |
+| Dorn's truckloads | 6,775 |
+| Dorn's crates | 6,805 |
+| Cook and sell halo | 6,842 |
+| Contracts (4 real min each) | 7,198 |
+| Every heist as soon as it's ready | 8,207 |
+
+The rows run with the shark paid off (the Boss layer on: rivals' raids and the market move), which cost
+every racket 10-40% against the first run without it.
 
 Tuning on the way:
 - Drugs lost money (-$10k to -$16k/h). Three causes: a bust's fine was 30% of all dirty cash (one bust
@@ -244,6 +248,8 @@ Tuning on the way:
   $1,200-2,200 (was $3,000-6,000 on 2026-11-28) for 10 heat with a four-hour window the drive fits in.
 - The scripted dealer sells only under the second investigation step, cooks only when the last batch is
   nearly gone, and sells where the price is best against the risk of an undercover buyer.
+- Contracts paid $10,953/h at $1,500-3,500, above the heists: now $1,000-2,400. Halo fell under neon
+  once the Boss layer was on: its price is $320 (was $260).
 - Not measured yet: the front and laundering, crew corners, the races' real win rate.
 
 ### Businesses (2026-11-29)

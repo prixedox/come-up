@@ -360,6 +360,11 @@ func _late_rackets() -> void:
 			sim.advance(HustlerConfig.real_minutes(2))
 			if sim._roll(1, 10) <= 7:
 				_require(sim.race_won()),
+		# Payphone, drive across town, the fight, away: 4 real minutes.
+		"Contracts": func(sim: HustlerSim) -> void:
+			_require(sim.contract_take())
+			sim.advance(HustlerConfig.real_minutes(4))
+			_require(sim.contract_done()),
 		# A house a real minute, every house each night; by day the player does nothing else here.
 		"Burglary (whole day)": func(sim: HustlerSim) -> void:
 			var m := sim.state.minute % HustlerConfig.MINUTES_PER_DAY
@@ -385,6 +390,7 @@ func _late_rackets() -> void:
 			sim.state.has_flat = true
 			sim.state.cooks_done = 10
 			sim.state.weapons.append("pistol")
+			sim.state.layer_won = true
 			var start := sim.state.dirty_cash
 			var end := sim.state.minute + HustlerConfig.real_minutes(60) * hours
 			while sim.state.minute < end:

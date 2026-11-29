@@ -145,8 +145,8 @@ var truck_minutes := 240
 var truck_heat := 10
 ## Contracts (hits): taken at the payphone once the shark's paid; the target is somewhere in a part of
 ## town until contract_minutes are up, and pays contract_min..max for contract_heat.
-var contract_min := 1500
-var contract_max := 3500
+var contract_min := 1000
+var contract_max := 2400
 var contract_minutes := 300
 var contract_heat := 12
 var heist_bonus_percent := 25

@@ -6,6 +6,7 @@ const SAVE := "user://shot_save.json"
 const VIEWS := {
 	"garage": [Vector3(110, 0.5, 205), Vector3(125, 1.5, 222)],
 	"main_road": [Vector3(60, 0.5, 207), Vector3(140, 2.0, 200)],
+	"payphone": [Vector3(140, 1.8, 196), Vector3(146, 1.2, 187)],
 	"square": [Vector3(205, 0.5, 215), Vector3(240, 2.0, 232)],
 	"side_street": [Vector3(150, 0.5, 86), Vector3(230, 2.0, 80)],
 	"jeweller": [Vector3(284, 0.5, 197), Vector3(290, 1.0, 190.5)],

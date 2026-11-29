@@ -14,7 +14,7 @@ const PRODUCTS := {
 	"neon": {name = "Neon", grown = false, units = 20, price = 130, heat = 1, ingredients = 900,
 		cook_minutes = 15 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 3},
 	# The top shelf: dear to cook, slow, hot to sell, and only after a lot of practice.
-	"halo": {name = "Halo", grown = false, units = 15, price = 260, heat = 2, ingredients = 2200,
+	"halo": {name = "Halo", grown = false, units = 15, price = 320, heat = 2, ingredients = 2200,
 		cook_minutes = 20 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 8},
 }
 
