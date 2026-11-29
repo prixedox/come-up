@@ -27,6 +27,19 @@ const ADDED := {
 	&"carbine": {name = "Carbine", kind = &"hitscan", damage = 22.0, cooldown = 0.09, mag = 30, reload = 1.9,
 		range = 140.0, spread_move = 3.0, spread_aim = 0.35, auto = true, climb = 0.6, climb_max = 6.0,
 		climb_recover = 9.0, pickup_ammo = 30, kick = 0.2, two_handed = true, looks = &"samopal", group = 4},
+	&"hammer": {name = "Claw hammer", kind = &"melee", damage = 30.0, cooldown = 0.65, reach = 1.2, looks = &"crowbar", group = 0},
+	# Both barrels close up put anyone down; two shells, then a long reload.
+	&"double_barrel": {name = "Double-barrel", kind = &"hitscan", damage = 18.0, cooldown = 0.35, mag = 2, reload = 2.6,
+		range = 30.0, spread_move = 6.0, spread_aim = 4.0, pellets = 9, falloff_from = 5.0, falloff_to = 22.0,
+		knock_down = 5.0, pickup_ammo = 10, kick = 0.8, two_handed = true, looks = &"shotgun", group = 2},
+	# One round kills from across the district, if it lands: steady only when aimed and still.
+	&"sniper": {name = "Sniper rifle", kind = &"hitscan", damage = 95.0, cooldown = 1.4, mag = 5, reload = 3.0,
+		range = 260.0, spread_move = 6.0, spread_aim = 0.05, pickup_ammo = 10, kick = 0.9, two_handed = true,
+		looks = &"bolt_rifle", group = 4},
+	# A belt of a hundred, heavy and wild on the move.
+	&"lmg": {name = "Light machine gun", kind = &"hitscan", damage = 16.0, cooldown = 0.08, mag = 100, reload = 5.0,
+		range = 110.0, spread_move = 5.0, spread_aim = 1.4, auto = true, climb = 0.4, climb_max = 5.0,
+		climb_recover = 8.0, pickup_ammo = 100, kick = 0.25, two_handed = true, looks = &"samopal", group = 4},
 }
 
 
