@@ -91,6 +91,7 @@ var van_job: VanJob
 var jewel_job: JewelJob
 var shipment_job: ShipmentJob
 var club_job: ClubJob
+var gallery_job: GalleryJob
 var bank_job: BankJob
 var boss_desk: BossDesk
 ## Armed men at the rivals' fronts; null in the greybox (no walk graph).
@@ -276,6 +277,9 @@ func _ready() -> void:
 	interiors = Interiors.new()
 	add_child(interiors)
 	interiors.setup(self)
+	gallery_job = GalleryJob.new()
+	add_child(gallery_job)
+	gallery_job.setup(self)
 	race_job = RaceJob.new()
 	add_child(race_job)
 	race_job.setup(self)
@@ -430,7 +434,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "mall", "agent", "fixer", "race", "payphone", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "gallery", "bank", "mall", "agent", "fixer", "race", "payphone", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -442,6 +446,8 @@ func _spot() -> String:
 		return "warehouse"
 	if club_job.at_door():
 		return "club"
+	if _flat(at, places.gallery) <= Places.REACH or gallery_job.painting_near(at) != null:
+		return "gallery"
 	if bank_job.at_bank():
 		return "bank"
 	if mall_job.at_bay():
@@ -503,6 +509,8 @@ func act() -> void:
 			shipment_job.act()
 		"club":
 			club_job.act()
+		"gallery":
+			gallery_job.act()
 		"bank":
 			bank_job.act()
 		"mall":
@@ -591,6 +599,7 @@ func _prompt() -> String:
 		"van": return "F  Crack the van's back doors"
 		"warehouse": return shipment_job.prompt()
 		"club": return club_job.prompt()
+		"gallery": return gallery_job.prompt()
 		"bank": return bank_job.prompt()
 		"mall": return mall_job.prompt()
 		"jewels": return "F  Smash the next case (%d/%d)" % [jewel_job.smashed, JewelJob.CASES] if jewel_job.robbing() \
@@ -2195,7 +2204,7 @@ func _load_around(at: Vector3) -> void:
 
 ## The tense cue: the police are after us, or a holdup or the van is under way.
 func _tense() -> bool:
-	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or bank_job.drilling() or mall_job.loading()
+	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or gallery_job.active() or bank_job.drilling() or mall_job.loading()
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.

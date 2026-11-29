@@ -22,6 +22,8 @@ const LIST := {
 		heat = 18, cooldown_days = 3, needs_gun = false, min_heat_free = 60},
 	"mall": {name = "Mall loading bay", preps = ["alarm_code", "box_van"], take_min = 4000, take_max = 8000,
 		heat = 16, cooldown_days = 3, needs_gun = false, min_heat_free = 70},
+	"gallery": {name = "Art gallery", preps = ["floor_plan"], take_min = 6000, take_max = 14000,
+		heat = 18, cooldown_days = 3, needs_gun = false, min_heat_free = 60},
 	"bank": {name = "Bank vault", preps = ["inside_man", "thermal_drill", "getaway_car"], take_min = 20000,
 		take_max = 40000, heat = 45, cooldown_days = 7, needs_gun = true, min_heat_free = 40},
 }
@@ -39,6 +41,8 @@ const PREPS := {
 		brief = "The teller's cousin sells a drill that eats vault doors: at the bank by day ($2500)."},
 	"alarm_code": {name = "Alarm code", price = 1500,
 		brief = "Buy the loading bay's alarm code from the mall's night guard, at the bay by day ($1500)."},
+	"floor_plan": {name = "Floor plan", price = 1000,
+		brief = "Buy the gallery's floor plan and the guard's round from the attendant, by day ($1000)."},
 	"box_van": {name = "Box van", brief = "Steal a van and leave it at the mall's loading bay."},
 	"getaway_car": {name = "Getaway car", brief = "Steal a fast car and park it by the garage, unseen."},
 }

@@ -1296,3 +1296,39 @@ func test_a_contract_s_mark_waits_under_a_beacon_and_pays_when_dead() -> void:
 	m._emit({ev = "view", view = m._sim_view()})
 	await wait_physics_frames(2)
 	assert_null(m.hit_job.target, "the beacon and the people go with the job")
+
+
+func test_the_gallery_is_lifted_at_night_out_of_the_guards_sight() -> void:
+	_open_every_heist(main)
+	var job := main.gallery_job
+	main.player.global_position = main.places.gallery
+	assert_eq(main._spot(), "gallery")
+	main.sim.state.dirty_cash = 2000
+	main.host_op({op = "heist_prep", heist = "gallery", prep = "floor_plan"}, 1)
+	assert_eq(main.sim.next_prep("gallery"), "")
+	main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + 23 * 60
+	main._emit({ev = "view", view = main._sim_view()})
+	main.interiors.use()
+	await wait_physics_frames(4)
+	assert_eq(main.interiors.room_at(main.player.global_position), "gallery")
+	# The guard at the far end, walking away: the back-left painting is out of his sight.
+	job.guard.position.x = Interiors.ROOMS.gallery.size.x / 2.0 - 1.0
+	job._dir = 1.0
+	var art: Node3D = job._paintings[0]
+	main.player.global_position = art.global_position + Vector3(0, -1.5, 0.6)
+	assert_false(job.sees(main.player.global_position))
+	assert_eq(main._spot(), "gallery")
+	assert_string_contains(main._prompt(), "Lift the painting")
+	job.act()
+	assert_eq(job.lifted, 1)
+	assert_false(job.loud)
+	job._dir = -1.0
+	job.guard.position.x = art.position.x + 5.0
+	assert_true(job.sees(main.player.global_position), "turned round, he sees the player")
+	await wait_physics_frames(2)
+	assert_true(job.loud, "the alarm goes")
+	assert_gt(main.wanted.stars if main.wanted != null else 1, 0)
+	main.interiors.use()
+	await wait_physics_frames(3)
+	assert_eq(job.lifted, 0, "out of the door: the take is asked for and the walls hung again")
+	assert_true(job._paintings.all(func(a: Node3D) -> bool: return a.visible))

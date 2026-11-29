@@ -23,6 +23,7 @@ const VIEWS := {
 	"flat_room": [Vector3(251.5, -39.9, 316.8), Vector3(249, -39.4, 310)],
 	"store_room": [Vector3(332.5, -38.4, 89.8), Vector3(329, -39.2, 83)],
 	"jewels_room": [Vector3(292.5, -38.4, 194.5), Vector3(289, -39.2, 188.5)],
+	"gallery_room": [Vector3(494.5, -38.4, 190.5), Vector3(490, -39.0, 183)],
 	"club_room": [Vector3(122, -38.4, 316.2), Vector3(119, -39.2, 311)],
 }
 const DAY_MINUTE := 13 * 60

@@ -27,6 +27,7 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.fronts.kings, "KINGS")
 	mark(root, places.city_hall, "CITY HALL")
 	mark(root, places.agent, "PROPERTY")
+	mark(root, places.gallery, "GALLERY")
 	mark(root, places.dorn, "DORN")
 	mark(root, places.chop, "CHOP SHOP")
 	mark(root, places.mall, "LOADING BAY")
@@ -46,7 +47,7 @@ static func add(root: Node3D, places: Places) -> void:
 
 ## Who stands behind each mark (a place id and the body's seed): the people the player deals with.
 const PEOPLE := [["fence", 7], ["shark", 3], ["fixer", 11], ["store", 19], ["dorn", 23], ["chop", 29],
-	["race", 31], ["guns", 37], ["dealer", 41], ["city_hall", 43], ["agent", 59], ["mall", 47], ["jewels", 53]]
+	["race", 31], ["guns", 37], ["dealer", 41], ["city_hall", 43], ["agent", 59], ["gallery", 67], ["mall", 47], ["jewels", 53]]
 
 
 ## A person with body `seed` standing at `at`, facing `toward`.

@@ -38,6 +38,8 @@ const CONTACTS := {
 			brief = "Ten runs. After that you're family, and family gets the good crates."},
 		{title = "Big box", op = "heist_finish", when = {heist = "mall"}, heist = "mall", pay = 3000,
 			brief = "The mall in the suburbs takes deliveries at the back. I'll take a van of whatever's in boxes."},
+		{title = "Fine art", op = "heist_finish", when = {heist = "gallery"}, heist = "gallery", pay = 4000,
+			brief = "A buyer of mine wants pictures off the gallery's walls downtown. At night, and the guard mustn't see you."},
 	]},
 	"kovac": {name = "Kovac", met = "armed", missions = [
 		{title = "Show me", op = "heist_finish", when = {heist = "store"}, heist = "store", pay = 300,

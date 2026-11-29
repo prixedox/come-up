@@ -20,6 +20,7 @@ const ROOMS := {
 	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff"), keeper = 37},
 	"store": {size = Vector2(9, 8), floor = &"tiles", wall = &"block", light = Color("f0f6ff"), keeper = 19},
 	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0"), keeper = 53},
+	"gallery": {size = Vector2(12, 9), floor = &"planks", wall = &"wallpaper", light = Color("fffaf0")},
 	"club": {size = Vector2(8, 7), floor = &"planks", wall = &"block", light = Color("ffb070")},
 }
 ## Seconds a wanted player may stay in a room with no heist going on in it.
@@ -40,6 +41,11 @@ func setup(game: Main) -> void:
 		add_child(room)
 		room.global_position = main.places.get(id) - Vector3(0, DEPTH, 0)
 		_rooms[id] = room
+
+
+## The Node3D of room `id`, for a job to furnish.
+func room(id: String) -> Node3D:
+	return _rooms[id]
 
 
 ## The place whose street door the player stands at, or "".
@@ -105,6 +111,7 @@ func heist_on(id: String) -> bool:
 		"store": return main.holding_up()
 		"jewels": return main.jewel_job.robbing()
 		"club": return main.club_job.drilling()
+		"gallery": return main.gallery_job.active()
 	return false
 
 
@@ -199,6 +206,10 @@ static func _furniture(id: String, size: Vector2) -> Array:
 				[Vector3(1.8, 0.8, 1.0), Vector3(0.6, 0, -0.6), Color("4a3a2a")],
 				[Vector3(0.5, 0.12, 0.3), Vector3(0.6, 0.8, -0.6), Color("5a8a4a")],
 				[Vector3(2.0, 0.7, 0.8), Vector3(size.x / 2.0 - 1.1, 0, 1.2), Color("5a2a30")]]
+		"gallery":
+			# Benches down the middle; the walls are for the paintings (GalleryJob).
+			return [[Vector3(1.6, 0.45, 0.5), Vector3(-2.0, 0, 2.6), Color("3a3a3e")],
+				[Vector3(1.6, 0.45, 0.5), Vector3(2.0, 0, 2.6), Color("3a3a3e")]]
 	push_error("Interiors._furniture: no furniture for room %s" % id)
 	return []
 
