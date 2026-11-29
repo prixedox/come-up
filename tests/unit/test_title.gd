@@ -39,3 +39,20 @@ func test_a_new_game_takes_the_first_empty_slot_and_continue_the_latest() -> voi
 	f.close()
 	assert_eq(Title.describe(slots[0]), "unreadable")
 	assert_eq(Title.empty_slot(slots), 2)
+
+
+func test_deleting_a_slot_moves_it_aside_and_frees_the_slot() -> void:
+	var slots := _slots()
+	for i in 2:
+		var f := FileAccess.open(slots[i], FileAccess.WRITE)
+		f.store_string(JSON.stringify(HustlerState.new().to_dict()))
+		f.close()
+	assert_eq(Title.delete_slot(slots[0]), OK)
+	assert_false(FileAccess.file_exists(slots[0]))
+	assert_true(FileAccess.file_exists(slots[0] + ".deleted"), "kept aside")
+	assert_eq(Title.empty_slot(slots), 0)
+	var f := FileAccess.open(slots[0], FileAccess.WRITE)
+	f.store_string("{}")
+	f.close()
+	assert_eq(Title.delete_slot(slots[0]), OK, "an older .deleted is replaced")
+	assert_eq(FileAccess.get_file_as_string(slots[0] + ".deleted"), "{}")

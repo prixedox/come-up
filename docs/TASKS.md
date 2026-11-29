@@ -23,7 +23,7 @@ add new ones under the milestone they serve. `[x]` done, `[ ]` to do, `[?]` need
 | 14 | [Graphics](plans/9-full-game.md) | San Andreas level or better; LOW holds 30 fps on the UHD 620 | In progress: weather, clouds, wet roads, settings, textures and markings (engine), interiors for the flat, motel and gun dealer. Left: heist interiors, 30 fps at LOW |
 | 15 | [Operator and Boss layers](plans/15-boss.md) | DESIGN.md phases 3–4 (after milestone 5) | Mostly done: territory, two rivals with guards and raids you fight, shakedowns, truces, lieutenants, City Hall, director, corner dealers by district. Left: balance |
 | 16 | [Missions and story](plans/16-missions.md) | Contacts with mission chains that unlock rackets | Mostly done: fixer tutorial, Ruth (drugs, to halo), Kovac (heists), Dorn (smuggling), an ending. Left: boat/truck runs, contacts in the world |
-| 17 | [Release polish](plans/17-release.md) | Menus, slots, controller, Steam, exports | In progress: title menu, three save slots, controller with right-stick look, printer and cook loops. Left: Steam (needs Martin's app id), deleting slots |
+| 17 | [Release polish](plans/17-release.md) | Menus, slots, controller, Steam, exports | In progress: title menu, three save slots, controller with right-stick look, printer and cook loops. Left: Steam (needs Martin's app id), settings on the title |
 
 Full-game order (Martin, 2026-11-28): 4 → 5 → 9 → 10 → 11.1–11.3 → 12 → 6 → 7 + 14 → 11.4–11.8 → 13 → 16 → 15 → 17.
 See plans/9-full-game.md for what this changes in DESIGN.md (weapons, drugs at launch, realistic look).

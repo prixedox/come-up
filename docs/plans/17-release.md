@@ -24,3 +24,5 @@ a controller, audio for everything, Steam, exports, playtests.
   shoulders, d-pad, Back, Start). Right-stick look asked of the engine.
 - 17.4 first pass: `WorkSounds`, the printer's clack and the cook's bubbling as synthesised loops, heard at the
   garage and the flat while they work, for every player.
+- 17.2 deleting: each slot on the title has Delete, which asks twice; the save is moved aside to
+  `<slot>.deleted` (replacing an older one), so a slip can still be undone by hand.

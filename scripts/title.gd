@@ -11,6 +11,8 @@ const GAME := "res://scenes/main.tscn"
 var _status := Label.new()
 var _address := LineEdit.new()
 var _settings := Settings.new()
+## The slot whose Delete was pressed once and waits for the second press, or -1.
+var _deleting := -1
 
 
 func _ready() -> void:
@@ -41,7 +43,12 @@ func _ready() -> void:
 	_button(box, "New game", _new_game)
 	for i in SLOTS.size():
 		if FileAccess.file_exists(SLOTS[i]):
-			_button(box, "Slot %d: %s" % [i + 1, describe(SLOTS[i])], func() -> void: _start(SLOTS[i]))
+			var row := HBoxContainer.new()
+			box.add_child(row)
+			var play := _button(row, "Slot %d: %s" % [i + 1, describe(SLOTS[i])], func() -> void: _start(SLOTS[i]))
+			play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var delete := _button(row, "Delete", Callable())
+			delete.pressed.connect(func() -> void: _delete_pressed(i, delete, row))
 	_button(box, "Host co-op (slot 1)", func() -> void: _host(SLOTS[0]))
 	_address.placeholder_text = "Host's address, e.g. 192.168.1.20"
 	box.add_child(_address)
@@ -85,7 +92,7 @@ static func empty_slot(slots: Array[String]) -> int:
 func _new_game() -> void:
 	var slot := empty_slot(SLOTS)
 	if slot < 0:
-		_status.text = "Every slot holds a game. Play one of them; deleting slots comes later."
+		_status.text = "Every slot holds a game. Delete one to start a new game."
 		return
 	_start(SLOTS[slot])
 
@@ -114,8 +121,37 @@ func _start(save: String) -> void:
 	get_tree().change_scene_to_file(GAME)
 
 
-func _button(box: VBoxContainer, text: String, pressed: Callable) -> void:
+func _button(box: Container, text: String, pressed: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.pressed.connect(pressed)
+	if pressed.is_valid():
+		b.pressed.connect(pressed)
 	box.add_child(b)
+	return b
+
+
+## Delete asks twice: the first press arms it, the second (on the same slot) deletes.
+func _delete_pressed(slot: int, button: Button, row: Control) -> void:
+	if _deleting != slot:
+		_deleting = slot
+		button.text = "Sure? Delete"
+		_status.text = "Press Delete again to delete slot %d. It's kept as a .deleted file till the next delete." % (slot + 1)
+		return
+	_deleting = -1
+	var err := delete_slot(SLOTS[slot])
+	if err != OK:
+		_status.text = "Couldn't delete slot %d: %s." % [slot + 1, error_string(err)]
+		return
+	row.queue_free()
+	_status.text = "Slot %d deleted." % (slot + 1)
+
+
+## Moves the save at `path` aside to `<path>.deleted` (replacing an older one), so a slip can be undone
+## by hand; returns the error from the rename.
+static func delete_slot(path: String) -> Error:
+	var aside := path + ".deleted"
+	if FileAccess.file_exists(aside):
+		var err := DirAccess.remove_absolute(aside)
+		if err != OK:
+			return err
+	return DirAccess.rename_absolute(path, aside)
