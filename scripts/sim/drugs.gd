@@ -17,6 +17,26 @@ const PRODUCTS := {
 	"halo": {name = "Halo", grown = false, units = 15, price = 320, heat = 2, ingredients = 2200,
 		cook_minutes = 20 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 8},
 }
+## What the corner shop sells to mix into a lot (one mix a lot), per unit mixed: `stretch` multiplies
+## the units (and the quality divides by it), `price` and `heat` multiply what each unit fetches and
+## draws on the street.
+const MIXES := {
+	"soda": {name = "Baking soda", cost = 3, stretch = 1.5, price = 1.0, heat = 1.0,
+		brief = "half as much again, weaker"},
+	"rush": {name = "Energy drink", cost = 12, stretch = 1.0, price = 1.3, heat = 1.0,
+		brief = "buyers pay a third more for the kick"},
+	"syrup": {name = "Cough syrup", cost = 18, stretch = 1.0, price = 1.1, heat = 0.5,
+		brief = "mellow: deals draw half the attention"},
+}
+
+
+## Multiplier on what a unit of `lot` fetches, for its mix.
+static func mix_price(lot: Dictionary) -> float:
+	return MIXES[lot.mix].price if lot.has("mix") else 1.0
+
+
+static func mix_heat(lot: Dictionary) -> float:
+	return MIXES[lot.mix].heat if lot.has("mix") else 1.0
 
 
 static func name_of(product: String) -> String:

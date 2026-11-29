@@ -1050,18 +1050,40 @@ func _finish_cook() -> void:
 
 
 ## Adds to what's in hand, the quality averaged by units.
+## A fresh batch dilutes a mixed lot back to plain product.
 func _add_stock(product: String, units: int, quality: float) -> void:
 	var lot: Dictionary = state.stock.get(product, {units = 0, quality = 0.0})
+	lot.erase("mix")
 	lot.quality = (lot.quality * lot.units + quality * units) / (lot.units + units)
 	lot.units += units
 	state.stock[product] = lot
+
+
+## Mixes `mix` (a Drugs.MIXES id) into the whole lot of `product`, bought at the corner shop.
+func mix_drug(product: String, mix: String) -> String:
+	if not mix in Drugs.MIXES:
+		return "The shop has no %s." % mix
+	var lot: Dictionary = state.stock.get(product, {})
+	if lot.is_empty():
+		return "You've no %s on you to mix." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
+	if lot.has("mix"):
+		return "That lot's mixed already."
+	var spec: Dictionary = Drugs.MIXES[mix]
+	if not _try_pay(spec.cost * lot.units):
+		return "%s for %d units is $%d." % [spec.name, lot.units, spec.cost * lot.units]
+	var units := roundi(lot.units * spec.stretch)
+	lot.quality = lot.quality * lot.units / units
+	lot.units = units
+	lot.mix = mix
+	return ""
 
 
 ## The product in hand that fetches the most a unit, or "".
 func _best_stock() -> String:
 	var best := ""
 	for product: String in state.stock:
-		if best == "" or Drugs.unit_price(product, state.stock[product].quality) > Drugs.unit_price(best, state.stock[best].quality):
+		if best == "" or Drugs.unit_price(product, state.stock[product].quality) * Drugs.mix_price(state.stock[product]) \
+				> Drugs.unit_price(best, state.stock[best].quality) * Drugs.mix_price(state.stock[best]):
 			best = product
 	return best
 
@@ -1089,12 +1111,12 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 		return
 	lot.units -= 1
-	var price := roundi(Drugs.unit_price(product, lot.quality) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner))
+	var price := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner))
 	if lot.units == 0:
 		state.stock.erase(product)
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
 	var held := 0.7 if Empire.holds(self, person.corner) else 1.0
-	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held))
+	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot)))
 	Empire.gain(self, person.corner, Empire.PER_UNIT)
 
 
@@ -1109,7 +1131,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 	if lot.is_empty() or lot.units < units or units <= 0:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
-	var value := roundi(Drugs.unit_price(product, lot.quality) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district))
+	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district))
 	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine
@@ -1122,7 +1144,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 	# Held ground looks after its own: deals there bring less heat.
 	var held := 0.7 if Empire.holds(self, district) else 1.0
 	if _roll(1, 100) <= config.drug_heat_percent:
-		_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held))
+		_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held * Drugs.mix_heat(lot)))
 	if lot.units == 0:
 		state.stock.erase(product)
 	return ""

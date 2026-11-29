@@ -313,6 +313,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			push_error("HustlerState: save has malformed stock %s: %s" % [str(product), str(lot)])
 			return null
 		s.stock[String(product)] = {units = int(lot.units), quality = clampf(lot.quality, 0.0, 1.0)}
+		# Saves from before mixes hold plain lots; an unknown mix is dropped as plain.
+		if lot.get("mix", "") in Drugs.MIXES:
+			s.stock[String(product)].mix = lot.mix
 	if not d.get("heists") is Dictionary:
 		push_error("HustlerState: save field heists is %s, expected a dictionary" % str(d.get("heists")))
 		return null

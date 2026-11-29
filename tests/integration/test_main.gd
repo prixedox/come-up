@@ -1332,3 +1332,20 @@ func test_the_gallery_is_lifted_at_night_out_of_the_guards_sight() -> void:
 	await wait_physics_frames(3)
 	assert_eq(job.lifted, 0, "out of the door: the take is asked for and the walls hung again")
 	assert_true(job._paintings.all(func(a: Node3D) -> bool: return a.visible))
+
+
+func test_the_corner_shop_mixes_into_the_product_in_hand() -> void:
+	main.player.global_position = main.places.store
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_ne(main._spot(), "store", "nothing to mix: the shop is only a shop")
+	main.sim.state.stock = {neon = {units = 10, quality = 0.8}}
+	main.sim.state.dirty_cash = 1000
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main._spot(), "store")
+	assert_string_contains(main._prompt(), "Mix baking soda into your Neon")
+	main.second_action()
+	assert_string_contains(main._prompt(), "energy drink")
+	main.host_op({op = "mix_drug", product = main._plain_lot(), mix = Drugs.MIXES.keys()[main._shown_mix]}, 1)
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main.sim.state.stock.neon.mix, "rush")
+	assert_string_contains(main._hud_text(), "Neon + energy drink")

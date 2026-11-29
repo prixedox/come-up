@@ -131,6 +131,8 @@ var _cooking: CookMinigame
 var _holdup_s := -1.0
 ## The business the property office shows (an index into Businesses.LIST).
 var _shown_business := 0
+## The mix the corner shop shows (an index into Drugs.MIXES).
+var _shown_mix := 0
 var _holdup_over := false
 var hud: Hud
 var sfx: Sfx
@@ -434,7 +436,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "gallery", "bank", "mall", "agent", "fixer", "race", "payphone", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "gallery", "bank", "mall", "agent", "store", "fixer", "race", "payphone", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -457,6 +459,8 @@ func _spot() -> String:
 		return boss
 	if _flat(at, places.agent) <= Places.REACH:
 		return "agent"
+	if _flat(at, places.store) <= Places.REACH and not view.get("stock", {}).is_empty():
+		return "store"
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
 	if city != null and _flat(at, places.race) <= Places.REACH:
@@ -535,6 +539,8 @@ func act() -> void:
 				Net.request_op({op = "chop_car", car = String(stolen.name)})
 		"payphone":
 			Net.request_op({op = "contract_take"})
+		"store":
+			Net.request_op({op = "mix_drug", product = _plain_lot(), mix = Drugs.MIXES.keys()[_shown_mix]})
 		"agent":
 			Net.request_op({op = "buy_business", business = Businesses.LIST.keys()[_shown_business]})
 		"dorn":
@@ -609,6 +615,13 @@ func _prompt() -> String:
 		"house": return "F  Break in and clear the place out (after %02d:00)" % (config.burglary_from / 60)
 		"race": return race_job.prompt()
 		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
+		"store":
+			var mix: Dictionary = Drugs.MIXES.values()[_shown_mix]
+			var lot := _plain_lot()
+			if lot == "":
+				return "Corner shop: every lot on you is mixed already"
+			return "F  Mix %s into your %s ($%d: %s)   G  Something else" % [mix.name.to_lower(), Drugs.name_of(lot),
+				mix.cost * view.stock[lot].units, mix.brief]
 		"payphone":
 			return "F  Answer the payphone (a contract)" if view.get("contract", {}).is_empty() else "The payphone: you've a job on (Tab: where)"
 		"agent":
@@ -646,6 +659,10 @@ func second_action() -> void:
 	var boss := boss_desk.spot()
 	if boss != "":
 		boss_desk.second(boss)
+	elif _flat(at, places.store) <= Places.REACH and not view.get("stock", {}).is_empty():
+		_shown_mix = (_shown_mix + 1) % Drugs.MIXES.size()
+		var mix: Dictionary = Drugs.MIXES.values()[_shown_mix]
+		_say("Corner shop: %s, $%d a unit mixed in: %s. F: mix. G: next." % [mix.name, mix.cost, mix.brief])
 	elif _flat(at, places.agent) <= Places.REACH:
 		_shown_business = (_shown_business + 1) % Businesses.LIST.size()
 		var b: Dictionary = Businesses.LIST.values()[_shown_business]
@@ -822,11 +839,21 @@ func _buyer_near(at: Vector3) -> Pedestrian:
 	return null
 
 
+## The unmixed lot in hand worth the most a unit, or "".
+func _plain_lot() -> String:
+	var best := ""
+	for product: String in view.get("stock", {}):
+		var lot: Dictionary = view.stock[product]
+		if not lot.has("mix") and (best == "" or Drugs.unit_price(product, lot.quality) > Drugs.unit_price(best, view.stock[best].quality)):
+			best = product
+	return best
+
+
 ## F by a townsperson with product in hand: they take a couple of units of the best we have.
 func _deal() -> void:
 	var stock: Dictionary = view.stock
 	var best: String = stock.keys().reduce(func(a: String, b: String) -> String:
-		return b if Drugs.unit_price(b, stock[b].quality) > Drugs.unit_price(a, stock[a].quality) else a)
+		return b if Drugs.unit_price(b, stock[b].quality) * Drugs.mix_price(stock[b]) > Drugs.unit_price(a, stock[a].quality) * Drugs.mix_price(stock[a]) else a)
 	Net.request_op({op = "sell_drug", product = best, units = mini(DEAL_UNITS, stock[best].units),
 		district = "old_town" if city == null else District.district_at(player.global_position)})
 
@@ -2044,7 +2071,8 @@ func _hud_sections() -> Dictionary:
 		status.append("Flat: %d plants (%d ready, %d thirsty)%s" % [flat.plants, flat.ripe, flat.thirsty, cooking])
 	if not view.get("stock", {}).is_empty():
 		status.append("Product: %s   (F by a townsperson to deal)" % ", ".join(view.stock.keys().map(func(p: String) -> String:
-			return "%d %s (%d%%)" % [view.stock[p].units, Drugs.name_of(p), roundi(view.stock[p].quality * 100)])))
+			var mixed: String = " + " + Drugs.MIXES[view.stock[p].mix].name.to_lower() if view.stock[p].has("mix") else ""
+			return "%d %s%s (%d%%)" % [view.stock[p].units, Drugs.name_of(p), mixed, roundi(view.stock[p].quality * 100)])))
 	if view.get("has_front", false):
 		status.append("Clean money $%d   Washing $%d (F at the car wash: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
