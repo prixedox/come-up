@@ -171,6 +171,8 @@ static func _make_places() -> Places:
 	p.dorn = Vector3(COLUMNS[5].x + 12, 0, BANDS[3].x + 40)
 	# The next yard east, at the same clear spot.
 	p.chop = Vector3(COLUMNS[6].x + 12, 0, BANDS[3].x + 40)
+	# And the yard after that, on the quay.
+	p.export = Vector3(COLUMNS[7].x + 12, 0, BANDS[3].x + 40)
 	p.race = Vector3(170, 0, BANDS[1].y + 1.5)
 	# On the pavement, not the kerb: cars park along the main road.
 	p.payphone = Vector3(146, 0, BANDS[1].y - 2.0)

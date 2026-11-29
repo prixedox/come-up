@@ -1349,3 +1349,25 @@ func test_the_corner_shop_mixes_into_the_product_in_hand() -> void:
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_eq(main.sim.state.stock.neon.mix, "rush")
 	assert_string_contains(main._hud_text(), "Neon + energy drink")
+
+
+func test_the_export_quay_ships_the_kind_the_buyer_wants() -> void:
+	main.sim.state.story = {dorn = {index = 0, progress = 0}}
+	main._emit({ev = "view", view = main._sim_view()})
+	var want := main.sim.export_kind()
+	main.player.global_position = main.places.export
+	assert_eq(main._spot(), "export")
+	assert_string_contains(main._prompt(), CarSpecs.get_spec(want).name.to_lower())
+	var car := _junker()
+	car.kind = want
+	car.set_meta("hacked", true)
+	main.sim.state.lockpick_level = 3
+	main.sim.state.has_hacking_tool = true
+	main.host_op({op = "steal", car = String(car.name)}, 1)
+	assert_true(car.has_meta("stolen"))
+	car.global_position = main.places.export + Vector3(6, 0.6, 0)
+	assert_eq(main._stolen_in_yard(main.places.export), car)
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "export_car", car = String(car.name)}, 1)
+	assert_gt(main.sim.state.dirty_cash, cash)
+	assert_false(is_instance_valid(car) and car.get_parent() == main.cars and not car.is_queued_for_deletion(), "shipped")

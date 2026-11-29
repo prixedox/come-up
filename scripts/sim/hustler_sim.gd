@@ -116,6 +116,36 @@ func chop_car(id: int) -> String:
 	return ""
 
 
+## The kinds Dorn's buyer asks for: anything on four wheels worth shipping (not the bus or a bike).
+const EXPORT_KINDS: Array[StringName] = [&"sedan", &"van", &"suv", &"coupe", &"pickup", &"exec", &"sports",
+	&"muscle", &"roadster", &"box_truck", &"estate", &"minivan"]
+
+
+## Today's export order: the kind wanted, or "" once filled. The same for everyone on the same day.
+func export_kind() -> StringName:
+	if state.export_done_day == state.day():
+		return &""
+	return EXPORT_KINDS[posmod(hash([state.day(), "export"]), EXPORT_KINDS.size())]
+
+
+## Stolen car `id`, of kind `kind`, left whole at the export quay (Main checks it's there).
+func export_car(id: int, kind: StringName) -> String:
+	if not story_met("dorn"):
+		return "Nobody at the quay knows you yet."
+	var car := stolen_car(id)
+	if car.is_empty():
+		return "No stolen car to export."
+	if export_kind() == &"":
+		return "The buyer's had his car today. Come back tomorrow."
+	if kind != export_kind():
+		return "The buyer wants a %s today, not that." % export_kind()
+	_earn("cars", car.value * config.export_percent / 100)
+	state.stolen_cars.erase(car)
+	state.export_done_day = state.day()
+	_add_heat(config.export_heat)
+	return ""
+
+
 ## Pulling a driver out of a running car: the door is open and the engine on, so no lock to beat,
 ## but the driver saw it all.
 func carjack_car(tier: HustlerConfig.CarTier, district := "old_town") -> String:

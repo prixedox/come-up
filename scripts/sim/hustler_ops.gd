@@ -24,7 +24,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten", "chop_car", "buy_armour", "race_bet", "race_won", "burgle", "buy_business", "contract_take", "contract_done", "mix_drug",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten", "chop_car", "buy_armour", "race_bet", "race_won", "burgle", "buy_business", "contract_take", "contract_done", "mix_drug", "export_car",
 ]
 
 
@@ -73,6 +73,10 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			if not car.has("id"):
 				return "no stolen car to re-VIN by the name %s" % str(op.get("car"))
 			return sim.start_revin(car.id, car.place)
+		"export_car":
+			if not (car.has("id") and car.has("kind")):
+				return "no stolen car at the export quay by the name %s" % str(op.get("car"))
+			return sim.export_car(car.id, car.kind)
 		"chop_car":
 			if not car.has("id"):
 				return "no stolen car in the chop shop's yard by the name %s" % str(op.get("car"))

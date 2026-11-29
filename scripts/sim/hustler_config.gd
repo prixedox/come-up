@@ -52,6 +52,10 @@ var dealer_percent := 80
 ## The docks' chop shop buys a stolen car whole, VIN and all, for this share of its parts value.
 var chop_percent := 45
 var heat_chop := 2
+## Exports: Dorn's buyer wants one kind of car a day, whole, at the export quay, and pays export_percent
+## of its parts' value (twice and a half what stripping brings) for export_heat.
+var export_percent := 250
+var export_heat := 3
 var fence_payout_percent := 60
 var haggle_range_percent := 15
 ## Haggling at the fence: he opens at haggle -1 and each push moves it up an equal step to +1.

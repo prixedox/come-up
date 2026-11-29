@@ -28,6 +28,7 @@ const FRONTS := {varga = Vector3(-60, 0, 40), kings = Vector3(0, 0, 60)}
 const CITY_HALL_AT := Vector3(60, 0, -35)
 const AGENT_AT := Vector3(60, 0, -47)
 const GALLERY_AT := Vector3(-62, 0, -30)
+const EXPORT_AT := Vector3(72, 0, 10)
 const DORN_AT := Vector3(55, 0, 0)
 const CHOP_AT := Vector3(55, 0, -15)
 const MALL_AT := Vector3(-55, 0, -15)
@@ -67,6 +68,7 @@ static func places() -> Places:
 	p.city_hall = CITY_HALL_AT
 	p.agent = AGENT_AT
 	p.gallery = GALLERY_AT
+	p.export = EXPORT_AT
 	p.dorn = DORN_AT
 	p.chop = CHOP_AT
 	p.mall = MALL_AT

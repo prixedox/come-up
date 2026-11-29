@@ -50,6 +50,8 @@ var city_hall := Vector3.ZERO
 var agent := Vector3.ZERO
 ## The art gallery's door downtown.
 var gallery := Vector3.ZERO
+## The export quay where Dorn's buyer takes his car of the day.
+var export := Vector3.ZERO
 ## The payphone contracts come in on; only in the city (ZERO in the greybox).
 var payphone := Vector3.ZERO
 ## Dorn's yard at the docks, where smuggled crates are picked up (milestone 16.5).

@@ -436,7 +436,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "gallery", "bank", "mall", "agent", "store", "fixer", "race", "payphone", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "gallery", "bank", "mall", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -471,6 +471,8 @@ func _spot() -> String:
 		return "house"
 	if _flat(at, places.chop) <= Places.REACH:
 		return "chop"
+	if _flat(at, places.export) <= Places.REACH:
+		return "export"
 	if _flat(at, places.dorn) <= Places.REACH:
 		return "dorn"
 	if not view.get("contraband", {}).is_empty() and _flat(at, _crate_drop()) <= Places.REACH:
@@ -537,6 +539,12 @@ func act() -> void:
 				_say("Chop shop: drive a stolen car into the yard, get out, then F. VIN or no VIN.")
 			else:
 				Net.request_op({op = "chop_car", car = String(stolen.name)})
+		"export":
+			var ship := _stolen_in_yard(places.export)
+			if ship == null:
+				_say("Export quay: drive the stolen car the buyer wants into the yard, get out, then F.")
+			else:
+				Net.request_op({op = "export_car", car = String(ship.name)})
 		"payphone":
 			Net.request_op({op = "contract_take"})
 		"store":
@@ -622,6 +630,11 @@ func _prompt() -> String:
 				return "Corner shop: every lot on you is mixed already"
 			return "F  Mix %s into your %s ($%d: %s)   G  Something else" % [mix.name.to_lower(), Drugs.name_of(lot),
 				Drugs.mix_cost(lot, Drugs.MIXES.keys()[_shown_mix], view.stock[lot].units), mix.brief]
+		"export":
+			var wanted_kind: String = view.get("export", "")
+			if wanted_kind == "":
+				return "Export quay: the buyer's had his car today"
+			return "F  Ship a stolen %s (the buyer's order today)" % CarSpecs.get_spec(StringName(wanted_kind)).name.to_lower()
 		"payphone":
 			return "F  Answer the payphone (a contract)" if view.get("contract", {}).is_empty() else "The payphone: you've a job on (Tab: where)"
 		"agent":
@@ -1096,6 +1109,9 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if car != null and op.get("op") == "chop_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
 			and car != seat.car and _flat(car.global_position, places.chop) <= Places.CHOP_YARD:
 		target = {id = car.get_meta("sim_id")}
+	if car != null and op.get("op") == "export_car" and car.get_meta("sim_id", -1) >= 0 and car.get_parent() == cars \
+			and car != seat.car and _flat(car.global_position, places.export) <= Places.CHOP_YARD:
+		target = {id = car.get_meta("sim_id"), kind = car.kind}
 	if car != null and op.get("op") == "busted" and car.get_meta("sim_id", -1) >= 0:
 		target = {id = car.get_meta("sim_id")}
 	# The shipment truck is the heist's, not a car for the sim's books: taking it rings the yard's alarm.
@@ -1154,13 +1170,14 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "Garage rented: full value when stripping."})
 		"revin":
 			Net.tell(peer, {ev = "done", text = "Grinding off the old VIN and stamping a new one: %d s. Stay with it." % config.revin_minutes})
-		"sell_car", "chop_car":
+		"sell_car", "chop_car", "export_car":
 			var slot: int = car.get_meta("slot")
 			_emit({ev = "removed", car = String(car.name)})
 			if slot >= 0:
 				_emit(_new_car(slot))
-			Net.tell(peer, {ev = "done", text = ("The dealer paid $%d for the car, no questions asked." if op.op == "sell_car"
-				else "The chop shop paid $%d. It'll be in pieces by morning.") % (sim.state.dirty_cash - cash_before)})
+			Net.tell(peer, {ev = "done", text = {sell_car = "The dealer paid $%d for the car, no questions asked.",
+				chop_car = "The chop shop paid $%d. It'll be in pieces by morning.",
+				export_car = "The buyer paid $%d. It's in a container by tonight."}[op.op] % (sim.state.dirty_cash - cash_before)})
 		"busted":
 			if car != null and target.has("id"):
 				var slot: int = car.get_meta("slot")
@@ -1641,7 +1658,7 @@ func _sim_view() -> Dictionary:
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
-		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(), contract = s.contract.duplicate(),
+		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(), contract = s.contract.duplicate(), export = String(sim.export_kind()) if sim.story_met("dorn") else "",
 		sky = {overcast = weather.overcast, rain = weather.rain, kind = weather.kind},
 		heist_blockers = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.heist_blocker(id)
@@ -1982,8 +1999,13 @@ func _house_at(at: Vector3) -> int:
 
 ## A stolen car standing empty in the chop shop's yard.
 func _stolen_in_chop_yard() -> Car:
+	return _stolen_in_yard(places.chop)
+
+
+## A stolen car on the sim's books, nobody in it, within a yard's reach of `yard`.
+func _stolen_in_yard(yard: Vector3) -> Car:
 	for car: Car in cars.get_children():
-		if car.has_meta("stolen") and car.get_meta("sim_id", -1) >= 0 and car != seat.car and _flat(places.chop, car.global_position) <= Places.CHOP_YARD:
+		if car.has_meta("stolen") and car.get_meta("sim_id", -1) >= 0 and car != seat.car and _flat(yard, car.global_position) <= Places.CHOP_YARD:
 			return car
 	return null
 
@@ -2020,6 +2042,8 @@ func phone_jobs() -> Array[String]:
 	var raid: Dictionary = view.get("raid", {})
 	if not raid.is_empty():
 		jobs.append("Raid: %s on your %s by %s." % [Empire.RIVALS[raid.rival].name.capitalize(), raid.target, _clock(raid.due)])
+	if view.get("export", "") != "":
+		jobs.append("Dorn's buyer: a %s today, whole, at the export quay." % CarSpecs.get_spec(StringName(view.export)).name.to_lower())
 	var hit: Dictionary = view.get("contract", {})
 	if not hit.is_empty():
 		jobs.append("Contract: $%d for the mark in %s (the red beacon), by %s." % [hit.pay, Districts.LIST[hit.district].name, _clock(hit.due)])
