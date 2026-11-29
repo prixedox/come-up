@@ -56,3 +56,22 @@ func test_deleting_a_slot_moves_it_aside_and_frees_the_slot() -> void:
 	f.close()
 	assert_eq(Title.delete_slot(slots[0]), OK, "an older .deleted is replaced")
 	assert_eq(FileAccess.get_file_as_string(slots[0] + ".deleted"), "{}")
+
+
+func test_settings_open_without_a_game_and_save_on_back() -> void:
+	var path := "user://test_title_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var settings := Settings.new()
+	var menu := PauseMenu.new()
+	menu.setup(settings, path, null, func(_q: Settings.Quality) -> void: pass, Callable())
+	add_child_autofree(menu)
+	menu.open()
+	assert_true(menu.visible)
+	assert_false(menu._quit_button.visible, "no game to quit on the title")
+	menu._on_sensitivity(0.5)
+	menu.close()
+	assert_false(get_tree().paused)
+	var loaded := Settings.new()
+	assert_eq(loaded.load(path), OK)
+	assert_almost_eq(loaded.mouse_sensitivity, 0.5, 0.001)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

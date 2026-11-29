@@ -2,7 +2,8 @@ class_name PauseMenu
 extends Control
 ## Esc opens and closes it. Settings (milestone 14.3): mouse sensitivity, volume, music,
 ## fullscreen and graphics quality, saved to the settings file on close. Offline the game
-## pauses; in co-op the town keeps running for the others, only the mouse is freed.
+## pauses; in co-op the town keeps running for the others, only the mouse is freed. The title
+## screen opens it too, with no camera and no game to quit.
 
 const QUALITY_NAMES: Array[String] = ["Low", "Medium", "High"]
 
@@ -16,6 +17,7 @@ var _volume := HSlider.new()
 var _music := HSlider.new()
 var _fullscreen := CheckButton.new()
 var _quality := OptionButton.new()
+var _quit_button := Button.new()
 
 
 func _init() -> void:
@@ -65,14 +67,18 @@ func _ready() -> void:
 	quality_label.text = "Graphics quality"
 	box.add_child(quality_label)
 	box.add_child(_quality)
-	for entry: Array in [["Resume", close], ["Save and quit", func() -> void: _quit.call()]]:
-		var b := Button.new()
-		b.text = entry[0]
-		b.pressed.connect(entry[1])
-		box.add_child(b)
+	var resume := Button.new()
+	resume.text = "Resume" if _quit.is_valid() else "Back"
+	resume.pressed.connect(close)
+	box.add_child(resume)
+	_quit_button.text = "Save and quit"
+	_quit_button.pressed.connect(func() -> void: _quit.call())
+	_quit_button.visible = _quit.is_valid()
+	box.add_child(_quit_button)
 
 
 ## `apply_quality` takes a Settings.Quality and sets the renderer to it; `quit` saves the game and leaves.
+## On the title `camera` is null and `quit` an empty Callable. Call before adding it to the tree.
 func setup(settings: Settings, settings_path: String, camera: FollowCamera, apply_quality: Callable, quit: Callable) -> void:
 	_settings = settings
 	_settings_path = settings_path
@@ -112,7 +118,8 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	get_tree().paused = false
-	if DisplayServer.get_name() != "headless":
+	# The game looks with the mouse; the title needs it to click.
+	if DisplayServer.get_name() != "headless" and _camera != null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var err := _settings.save(_settings_path)
 	if err != OK:
@@ -130,7 +137,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_sensitivity(value: float) -> void:
 	_settings.mouse_sensitivity = value
-	_camera.sensitivity = _settings.mouse_sensitivity
+	if _camera != null:
+		_camera.sensitivity = _settings.mouse_sensitivity
 
 
 func _on_volume(value: float) -> void:

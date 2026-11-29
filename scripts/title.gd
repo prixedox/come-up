@@ -11,6 +11,8 @@ const GAME := "res://scenes/main.tscn"
 var _status := Label.new()
 var _address := LineEdit.new()
 var _settings := Settings.new()
+## The game's settings screen, here with no game behind it.
+var _menu := PauseMenu.new()
 ## The slot whose Delete was pressed once and waits for the second press, or -1.
 var _deleting := -1
 
@@ -53,12 +55,17 @@ func _ready() -> void:
 	_address.placeholder_text = "Host's address, e.g. 192.168.1.20"
 	box.add_child(_address)
 	_button(box, "Join co-op", _join)
+	_button(box, "Settings", _open_settings)
 	_button(box, "Quit", func() -> void: get_tree().quit())
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
 	if FileAccess.file_exists(Main.SETTINGS_PATH) and _settings.load(Main.SETTINGS_PATH) == OK:
 		PauseMenu.apply_fullscreen(_settings.fullscreen)
+		AudioBuses.set_master_volume(_settings.master_volume)
+		AudioBuses.set_music_volume(_settings.music_volume)
+	_menu.setup(_settings, Main.SETTINGS_PATH, null, func(_q: Settings.Quality) -> void: pass, Callable())
+	add_child(_menu)
 
 
 ## Which of `slots` was played most recently, or -1 when none holds a save.
@@ -87,6 +94,11 @@ static func empty_slot(slots: Array[String]) -> int:
 		if not FileAccess.file_exists(slots[i]):
 			return i
 	return -1
+
+
+## The quality is the game's to apply when it starts (Main reads the settings file).
+func _open_settings() -> void:
+	_menu.open()
 
 
 func _new_game() -> void:
