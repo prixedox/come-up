@@ -75,7 +75,9 @@ func city_lines() -> Array[String]:
 		var rival: String = Empire.RIVALS[Empire.DISTRICTS[district].rival].name
 		var held: String = "  HELD" if t.crew >= Empire.HOLD else ""
 		var led: String = "  run by %s" % t.lieutenant_name if t.lieutenant_name != "" else ""
-		lines.append("%s: you %d, %s %d%s%s" % [Districts.name_of(district), t.crew, rival, t.rival, held, led])
+		var wants: Array = Districts.LIST[district].demand.keys().filter(func(p: String) -> bool: return Districts.LIST[district].demand[p] > 1.0)
+		var buys: String = "  wants %s" % ", ".join(wants.map(Drugs.name_of)) if not wants.is_empty() else ""
+		lines.append("%s: you %d, %s %d%s%s%s" % [Districts.name_of(district), t.crew, rival, t.rival, held, led, buys])
 	for official: String in main.view.get("officials", {}):
 		lines.append("%s paid till day %d" % [Empire.OFFICIALS[official].name.capitalize(), main.view.officials[official] + 1])
 	return lines

@@ -136,9 +136,10 @@ func test_downtown_pays_more_and_is_watched_more_than_the_docks() -> void:
 	for district: String in Districts.LIST:
 		var sim := HustlerSim.new(HustlerConfig.new(), HustlerState.new())
 		sim.config.undercover_percent = 0
-		sim.state.stock = {chalk = {units = 10, quality = 0.8}}
+		# Moss: the docks have no taste of their own for it, so their low prices show (chalk they want).
+		sim.state.stock = {moss = {units = 10, quality = 0.8}}
 		var cash := sim.state.dirty_cash
-		assert_eq(HustlerOps.apply(sim, {op = "sell_drug", product = "chalk", units = 10, district = district}, {}), "")
+		assert_eq(HustlerOps.apply(sim, {op = "sell_drug", product = "moss", units = 10, district = district}, {}), "")
 		takes[district] = sim.state.dirty_cash - cash
 		heats[district] = sim.state.heat
 	assert_gt(takes.downtown, takes.old_town)
@@ -186,3 +187,21 @@ func test_a_version_18_crew_deals_in_old_town() -> void:
 	var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
 	assert_not_null(s)
 	assert_eq(s.crew[0].corner, "old_town")
+
+
+func test_each_district_wants_its_own_product() -> void:
+	assert_gt(Districts.price_mult("downtown", "neon") / Districts.LIST.downtown.price, 1.0, "the clubs want neon")
+	assert_gt(Districts.price_mult("docks", "chalk"), Districts.price_mult("old_town", "chalk"), "the docks pay for chalk")
+	assert_gt(Districts.price_mult("suburbs", "moss"), Districts.price_mult("downtown", "moss"))
+	for district: String in Districts.LIST:
+		for product: String in Districts.LIST[district].demand:
+			assert_has(Drugs.PRODUCTS, product, "%s wants a product that exists" % district)
+	var takes := {}
+	for district: String in ["old_town", "docks"]:
+		var sim := _sim()
+		sim.config.undercover_percent = 0
+		sim._add_stock("chalk", 10, 1.0)
+		var cash := sim.state.dirty_cash
+		sim.sell_drug("chalk", 10, district)
+		takes[district] = sim.state.dirty_cash - cash
+	assert_eq(takes.docks, roundi(Drugs.unit_price("chalk", 1.0) * 10 * Districts.price_mult("docks", "chalk")))
