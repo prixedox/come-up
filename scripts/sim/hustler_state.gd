@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 20
+const VERSION := 21
 
 var version := VERSION
 var minute := 0
@@ -20,6 +20,8 @@ var laundering := 0
 var weapons: Array[String] = []
 ## Businesses.LIST ids bought at the property office.
 var businesses: Array[String] = []
+## A hit taken at the payphone: {district, due, pay, seed} (seed picks the target's corner), or {}.
+var contract := {}
 ## The drug racket: the rented flat, its plants ({planted: minute, dry_at: minute, quality}), the
 ## cook on the bench ({product, ready_at, quality}, or empty), product in hand by Drugs id
 ## ({units, quality}), and cooks done (Neon unlocks after a few).
@@ -130,6 +132,7 @@ func to_dict() -> Dictionary:
 		story = story.duplicate(true), territory = territory.duplicate(true), rivals = rivals.duplicate(true),
 		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
+		contract = contract.duplicate(),
 	}
 
 
@@ -184,6 +187,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if int(version) <= 19:
 		# Versions 1-19 had no businesses.
 		d.merge({businesses = []})
+	if int(version) <= 20:
+		# Versions 1-20 had no contracts.
+		d.merge({contract = {}})
 	if int(version) <= 18:
 		# Versions 1-18 dealt only in Old Town.
 		for key: String in ["crew", "candidates"]:
@@ -282,6 +288,12 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		return null
 	for b: String in d.businesses:
 		s.businesses.append(b)
+	var hit: Variant = d.get("contract")
+	if not (hit is Dictionary and (hit.is_empty() or (_numbers(hit, ["due", "pay", "seed"]) and hit.get("district") in Districts.LIST))):
+		push_error("HustlerState: save field contract is %s, expected {} or {district, due, pay, seed}" % str(hit))
+		return null
+	if not hit.is_empty():
+		s.contract = {district = hit.district, due = int(hit.due), pay = int(hit.pay), seed = int(hit.seed)}
 	if not (d.get("plants") is Array and d.get("cook") is Dictionary and d.get("stock") is Dictionary):
 		push_error("HustlerState: save is missing plants, cook or stock")
 		return null

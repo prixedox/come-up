@@ -1264,3 +1264,35 @@ func test_the_property_office_sells_businesses_for_clean_cash() -> void:
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_string_contains(main._prompt(), "the Pizzeria is yours")
 	assert_eq(main.view.wash, Businesses.LIST.pizzeria.capacity)
+
+
+func test_a_contract_s_mark_waits_under_a_beacon_and_pays_when_dead() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	m.sim.state.layer_won = true
+	m.sim.state.weapons.append("pistol")
+	m.player.global_position = m.places.payphone
+	m._emit({ev = "view", view = m._sim_view()})
+	assert_eq(m._spot(), "payphone")
+	m.host_op({op = "contract_take"}, 1)
+	m._emit({ev = "view", view = m._sim_view()})
+	await wait_physics_frames(2)
+	var at := m.hit_job.spot(m.sim.state.contract)
+	assert_eq(District.district_at(at), m.sim.state.contract.district)
+	assert_true(m.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Contract:")))
+	m.player.teleport(at + Vector3(0, 0.1, 8))
+	await wait_physics_frames(4)
+	assert_not_null(m.hit_job.target, "the mark is there")
+	var cash := m.sim.state.dirty_cash
+	m.hit_job.target.take_damage(1000.0, m.player)
+	await wait_physics_frames(4)
+	assert_true(m.hit_job._reported, "the host is told the mark's dead")
+	# What the job asks for; Net hands ops to the current scene, which in a test is the runner.
+	m.host_op({op = "contract_done"}, 1)
+	assert_gt(m.sim.state.dirty_cash, cash, "paid")
+	m._emit({ev = "view", view = m._sim_view()})
+	await wait_physics_frames(2)
+	assert_null(m.hit_job.target, "the beacon and the people go with the job")

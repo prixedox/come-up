@@ -97,6 +97,8 @@ var boss_desk: BossDesk
 var sleeper: CarSleeper
 var front_guards: FrontGuards
 var raid_job: RaidJob
+## Contracts' targets and bodyguards; null in the greybox (no walk graph).
+var hit_job: HitJob
 var interiors: Interiors
 var race_job: RaceJob
 var mall_job: MallJob
@@ -268,6 +270,9 @@ func _ready() -> void:
 		raid_job = RaidJob.new()
 		add_child(raid_job)
 		raid_job.setup(self, walk)
+		hit_job = HitJob.new()
+		add_child(hit_job)
+		hit_job.setup(self, walk)
 	interiors = Interiors.new()
 	add_child(interiors)
 	interiors.setup(self)
@@ -425,7 +430,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "mall", "agent", "fixer", "race", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "bank", "mall", "agent", "fixer", "race", "payphone", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -450,6 +455,8 @@ func _spot() -> String:
 		return "fixer"
 	if city != null and _flat(at, places.race) <= Places.REACH:
 		return "race"
+	if city != null and _flat(at, places.payphone) <= Places.REACH:
+		return "payphone"
 	if _house_at(at) >= 0:
 		return "house"
 	if _flat(at, places.chop) <= Places.REACH:
@@ -518,6 +525,8 @@ func act() -> void:
 				_say("Chop shop: drive a stolen car into the yard, get out, then F. VIN or no VIN.")
 			else:
 				Net.request_op({op = "chop_car", car = String(stolen.name)})
+		"payphone":
+			Net.request_op({op = "contract_take"})
 		"agent":
 			Net.request_op({op = "buy_business", business = Businesses.LIST.keys()[_shown_business]})
 		"dorn":
@@ -591,6 +600,8 @@ func _prompt() -> String:
 		"house": return "F  Break in and clear the place out (after %02d:00)" % (config.burglary_from / 60)
 		"race": return race_job.prompt()
 		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
+		"payphone":
+			return "F  Answer the payphone (a contract)" if view.get("contract", {}).is_empty() else "The payphone: you've a job on (Tab: where)"
 		"agent":
 			var id: String = Businesses.LIST.keys()[_shown_business]
 			if id in view.get("businesses", []):
@@ -1243,6 +1254,10 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
 			"laundered":
 				_emit({ev = "done", text = "Washed overnight: $%d clean (the fronts kept $%d)." % [e.amount, e.fee]})
+			"contract_paid":
+				_emit({ev = "done", cue = "sting_won", text = "Contract done: $%d. Now get clear." % e.pay})
+			"contract_late":
+				_emit({ev = "done", text = "The payphone rang and rang: the mark's gone, and the job with him."})
 			"business_takings":
 				_emit({ev = "done", text = "Your businesses took $%d clean today." % e.amount})
 			"dealer_robbed":
@@ -1589,7 +1604,7 @@ func _sim_view() -> Dictionary:
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
-		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(),
+		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(), contract = s.contract.duplicate(),
 		sky = {overcast = weather.overcast, rain = weather.rain, kind = weather.kind},
 		heist_blockers = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.heist_blocker(id)
@@ -1968,6 +1983,9 @@ func phone_jobs() -> Array[String]:
 	var raid: Dictionary = view.get("raid", {})
 	if not raid.is_empty():
 		jobs.append("Raid: %s on your %s by %s." % [Empire.RIVALS[raid.rival].name.capitalize(), raid.target, _clock(raid.due)])
+	var hit: Dictionary = view.get("contract", {})
+	if not hit.is_empty():
+		jobs.append("Contract: $%d for the mark in %s (the red beacon), by %s." % [hit.pay, Districts.LIST[hit.district].name, _clock(hit.due)])
 	var crate: Dictionary = view.get("contraband", {})
 	if not crate.is_empty():
 		jobs.append("Dorn: %s for drop %d by %s." % ["truckload (in the van)" if crate.get("truck", false) else "crate",

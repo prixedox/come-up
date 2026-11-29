@@ -32,6 +32,7 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.mall, "LOADING BAY")
 	if places.race != Vector3.ZERO:
 		mark(root, places.race, "STREET RACE")
+		mark(root, places.payphone, "PAYPHONE")
 	mark(root, places.dealer, "CAR DEALER")
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:

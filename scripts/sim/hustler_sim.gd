@@ -55,6 +55,7 @@ func advance(minutes: int) -> void:
 			state.package_due = -1
 			events.append({ev = "job_failed", title = current_job().title})
 		_contraband_clock()
+		_contract_clock()
 		Empire.raid_clock(self)
 		for person in state.crew:
 			_work(person)
@@ -467,6 +468,40 @@ func contraband_drop() -> String:
 	_add_heat(config.truck_heat if crate.get("truck", false) else config.contraband_heat)
 	events.append({ev = "contraband_paid", value = crate.value})
 	return ""
+
+
+## --- Contracts: a hit taken at the payphone, the target somewhere in a part of town ---
+
+func contract_take() -> String:
+	if not state.layer_won:
+		return "The line clicks dead. Nobody hires a man who owes the shark."
+	if not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):
+		return "\"Call back when you've got a gun.\""
+	if not state.contract.is_empty():
+		return "You've a job already: in %s, by %02d:%02d." % [Districts.LIST[state.contract.district].name,
+			state.contract.due / 60 % 24, state.contract.due % 60]
+	var districts := Districts.LIST.keys()
+	state.contract = {district = districts[_roll(0, districts.size() - 1)], due = state.minute + config.contract_minutes,
+		pay = _roll(config.contract_min, config.contract_max), seed = _roll(0, 1 << 20)}
+	return ""
+
+
+## The target's down (the world saw it).
+func contract_done() -> String:
+	if state.contract.is_empty():
+		return "No job on."
+	var pay: int = state.contract.pay
+	state.contract = {}
+	_earn("contracts", pay)
+	_add_heat(config.contract_heat)
+	events.append({ev = "contract_paid", pay = pay})
+	return ""
+
+
+func _contract_clock() -> void:
+	if not state.contract.is_empty() and state.minute > state.contract.due:
+		state.contract = {}
+		events.append({ev = "contract_late"})
 
 
 func _contraband_clock() -> void:
