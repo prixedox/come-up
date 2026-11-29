@@ -35,10 +35,25 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:
 		mark(root, at, "DROP")
-	for person: Array in [[places.fence, 7], [places.shark, 3], [places.fixer, 11], [places.store, 19]]:
-		var body := BodyMesh.build(person[1])
-		root.add_child(body)
-		body.position = person[0] + Vector3(0, 0, -1.5)
+	for person: Array in PEOPLE:
+		var at: Vector3 = places.get(person[0])
+		# The greybox has no race.
+		if at != Vector3.ZERO:
+			stand(root, person[1], at + Vector3(0, 0, -1.5), at)
+
+
+## Who stands behind each mark (a place id and the body's seed): the people the player deals with.
+const PEOPLE := [["fence", 7], ["shark", 3], ["fixer", 11], ["store", 19], ["dorn", 23], ["chop", 29],
+	["race", 31], ["guns", 37], ["dealer", 41], ["city_hall", 43], ["mall", 47], ["jewels", 53]]
+
+
+## A person with body `seed` standing at `at`, facing `toward`.
+static func stand(root: Node3D, seed: int, at: Vector3, toward: Vector3) -> void:
+	var body := BodyMesh.build(seed)
+	root.add_child(body)
+	body.position = at
+	# BodyMesh faces -Z; turning only, as the body's own scale is its height.
+	body.rotation.y = atan2(at.x - toward.x, at.z - toward.z)
 
 
 ## The jeweller's display cases in a row behind its mark, glass over gold; JewelJob hides each one smashed.

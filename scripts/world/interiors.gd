@@ -12,13 +12,14 @@ const DEPTH := 40.0
 const HEIGHT := 3.0
 ## Where the door stands in a room: this far in from its +Z wall.
 const DOOR_IN := 1.2
-## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour}
+## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour, keeper: the
+## seed of whoever works there (HustleDressing.PEOPLE's), when someone does}
 const ROOMS := {
 	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
-	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff")},
-	"store": {size = Vector2(9, 8), floor = &"tiles", wall = &"block", light = Color("f0f6ff")},
-	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0")},
+	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff"), keeper = 37},
+	"store": {size = Vector2(9, 8), floor = &"tiles", wall = &"block", light = Color("f0f6ff"), keeper = 19},
+	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0"), keeper = 53},
 	"club": {size = Vector2(8, 7), floor = &"planks", wall = &"block", light = Color("ffb070")},
 }
 ## Seconds a wanted player may stay in a room with no heist going on in it.
@@ -135,6 +136,9 @@ func _build(id: String, spec: Dictionary) -> Node3D:
 		var piece: Vector3 = item[0]
 		var at: Vector3 = item[1]
 		_slab(room, body, piece, at + Vector3(0, piece.y / 2.0, 0), MeshKit.flat(item[2]))
+	if spec.has("keeper"):
+		# The one who works here, behind the counter, facing the door.
+		HustleDressing.stand(room, spec.keeper, Vector3(0, 0, -size.y / 2.0 + 0.9), Vector3(0, 0, size.y / 2.0))
 	var lamp := OmniLight3D.new()
 	lamp.light_color = spec.light
 	lamp.light_energy = 1.6
