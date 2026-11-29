@@ -7,6 +7,8 @@ const TARGET_DEBT_DAY := 10.0
 ## Cash normal play keeps back from the shark: two days of rent, so a day lying low can be paid.
 const RESERVE := 500
 const Tier := HustlerConfig.CarTier
+## Suburban front doors, about as many as the city has.
+const HOUSES := 24
 
 var steal_minutes := HustlerConfig.real_minutes(4)
 
@@ -33,6 +35,7 @@ func _init() -> void:
 	_debt_scenarios()
 	_heat_scenarios()
 	_operator_scenarios()
+	_late_rackets()
 	print("\nAll checks pass." if failures == 0 else "\n%d check(s) fail." % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -326,6 +329,64 @@ func _operator_run(seed: int, hours: int, workers: bool, player: bool) -> float:
 				_require(sim.sell_parts(0.0))
 		_mind_the_heat(sim)
 	return (sim.state.dirty_cash + sim.state.parts_value - start) / float(hours)
+
+
+## The late rackets kept up for hours, heat and its costs included (bribes, lying low, seizures), against
+## the garage's car rows: a repeatable racket should pay more than a mid car and less than twice a premium
+## one, or it makes the rest of the game pointless. Real minutes per run are estimates from the city.
+func _late_rackets() -> void:
+	print("\nLate rackets kept up for 6 real hours (dirty cash per real hour, heat costs included):")
+	var hours := 6
+	var mid := _per_real_hour(Tier.MID, true)
+	var premium := _per_real_hour(Tier.PREMIUM, true)
+	var rows := {
+		# Yard to a drop across town on foot or by car, and back.
+		"Dorn's crates": func(sim: HustlerSim) -> void:
+			_require(sim.contraband_pickup())
+			sim.advance(HustlerConfig.real_minutes(5) / 2)
+			_require(sim.contraband_drop()),
+		# A stolen van to the yard, loaded, driven to the drop.
+		"Dorn's truckloads": func(sim: HustlerSim) -> void:
+			sim.advance(HustlerConfig.real_minutes(2))
+			_require(sim.contraband_pickup(true))
+			sim.advance(HustlerConfig.real_minutes(3))
+			_require(sim.contraband_drop()),
+		# Book, drive to the start, a lap; seven in ten won.
+		"Street races": func(sim: HustlerSim) -> void:
+			var error := sim.race_bet()
+			if error != "":
+				sim.advance(HustlerConfig.real_minutes(1))
+				return
+			sim.advance(HustlerConfig.real_minutes(2))
+			if sim._roll(1, 10) <= 7:
+				_require(sim.race_won()),
+		# A house a real minute, every house each night; by day the player does nothing else here.
+		"Burglary (whole day)": func(sim: HustlerSim) -> void:
+			var m := sim.state.minute % HustlerConfig.MINUTES_PER_DAY
+			if m >= sim.config.burglary_until and m < sim.config.burglary_from:
+				sim.advance(sim.config.burglary_from - m)
+				return
+			for house in HOUSES:
+				if sim.burgle(house) == "":
+					sim.advance(HustlerConfig.real_minutes(1))
+					return
+			sim.advance(HustlerConfig.real_minutes(1)),
+	}
+	for row: String in rows:
+		var total := 0.0
+		for seed in range(1, SEEDS + 1):
+			var sim := _bench(seed, 100000)
+			sim.state.story = {dorn = {index = Story.CONTACTS.dorn.missions.size(), progress = 0}}
+			var start := sim.state.dirty_cash
+			var end := sim.state.minute + HustlerConfig.real_minutes(60) * hours
+			while sim.state.minute < end:
+				rows[row].call(sim)
+				_mind_the_heat(sim)
+			total += (sim.state.dirty_cash - start) / float(hours)
+		var per_hour := roundi(total / SEEDS)
+		print("  %-26s %8d" % [row, per_hour])
+		_check("%s pay between a mid car ($%d) and twice a premium one ($%d)" % [row, mid, premium * 2],
+			per_hour > mid and per_hour < premium * 2)
 
 
 func _mind_the_heat(sim: HustlerSim) -> void:

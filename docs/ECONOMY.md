@@ -211,3 +211,24 @@ skill/2) of the player's pace: ~47% for an average worker.
 - Open question for Martin: should the Operator layer's extra volume be safe from heat (workers' thefts in
   other districts, lower heat per worker theft), or is heat the intended brake, with the 1.5× target
   reached through higher-value work (mid cars, printing, the front)?
+
+### Late rackets (2026-11-29)
+
+`tools/balance.gd` now keeps each late racket up for 6 real hours over 50 seeds, heat costs included
+(bribes, lying low, seized crates), and checks it pays more than a mid car in the garage ($2,699/real h)
+and less than twice a premium one ($14,392). Minutes per run are estimates from the city: a crate 2.5,
+a truckload 5 (2 to bring a stolen van), a race 2 (seven in ten won), a house 1.
+
+| Row | $/real hour |
+|---|---|
+| Dorn's crates | 12,841 |
+| Dorn's truckloads | 11,985 |
+| Street races | 5,923 |
+| Burglary (whole day, nothing else by day) | 6,604 |
+
+- Tuning: truckloads were $3,000-6,000 for 8 heat in 2 game hours, which made $31,693/real h. Now
+  $1,800-3,200 for 10 heat in 4 game hours (the old window was shorter than the drive): about a crate's
+  rate per hour, twice a crate per trip.
+- Heat is the brake on smuggling: a crate run at 2 real minutes earns less per hour than at 2.5,
+  because the extra heat costs more in bribes and lost days than the extra runs bring.
+- Not measured yet: drugs with district demand, heists (one-offs on cooldowns), the front and laundering.
