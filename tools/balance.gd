@@ -372,11 +372,19 @@ func _late_rackets() -> void:
 					return
 			sim.advance(HustlerConfig.real_minutes(1)),
 	}
+	for product: String in ["chalk", "neon", "halo"]:
+		rows["Cook and sell " + product] = _cook_and_sell.bind(product)
+	rows["Every heist when ready"] = _heists_when_ready
+	var rates := {}
 	for row: String in rows:
 		var total := 0.0
 		for seed in range(1, SEEDS + 1):
 			var sim := _bench(seed, 100000)
-			sim.state.story = {dorn = {index = Story.CONTACTS.dorn.missions.size(), progress = 0}}
+			sim.state.story = {dorn = {index = Story.CONTACTS.dorn.missions.size(), progress = 0},
+				kovac = {index = Story.CONTACTS.kovac.missions.size(), progress = 0}}
+			sim.state.has_flat = true
+			sim.state.cooks_done = 10
+			sim.state.weapons.append("pistol")
 			var start := sim.state.dirty_cash
 			var end := sim.state.minute + HustlerConfig.real_minutes(60) * hours
 			while sim.state.minute < end:
@@ -384,9 +392,53 @@ func _late_rackets() -> void:
 				_mind_the_heat(sim)
 			total += (sim.state.dirty_cash - start) / float(hours)
 		var per_hour := roundi(total / SEEDS)
+		rates[row] = per_hour
 		print("  %-26s %8d" % [row, per_hour])
+		if row == "Cook and sell chalk":
+			# The first cook, open from the start: it only has to beat the junkers it sits beside.
+			var junker := _per_real_hour(Tier.JUNKER, true)
+			_check("Chalk pays more than junkers in the garage ($%d)" % junker, per_hour > junker)
+			continue
 		_check("%s pay between a mid car ($%d) and twice a premium one ($%d)" % [row, mid, premium * 2],
 			per_hour > mid and per_hour < premium * 2)
+	var top: String = rates.keys().reduce(func(a: String, b: String) -> String: return a if rates[a] >= rates[b] else b)
+	_check("The heists are the best-paying work (top: %s)" % top, top == "Every heist when ready")
+
+
+## The bench kept busy at quality 0.7 and the batch sold hand to hand in the best-paying part of town,
+## half a real minute a unit, while the heat is under the second investigation step (past it buyers
+## turn out to be police too often); the flat's rent is paid.
+func _cook_and_sell(sim: HustlerSim, product: String) -> void:
+	# No cooking ahead of what can be sold: a pile at the flat is what a raid takes.
+	if sim.state.cook.is_empty() and sim.state.stock.get(product, {units = 0}).units < Drugs.PRODUCTS[product].units:
+		_require(sim.start_cook(product, 0.7))
+	if sim.state.stock.has(product) and sim.state.heat < sim.config.investigation_at[1]:
+		# Price against the risk of an undercover buyer, as a player soon learns to weigh them.
+		var worth := func(d: String) -> float: return Districts.price_mult(d, product) / Districts.LIST[d].undercover
+		var best := ""
+		for district: String in Districts.LIST:
+			if best == "" or worth.call(district) > worth.call(best):
+				best = district
+		_require(sim.sell_drug(product, 1, best))
+		sim.advance(HustlerConfig.real_minutes(1) / 2)
+	else:
+		sim.advance(HustlerConfig.real_minutes(1))
+
+
+## Each heist as soon as its cooldown and the heat allow: 3 real minutes a prep, 5 for the finale, 80%
+## clean. Between them the player waits (does nothing else), so this is the heists' own rate.
+func _heists_when_ready(sim: HustlerSim) -> void:
+	for id: String in Heists.LIST:
+		var prep := sim.next_prep(id)
+		if prep != "":
+			if sim.prep_done(id, prep) == "":
+				sim.advance(HustlerConfig.real_minutes(3))
+				return
+		elif sim.heist_blocker(id) == "":
+			_require(sim.finish_heist(id, 0.8))
+			sim.advance(HustlerConfig.real_minutes(5))
+			return
+	sim.advance(HustlerConfig.real_minutes(1))
 
 
 func _mind_the_heat(sim: HustlerSim) -> void:

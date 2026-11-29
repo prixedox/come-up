@@ -589,6 +589,9 @@ func test_busted_costs_a_share_of_the_cash_the_car_and_heat() -> void:
 	assert_eq(sim.events[0], {ev = "busted", fine = 300, car_id = id})
 	assert_eq(sim.bust(-1), "", "caught on foot")
 	assert_eq(sim.events[-1].car_id, -1)
+	sim.state.dirty_cash = 100000
+	sim.bust(-1)
+	assert_eq(sim.state.dirty_cash, 100000 - sim.config.busted_fine_max, "a fortune loses the capped fine only")
 
 
 func test_the_chop_shop_pays_less_than_the_dealer_but_wants_no_new_vin() -> void:

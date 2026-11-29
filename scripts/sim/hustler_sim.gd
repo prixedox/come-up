@@ -1074,16 +1074,20 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 	if lot.is_empty() or lot.units < units or units <= 0:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
+	var value := roundi(Drugs.unit_price(product, lot.quality) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district))
 	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
-		var fine := state.dirty_cash * config.busted_fine_percent / 100
+		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine
 		_add_heat(config.heat_busted)
+		if lot.units == 0:
+			state.stock.erase(product)
 		events.append({ev = "undercover", product = product, units = units, fine = fine})
 		return ""
-	_earn("drugs", roundi(Drugs.unit_price(product, lot.quality) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district)))
+	_earn("drugs", value)
 	# Held ground looks after its own: deals there bring less heat.
 	var held := 0.7 if Empire.holds(self, district) else 1.0
-	_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held))
+	if _roll(1, 100) <= config.drug_heat_percent:
+		_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held))
 	if lot.units == 0:
 		state.stock.erase(product)
 	return ""
@@ -1236,10 +1240,14 @@ func _check_won() -> void:
 		_new_candidates()
 
 
+func _bust_fine() -> int:
+	return mini(state.dirty_cash * config.busted_fine_percent / 100, config.busted_fine_max)
+
+
 ## The police caught a player: a fine out of the dirty cash, the stolen car they had (`car_id`,
 ## or -1) taken, and more heat.
 func bust(car_id: int) -> String:
-	var fine := state.dirty_cash * config.busted_fine_percent / 100
+	var fine := _bust_fine()
 	state.dirty_cash -= fine
 	var had := state.stolen_cars.filter(func(c: Dictionary) -> bool: return c.id == car_id)
 	for car in had:

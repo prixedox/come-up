@@ -9,12 +9,12 @@ extends RefCounted
 
 const PRODUCTS := {
 	"moss": {name = "Moss", grown = true, units = 10, price = 35, heat = 1, unlock_cooks = 0},
-	"chalk": {name = "Chalk", grown = false, units = 20, price = 60, heat = 2, ingredients = 400,
+	"chalk": {name = "Chalk", grown = false, units = 20, price = 60, heat = 1, ingredients = 400,
 		cook_minutes = 10 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 0},
-	"neon": {name = "Neon", grown = false, units = 20, price = 130, heat = 3, ingredients = 900,
+	"neon": {name = "Neon", grown = false, units = 20, price = 130, heat = 1, ingredients = 900,
 		cook_minutes = 15 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 3},
 	# The top shelf: dear to cook, slow, hot to sell, and only after a lot of practice.
-	"halo": {name = "Halo", grown = false, units = 15, price = 260, heat = 5, ingredients = 2200,
+	"halo": {name = "Halo", grown = false, units = 15, price = 260, heat = 2, ingredients = 2200,
 		cook_minutes = 20 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 8},
 }
 

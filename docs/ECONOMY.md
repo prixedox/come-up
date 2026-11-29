@@ -214,21 +214,34 @@ skill/2) of the player's pace: ~47% for an average worker.
 
 ### Late rackets (2026-11-29)
 
-`tools/balance.gd` now keeps each late racket up for 6 real hours over 50 seeds, heat costs included
-(bribes, lying low, seized crates), and checks it pays more than a mid car in the garage ($2,699/real h)
-and less than twice a premium one ($14,392). Minutes per run are estimates from the city: a crate 2.5,
-a truckload 5 (2 to bring a stolen van), a race 2 (seven in ten won), a house 1.
+`tools/balance.gd` keeps each late racket up for 6 real hours over 50 seeds, heat costs included (bribes,
+lying low, raids, seizures, undercover fines), and checks it pays more than a mid car in the garage
+($2,699/real h) and less than twice a premium one ($14,392); chalk, the first cook, only has to beat
+junkers in the garage ($1,180); and the heists must top the list. Minutes per run are estimates from the
+city: a crate 2.5, a truckload 5 (2 to bring a stolen van), a race 2 (seven in ten won), a house 1, a
+drug unit sold hand to hand 0.5, a heist prep 3 and a finale 5 (80% clean).
 
 | Row | $/real hour |
 |---|---|
-| Dorn's crates | 12,841 |
-| Dorn's truckloads | 11,985 |
-| Street races | 5,923 |
-| Burglary (whole day, nothing else by day) | 6,604 |
+| Cook and sell chalk (the docks) | 2,516 |
+| Cook and sell neon | 5,115 |
+| Street races | 5,623 |
+| Cook and sell halo | 6,056 |
+| Burglary (whole day, nothing else by day) | 6,304 |
+| Dorn's truckloads | 7,608 |
+| Dorn's crates | 7,818 |
+| Every heist as soon as it's ready | 9,574 |
 
-- Tuning: truckloads were $3,000-6,000 for 8 heat in 2 game hours, which made $31,693/real h. Now
-  $1,800-3,200 for 10 heat in 4 game hours (the old window was shorter than the drive): about a crate's
-  rate per hour, twice a crate per trip.
-- Heat is the brake on smuggling: a crate run at 2 real minutes earns less per hour than at 2.5,
-  because the extra heat costs more in bribes and lost days than the extra runs bring.
-- Not measured yet: drugs with district demand, heists (one-offs on cooldowns), the front and laundering.
+Tuning on the way:
+- Drugs lost money (-$10k to -$16k/h). Three causes: a bust's fine was 30% of all dirty cash (one bust
+  with $100k on hand cost $30k), every unit sold added its full heat while heat only decays 10% a day,
+  and an undercover buyer cost more than the units were worth. Now a bust's fine is capped at $1,000
+  (`busted_fine_max`), an undercover fine at 3 times the deal (`undercover_fine_deals`), a hand-to-hand
+  sale draws its heat one time in four (`drug_heat_percent` 25), and product heat per unit is chalk 1,
+  neon 1, halo 2 (was 2, 3, 5).
+- Fixed on the way: a sale to an undercover cop that took the last units left an empty lot in the stock.
+- Smuggling paid more than the heists: crates are now $400-1,000 (was $600-1,500), truckloads
+  $1,200-2,200 (was $3,000-6,000 on 2026-11-28) for 10 heat with a four-hour window the drive fits in.
+- The scripted dealer sells only under the second investigation step, cooks only when the last batch is
+  nearly gone, and sells where the price is best against the risk of an undercover buyer.
+- Not measured yet: the front and laundering, crew corners, the races' real win rate.

@@ -132,15 +132,15 @@ var heist_cut_percent := 10
 ## stopped and seized.
 var contraband_drops := 3
 var contraband_minutes := 180
-var contraband_min := 600
-var contraband_max := 1500
+var contraband_min := 400
+var contraband_max := 1000
 var contraband_heat := 4
 var contraband_stop_heat := 60
 var contraband_stop_percent := 25
 ## A truckload: a stolen van loaded at Dorn's yard pays truck_min..max at the drop within truck_minutes,
 ## for truck_heat; it's seized as a crate is.
-var truck_min := 1800
-var truck_max := 3200
+var truck_min := 1200
+var truck_max := 2200
 var truck_minutes := 240
 var truck_heat := 10
 var heist_bonus_percent := 25
@@ -185,12 +185,19 @@ var robbed_units := 4
 ## From this heat on, a buyer may be an undercover cop, undercover_percent of the deals.
 var undercover_heat := 25
 var undercover_percent := 8
+## A hand-to-hand sale draws its heat only this often: one deal on a corner is nothing, a corner busy
+## all night is. Without it heat's daily decay held a dealer to a few units a day (ECONOMY.md).
+var drug_heat_percent := 25
+## Sold to an undercover cop: the fine is the bust's, at most this many times the deal's worth.
+var undercover_fine_deals := 3
 ## Killed: the hospital bill is this share of the dirty cash.
 var hospital_percent := 20
 ## From this heat on, a theft someone saw brings the police after the thief (a chase).
 var chase_heat := 50
-## Caught by the police: they keep this share of the dirty cash and the car, and the heat rises.
+## Caught by the police: they keep this share of the dirty cash (at most busted_fine_max) and the car,
+## and the heat rises. The cap keeps one bust from wiping out a late game's savings.
 var busted_fine_percent := 30
+var busted_fine_max := 1000
 var heat_busted := 10
 ## A bribe (through the shark's cop) takes this much heat off, at most once a day, for a price that
 ## rises with the heat.
