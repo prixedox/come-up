@@ -624,3 +624,25 @@ func test_a_race_won_pays_the_stake_twice_and_only_after_a_stake() -> void:
 	assert_ne(sim.race_won(), "", "one prize a stake")
 	sim.state.dirty_cash = 0
 	assert_ne(sim.race_bet(), "")
+
+
+func test_a_house_is_burgled_by_night_once_a_night() -> void:
+	var sim := _sim(0)
+	sim.config.burglary_wake_percent = 0
+	sim.state.minute = 3 * DAY + 13 * 60
+	assert_ne(sim.burgle(4), "", "not by day")
+	sim.state.minute = 3 * DAY + 23 * 60
+	assert_eq(sim.burgle(4), "")
+	assert_between(sim.state.dirty_cash, sim.config.burglary_min, sim.config.burglary_max)
+	assert_eq(sim.state.earned.burglary, sim.state.dirty_cash)
+	sim.state.minute = 4 * DAY + 2 * 60
+	assert_ne(sim.burgle(4), "", "the same night, past midnight")
+	assert_eq(sim.burgle(5), "", "next door is fair game")
+	sim.state.minute = 4 * DAY + 23 * 60
+	assert_eq(sim.burgle(4), "", "the next night")
+	sim.config.burglary_wake_percent = 100
+	var heat := sim.state.heat
+	sim.state.minute = 5 * DAY + 23 * 60
+	sim.burgle(6)
+	assert_eq(sim.state.heat, heat + sim.config.burglary_heat)
+	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "burglar_seen"))

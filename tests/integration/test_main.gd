@@ -1150,3 +1150,20 @@ func test_a_street_race_round_the_block_under_the_time_pays() -> void:
 	# race_won went to the scene's Main too: apply it here.
 	m.host_op({op = "race_won"}, 1)
 	assert_eq(m.sim.state.dirty_cash, 1000 + m.config.race_stake)
+
+
+func test_a_suburban_front_door_is_broken_into_by_night() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var door: Vector3 = District.house_doors()[3]
+	m.player.global_position = door
+	assert_eq(m._spot(), "house")
+	assert_string_contains(m._prompt(), "Break in")
+	m.sim.config.burglary_wake_percent = 0
+	m.sim.state.minute = 2 * HustlerConfig.MINUTES_PER_DAY + 23 * 60
+	var cash: int = m.sim.state.dirty_cash
+	m.host_op({op = "burgle", house = m._house_at(door)}, 1)
+	assert_gt(m.sim.state.dirty_cash, cash)

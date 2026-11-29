@@ -107,6 +107,19 @@ static func layout() -> EstateLayout:
 	return _layout
 
 
+## The suburbs' front doors, at the end of each garden path: burgled by night. Places can't hold them:
+## the layout is built from Places.
+static func house_doors() -> Array[Vector3]:
+	var doors: Array[Vector3] = []
+	for b: Dictionary in layout().buildings:
+		if b.kind in [&"house", &"semi_house"]:
+			var r: Rect2 = b.rect
+			var z: float = r.position.y + ModernBuilder.GARDEN_FRONT if b.front.y < 0.0 else r.end.y - ModernBuilder.GARDEN_FRONT
+			for x: float in ([r.get_center().x] if b.kind == &"house" else [r.position.x + r.size.x / 4.0, r.end.x - r.size.x / 4.0]):
+				doors.append(Vector3(x, 0, z))
+	return doors
+
+
 static func places() -> Places:
 	if _places == null:
 		_places = _make_places()

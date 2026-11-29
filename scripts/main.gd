@@ -64,6 +64,8 @@ const DEFAULT_SAVE := "user://save.json"
 const TRAFFIC := 8
 ## Townspeople in the pool; how many are out round the player is each district's CROWD share of it.
 const PEDESTRIANS := 40
+## A front door is this near to break in at (the doors are 14 m apart at most).
+const HOUSE_REACH := 2.5
 const TRAFFIC_GAP := 30.0
 const INVESTIGATION := ["no investigation", "rumours", "surveillance", "an informant"]
 
@@ -95,6 +97,8 @@ var front_guards: FrontGuards
 var raid_job: RaidJob
 var interiors: Interiors
 var race_job: RaceJob
+## District.house_doors(), or none in the greybox.
+var _house_doors: Array[Vector3] = []
 var work_sounds: WorkSounds
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
@@ -241,6 +245,7 @@ func _ready() -> void:
 	player.died.connect(_on_died)
 	if not use_greybox:
 		var layout := District.layout()
+		_house_doors = District.house_doors()
 		var walk := WalkGraph.from_layout(layout)
 		lanes = LaneGraph.from_layout(layout)
 		# An empty lane graph: Come Up drives its own traffic (_add_traffic), in its own kinds.
@@ -432,6 +437,8 @@ func _spot() -> String:
 		return "fixer"
 	if city != null and _flat(at, places.race) <= Places.REACH:
 		return "race"
+	if _house_at(at) >= 0:
+		return "house"
 	if _flat(at, places.chop) <= Places.REACH:
 		return "chop"
 	if _flat(at, places.dorn) <= Places.REACH:
@@ -483,6 +490,8 @@ func act() -> void:
 				_say("Fixer: %s" % view.job_brief)
 			else:
 				Net.request_op({op = "take_job"})
+		"house":
+			Net.request_op({op = "burgle", house = _house_at(at)})
 		"race":
 			if race_job.racing():
 				_say("You're in a race already: the ring.")
@@ -558,6 +567,7 @@ func _prompt() -> String:
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
 			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
+		"house": return "F  Break in and clear the place out (after %02d:00)" % (config.burglary_from / 60)
 		"race": return race_job.prompt()
 		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
 		"dorn": return "F  Take a crate" if view.get("contraband", {}).is_empty() else "Dorn's yard: the crate's on you (Tab: where)"
@@ -1095,6 +1105,10 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "armour"})
 		"race_bet":
 			Net.tell(peer, {ev = "race_on"})
+		"burgle":
+			Net.tell(peer, {ev = "done", text = "In and out: $%d of goods, sold on before morning." % (sim.state.dirty_cash - cash_before)})
+			if sim.events.any(func(e: Dictionary) -> bool: return e.ev == "burglar_seen"):
+				Net.tell(peer, {ev = "chase"})
 		"race_won":
 			Net.tell(peer, {ev = "done", text = "Under the time: the organiser pays $%d." % (config.race_stake * 2)})
 		"hospital":
@@ -1191,6 +1205,8 @@ func _show_sim_events() -> void:
 					Empire.RIVALS[e.rival].name, e.target, _clock(e.due)]})
 			"raid_beaten":
 				_emit({ev = "done", text = "The raid's broken: $%d off them, and %s think twice now." % [e.take, Empire.RIVALS[e.rival].name]})
+			"burglar_seen":
+				_emit({ev = "done", text = "A light went on next door: someone's calling it in. Go."})
 			"contraband_paid":
 				_emit({ev = "done", text = "Dorn's crate handed over: $%d." % e.value})
 			"contraband_seized":
@@ -1851,6 +1867,14 @@ func _nearest_stolen(at: Vector3) -> Car:
 
 
 ## A re-VINned car parked on the dealer's lot.
+## The suburban front door within reach of `at`, as an index into places.houses, or -1.
+func _house_at(at: Vector3) -> int:
+	for i in _house_doors.size():
+		if _flat(at, _house_doors[i]) <= HOUSE_REACH:
+			return i
+	return -1
+
+
 ## A stolen car standing empty in the chop shop's yard.
 func _stolen_in_chop_yard() -> Car:
 	for car: Car in cars.get_children():

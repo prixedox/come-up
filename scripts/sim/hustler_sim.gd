@@ -1118,6 +1118,27 @@ func race_won() -> String:
 	return ""
 
 
+## Houses burgled tonight (door index -> the night's day), so each is done once a night. Not saved.
+var _burgled := {}
+
+
+## Door `house` burgled by night: its goods, sold on at once; maybe a neighbour wakes.
+func burgle(house: int) -> String:
+	var m := state.minute % HustlerConfig.MINUTES_PER_DAY
+	if m >= config.burglary_until and m < config.burglary_from:
+		return "Too many eyes by day. Come back after %02d:00." % (config.burglary_from / 60)
+	# A night runs over midnight: count it from the evening it started.
+	var night := floori(float(state.minute - config.burglary_until) / HustlerConfig.MINUTES_PER_DAY)
+	if _burgled.get(house, -1) == night:
+		return "This one's been done tonight."
+	_burgled[house] = night
+	_earn("burglary", _roll(config.burglary_min, config.burglary_max))
+	if _roll(1, 100) <= config.burglary_wake_percent:
+		_add_heat(config.burglary_heat)
+		events.append({ev = "burglar_seen"})
+	return ""
+
+
 ## A vest for the buyer (the world puts it on them); dirty cash like the rest of the dealer's stock.
 func buy_armour() -> String:
 	if not _try_pay(config.armour_price):

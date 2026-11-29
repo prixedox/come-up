@@ -142,3 +142,12 @@ func test_every_race_checkpoint_is_on_a_street() -> void:
 			for p: Vector2 in lane.points:
 				nearest = minf(nearest, p.distance_to(point))
 		assert_lt(nearest, RaceJob.REACH, "checkpoint %s is %.1f m from a lane" % [point, nearest])
+
+
+func test_every_suburban_house_has_a_front_door_to_break_in_at() -> void:
+	var doors := District.house_doors()
+	var houses := District.layout().buildings.filter(func(b: Dictionary) -> bool: return b.kind in [&"house", &"semi_house"])
+	assert_gt(houses.size(), 10)
+	assert_gte(doors.size(), houses.size())
+	for door: Vector3 in doors:
+		assert_eq(District.district_at(door), "suburbs", str(door))

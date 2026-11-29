@@ -151,6 +151,15 @@ var ammo_price := 100
 var armour_price := 400
 ## A street race's stake, dirty cash; a win pays it back twice over.
 var race_stake := 500
+## Burglary: a house by night pays burglary_min..max; burglary_wake_percent of them wake someone, who
+## calls it in (burglary_heat, and the police are told).
+var burglary_min := 150
+var burglary_max := 650
+var burglary_wake_percent := 25
+var burglary_heat := 6
+## The night burglaries happen in, minutes of the day: from burglary_from to burglary_until.
+var burglary_from := 22 * 60
+var burglary_until := 5 * 60
 ## The drug racket (milestone 10): a flat rented by the day holds grow_slots plants and the cook
 ## bench. A plant costs seed_price, grows for grow_minutes and needs water every water_minutes;
 ## each minute dry costs it drought_per_minute of its quality.
