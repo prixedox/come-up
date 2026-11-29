@@ -157,3 +157,18 @@ func test_a_raid_on_the_way_survives_a_save_and_an_old_save_has_none() -> void:
 	bad.raid = {rival = "nobody", target = "flat", due = 1}
 	assert_null(HustlerState.from_dict(bad))
 	assert_push_error("raid")
+
+
+func test_on_a_rivals_ground_their_dealers_undercut_and_every_deal_angers_them() -> void:
+	var takes := {}
+	for held: bool in [true, false]:
+		var sim := _sim()
+		sim.config.undercover_percent = 0
+		sim.state.territory.docks.rival = 75 if held else 0
+		sim.state.stock = {moss = {units = 10, quality = 1.0}}
+		var cash := sim.state.dirty_cash
+		var anger: int = sim.state.rivals.varga.anger
+		assert_eq(HustlerOps.apply(sim, {op = "sell_drug", product = "moss", units = 10, district = "docks"}, {}), "")
+		takes[held] = sim.state.dirty_cash - cash
+		assert_eq(sim.state.rivals.varga.anger - anger, Empire.RIVAL_GROUND_ANGER if held else 0)
+	assert_eq(takes[true], roundi(takes[false] * Empire.RIVAL_GROUND_PRICE))

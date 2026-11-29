@@ -73,7 +73,7 @@ func city_lines() -> Array[String]:
 	for district: String in territory:
 		var t: Dictionary = territory[district]
 		var rival: String = Empire.RIVALS[Empire.DISTRICTS[district].rival].name
-		var held: String = "  HELD" if t.crew >= Empire.HOLD else ""
+		var held: String = "  HELD" if t.crew >= Empire.HOLD else "  their dealers undercut you" if t.rival >= Empire.HOLD else ""
 		var led: String = "  run by %s" % t.lieutenant_name if t.lieutenant_name != "" else ""
 		var wants: Array = Districts.LIST[district].demand.keys().filter(func(p: String) -> bool: return Districts.LIST[district].demand[p] > 1.0)
 		var buys: String = "  wants %s" % ", ".join(wants.map(Drugs.name_of)) if not wants.is_empty() else ""

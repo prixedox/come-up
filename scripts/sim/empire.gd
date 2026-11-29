@@ -15,6 +15,10 @@ extends RefCounted
 const RAID_MINUTES := 240
 const RAID_BEATEN_CALM := 20
 const RAID_POCKETS := Vector2i(200, 700)
+## On a rival's held ground their own dealers undercut the crew's (this share of the price), and every
+## deal there angers them a little.
+const RIVAL_GROUND_PRICE := 0.85
+const RIVAL_GROUND_ANGER := 1
 ## Control at which the crew holds a district.
 const HOLD := 60
 const RIVALS := {
@@ -86,7 +90,16 @@ static func gain(sim: HustlerSim, district: String, amount: float) -> void:
 ## An applied request: work done in a district wins it over.
 static func on_op(sim: HustlerSim, op: Dictionary) -> void:
 	if op.get("op") == "sell_drug":
-		gain(sim, op.get("district", "old_town"), PER_UNIT * int(op.get("units", 1)))
+		var district: String = op.get("district", "old_town")
+		if rival_holds(sim, district):
+			var r: Dictionary = sim.state.rivals[DISTRICTS[district].rival]
+			r.anger = mini(100, r.anger + RIVAL_GROUND_ANGER)
+		gain(sim, district, PER_UNIT * int(op.get("units", 1)))
+
+
+## The street price's share in `district`: undercut where a rival holds it.
+static func street_mult(sim: HustlerSim, district: String) -> float:
+	return RIVAL_GROUND_PRICE if rival_holds(sim, district) else 1.0
 
 
 ## A gun on a rival front's manager: their cash, their ground, their anger.

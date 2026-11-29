@@ -1049,7 +1049,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 		return
 	lot.units -= 1
-	var price := roundi(Drugs.unit_price(product, lot.quality) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product))
+	var price := roundi(Drugs.unit_price(product, lot.quality) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner))
 	if lot.units == 0:
 		state.stock.erase(product)
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
@@ -1075,7 +1075,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 		_add_heat(config.heat_busted)
 		events.append({ev = "undercover", product = product, units = units, fine = fine})
 		return ""
-	_earn("drugs", roundi(Drugs.unit_price(product, lot.quality) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product)))
+	_earn("drugs", roundi(Drugs.unit_price(product, lot.quality) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district)))
 	# Held ground looks after its own: deals there bring less heat.
 	var held := 0.7 if Empire.holds(self, district) else 1.0
 	_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held))
