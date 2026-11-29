@@ -14,8 +14,10 @@ const NOISE_SCALE := 400.0
 const ROAD_GRADE := 0.08
 ## Ground this far either side of a road's edge is the road's own level...
 const ROAD_VERGE := 4.0
-## ...and blends into the terrain over this much more.
+## ...and blends into the terrain over this much more, or wider where the road runs far above or
+## below the ground: a cutting's or embankment's bank is never steeper than 1 in BANK_RUN.
 const ROAD_BLEND := 12.0
+const BANK_RUN := 1.5
 ## A cut's banks slope from its bed to the terrain over this width either side.
 const CUT_BANK := 10.0
 ## A road end this close to another road joins it, so the two share a level there.
@@ -74,7 +76,7 @@ func grade(roads: Array[Dictionary]) -> void:
 		var levels := PackedFloat32Array()
 		for k in steps + 1:
 			levels.append(_ground(from.lerp(to, float(k) / steps), false))
-		_roads.append({from = from, to = to, width = float(road.width), levels = levels})
+		_roads.append({from = from, to = to, width = float(road.width), levels = levels, ground = levels.duplicate()})
 	var reach := ROAD_VERGE + GRID + ROAD_BLEND
 	for i in _roads.size():
 		var r: Dictionary = _roads[i]
@@ -98,6 +100,98 @@ func grade(roads: Array[Dictionary]) -> void:
 				a.levels[j[1]] = low
 				b.levels[j[3]] = low
 				changed = true
+	_hold_to_pads(joins)
+	# Deep cuttings and high banks reach further out: file each road under the cells its banks touch.
+	for i in _roads.size():
+		var r: Dictionary = _roads[i]
+		var deepest := 0.0
+		for k in r.levels.size():
+			deepest = maxf(deepest, absf(r.ground[k] - r.levels[k]))
+		var box := Rect2(r.from, Vector2.ZERO).expand(r.to).grow(r.width / 2.0 + ROAD_VERGE + GRID + maxf(ROAD_BLEND, deepest * BANK_RUN))
+		var lo := WorldCells.cell_of(box.position)
+		var hi := WorldCells.cell_of(box.end)
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				_road_cells.add(WorldCells.cell_rect(Vector2i(x, y)).get_center(), i)
+
+
+## On a pad a road keeps the pad's height exactly; off it, within ROAD_GRADE of every pad level it
+## passes (along the road, through joins), so the climb happens on the open ground between pads.
+## Pads too far apart in height for the grade get a push_error naming the road.
+func _hold_to_pads(joins: Array) -> void:
+	# Bounds per level: the road may lie no lower than `low` and no higher than `high`.
+	var lows: Array[PackedFloat32Array] = []
+	var highs: Array[PackedFloat32Array] = []
+	var any_pad := false
+	for r: Dictionary in _roads:
+		var low := PackedFloat32Array()
+		var high := PackedFloat32Array()
+		var count: int = r.levels.size()
+		for k in count:
+			var at: Vector2 = (r.from as Vector2).lerp(r.to, float(k) / maxi(count - 1, 1))
+			var pad := _pad_at(at)
+			low.append(-INF if pad.is_empty() else pad.height)
+			high.append(INF if pad.is_empty() else pad.height)
+			any_pad = any_pad or not pad.is_empty()
+		lows.append(low)
+		highs.append(high)
+	if not any_pad:
+		return
+	var changed := true
+	while changed:
+		changed = false
+		for i in _roads.size():
+			var r: Dictionary = _roads[i]
+			var count: int = r.levels.size()
+			if count < 2:
+				continue
+			var step := ROAD_GRADE * (r.from as Vector2).distance_to(r.to) / (count - 1)
+			var low := lows[i]
+			var high := highs[i]
+			for k in range(1, count):
+				if low[k - 1] - step > low[k] + 0.0001:
+					low[k] = low[k - 1] - step
+					changed = true
+				if high[k - 1] + step < high[k] - 0.0001:
+					high[k] = high[k - 1] + step
+					changed = true
+			for k in range(count - 2, -1, -1):
+				if low[k + 1] - step > low[k] + 0.0001:
+					low[k] = low[k + 1] - step
+					changed = true
+				if high[k + 1] + step < high[k] - 0.0001:
+					high[k] = high[k + 1] + step
+					changed = true
+			lows[i] = low
+			highs[i] = high
+		for j: Array in joins:
+			var lo := maxf(lows[j[0]][j[1]], lows[j[2]][j[3]])
+			var hi := minf(highs[j[0]][j[1]], highs[j[2]][j[3]])
+			for side: Array in [[j[0], j[1]], [j[2], j[3]]]:
+				if lows[side[0]][side[1]] < lo - 0.0001:
+					lows[side[0]][side[1]] = lo
+					changed = true
+				if highs[side[0]][side[1]] > hi + 0.0001:
+					highs[side[0]][side[1]] = hi
+					changed = true
+	for i in _roads.size():
+		var r: Dictionary = _roads[i]
+		var levels: PackedFloat32Array = r.levels
+		for k in levels.size():
+			if lows[i][k] > highs[i][k] + 0.01:
+				push_error("TerrainShape.grade: road %d from %s to %s joins pads too far apart in height for a %d %% grade (it would need %.1f m at %s); move the pads or lengthen the road" % [i, r.from, r.to, roundi(ROAD_GRADE * 100.0), lows[i][k] - highs[i][k], (r.from as Vector2).lerp(r.to, float(k) / maxi(levels.size() - 1, 1))])
+				break
+		for k in levels.size():
+			levels[k] = clampf(levels[k], lows[i][k], maxf(highs[i][k], lows[i][k]))
+		r.levels = levels
+
+
+## The pad whose rect holds `p`, or {} off every pad.
+func _pad_at(p: Vector2) -> Dictionary:
+	for pad: Dictionary in pads:
+		if (pad.rect as Rect2).has_point(p):
+			return pad
+	return {}
 
 
 func height_at(xz: Vector2) -> float:
@@ -146,7 +240,9 @@ func bake_rows(cell: Vector2i, rows: int) -> bool:
 	for iz in range(part.row, end):
 		for ix in n + 1:
 			var p := origin + Vector2(ix, iz) * GRID
-			heights[iz * (n + 1) + ix] = _with_roads(p, _ground(p, true), part.roads)
+			var pad := _pad_at(p)
+			# Inside a pad its height is exact, whatever road runs past.
+			heights[iz * (n + 1) + ix] = pad.height if not pad.is_empty() else _with_roads(p, _ground(p, true), part.roads)
 	part.heights = heights
 	part.row = end
 	if end < n + 1:
@@ -192,10 +288,13 @@ func _with_roads(p: Vector2, ground: float, roads: PackedInt32Array) -> float:
 		var q := Geometry2D.get_closest_point_to_segment(p, r.from, r.to)
 		# One grid step more, so reading back between posts never dips into the blend on the verge.
 		var off: float = p.distance_to(q) - r.width / 2.0 - ROAD_VERGE - GRID
-		var w := 1.0 if off <= 0.0 else 1.0 - smoothstep(0.0, ROAD_BLEND, off)
+		var here := _level_along(r, q)
+		# A straight bank: the height eases from the road's level to the ground's over `blend`.
+		var blend := maxf(ROAD_BLEND, absf(ground - here) * BANK_RUN)
+		var w := 1.0 if off <= 0.0 else 1.0 - minf(off / blend, 1.0)
 		if w > best_w:
 			best_w = w
-			level = _level_along(r, q)
+			level = here
 	return lerpf(ground, level, best_w)
 
 
