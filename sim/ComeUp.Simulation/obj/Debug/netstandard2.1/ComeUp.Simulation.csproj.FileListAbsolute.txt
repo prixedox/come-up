@@ -1,0 +1,10 @@
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/bin/Debug/netstandard2.1/ComeUp.Simulation.deps.json
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/bin/Debug/netstandard2.1/ComeUp.Simulation.dll
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/bin/Debug/netstandard2.1/ComeUp.Simulation.pdb
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.GeneratedMSBuildEditorConfig.editorconfig
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.AssemblyInfoInputs.cache
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.AssemblyInfo.cs
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.csproj.CoreCompileInputs.cache
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.sourcelink.json
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.dll
+/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/obj/Debug/netstandard2.1/ComeUp.Simulation.pdb

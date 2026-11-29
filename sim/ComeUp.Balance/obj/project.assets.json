@@ -1,0 +1,110 @@
+{
+  "version": 3,
+  "targets": {
+    "net8.0": {
+      "ComeUp.Simulation/1.0.0": {
+        "type": "project",
+        "framework": ".NETStandard,Version=v2.1",
+        "compile": {
+          "bin/placeholder/ComeUp.Simulation.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/ComeUp.Simulation.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "ComeUp.Simulation/1.0.0": {
+      "type": "project",
+      "path": "../ComeUp.Simulation/ComeUp.Simulation.csproj",
+      "msbuildProject": "../ComeUp.Simulation/ComeUp.Simulation.csproj"
+    }
+  },
+  "projectFileDependencyGroups": {
+    "net8.0": [
+      "ComeUp.Simulation >= 1.0.0"
+    ]
+  },
+  "packageFolders": {
+    "/home/martin/.nuget/packages/": {}
+  },
+  "project": {
+    "version": "1.0.0",
+    "restore": {
+      "projectUniqueName": "/home/martin/projects/my/games/come-up/sim/ComeUp.Balance/ComeUp.Balance.csproj",
+      "projectName": "ComeUp.Balance",
+      "projectPath": "/home/martin/projects/my/games/come-up/sim/ComeUp.Balance/ComeUp.Balance.csproj",
+      "packagesPath": "/home/martin/.nuget/packages/",
+      "outputPath": "/home/martin/projects/my/games/come-up/sim/ComeUp.Balance/obj/",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "/home/martin/.nuget/NuGet/NuGet.Config"
+      ],
+      "originalTargetFrameworks": [
+        "net8.0"
+      ],
+      "sources": {
+        "/usr/lib/dotnet/library-packs": {},
+        "https://api.nuget.org/v3/index.json": {}
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "projectReferences": {
+            "/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/ComeUp.Simulation.csproj": {
+              "projectPath": "/home/martin/projects/my/games/come-up/sim/ComeUp.Simulation/ComeUp.Simulation.csproj"
+            }
+          }
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      },
+      "SdkAnalysisLevel": "10.0.100"
+    },
+    "frameworks": {
+      "net8.0": {
+        "targetAlias": "net8.0",
+        "imports": [
+          "net461",
+          "net462",
+          "net47",
+          "net471",
+          "net472",
+          "net48",
+          "net481"
+        ],
+        "assetTargetFallback": true,
+        "warn": true,
+        "downloadDependencies": [
+          {
+            "name": "Microsoft.AspNetCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Host.linux-x64",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          }
+        ],
+        "frameworkReferences": {
+          "Microsoft.NETCore.App": {
+            "privateAssets": "all"
+          }
+        },
+        "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
+      }
+    }
+  }
+}

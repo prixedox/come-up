@@ -1,0 +1,17 @@
+{
+ "macro": {
+  "gender": 1.0,
+  "age": 0.9,
+  "muscle": 0.45,
+  "weight": 0.6
+ },
+ "skin": "skins/old_caucasian_male/old_caucasian_male.mhmat",
+ "assets": [
+  "eyes/high-poly/high-poly.mhclo",
+  "eyebrows/eyebrow004/eyebrow004.mhclo",
+  "eyelashes/eyelashes01/eyelashes01.mhclo",
+  "hair/short03/short03.mhclo",
+  "clothes/male_casualsuit01/male_casualsuit01.mhclo",
+  "clothes/shoes04/shoes04.mhclo"
+ ]
+}

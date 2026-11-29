@@ -3,32 +3,33 @@
 ## Two layers
 
 ```
-Simulation (plain C#, no UnityEngine)      Presentation (Unity)
+Simulation (GDScript, RefCounted, no nodes) Presentation (Godot scenes)
 - economy, money (dirty/clean)        <--  - scenes, player, vehicles, NPCs
 - crew, heat, territory, reputation        - UI, phone, map
 - rival AI, director (events)              - input, camera, audio
 - save state                           -->  reads state, sends player commands
 ```
 
-- **Simulation** lives in its own assembly (`ComeUp.Simulation.asmdef`, `noEngineReferences: true`).
-  It is also built as a .NET 8 class library so tests run with `dotnet test`, without the editor.
+- **Simulation** lives in `scripts/sim/` as `RefCounted` classes with no nodes, so GUT tests run it headless.
 - It advances on a fixed tick (e.g. 1 tick = 1 in-game minute) and can fast-forward (sleep, offline catch-up).
 - **Presentation** never changes simulation state directly. It sends **commands**
   (`SellParts`, `HireWorker`, `PayBribe`…) that the simulation validates and applies.
 
 ## Networking
 
-- FishNet, host-authoritative. The simulation runs **only on the host**.
-- Clients send commands to the host via ServerRpc; the host replicates the resulting state
-  (SyncVars / SyncTypes) or events (ObserversRpc).
-- Player movement and vehicles use client-side prediction / owner authority as FishNet allows;
-  money, inventory and anything with value are host-only.
+- Godot high-level multiplayer over ENet, host-authoritative. The simulation runs **only on the host**.
+  Outhold (`../voidheim/godot/tools/net.gd`) already has a working ENet co-op to start from; Steam lobbies later via GodotSteam.
+- Clients send commands to the host via RPC; the host replicates the resulting state or events.
+  In the prototype: `Net` (autoload, `scripts/net/net.gd`) carries guest requests to `Main.host_op`,
+  which checks them with `HustlerOps` and broadcasts events (`spawn`, `stolen`, `removed`, `view`);
+  a joining guest gets `Main.snapshot()`.
+- Player movement and vehicles use owner authority; money, inventory and anything with value are host-only.
 - Every feature is tested with two players from the start.
 
 ## Content
 
-- Data as ScriptableObjects: rackets, items, car tiers, NPC traits, events, districts.
-- The simulation receives plain data (IDs + numbers) converted from those assets, so tests can use hand-written data.
+- Data in code as dictionaries and config objects (`HustlerConfig`), like the engine's `CarSpecs`: rackets, items,
+  car tiers, NPC traits, events, districts. Tests hand-write their own.
 
 ## Save system
 
@@ -41,33 +42,31 @@ Simulation (plain C#, no UnityEngine)      Presentation (Unity)
 | Platform | Priority | How |
 |---|---|---|
 | Windows x64 | primary | native build |
-| Steam Deck (SteamOS) | from vertical slice | Windows build via Proton; aim for "Deck Verified" (gamepad, 1280×800 UI, readable text) |
-| Linux x64 (Ubuntu) | before Early Access | native build, separate Steam depot |
+| Linux x64 (Ubuntu) | primary (dev machine) | native build, separate Steam depot |
+| Steam Deck (SteamOS) | from vertical slice | native Linux build; aim for "Deck Verified" (gamepad, 1280×800 UI, readable text) |
 
 - Windows and Linux players play co-op together through Steam as long as they run the same build version.
-- Code rules that keep Linux cheap:
-  - Paths via `Application.persistentDataPath` and `Path.Combine`; never hard-coded `\` or drive letters.
-  - File names are case-sensitive on Linux: `Save.json` ≠ `save.json`.
-  - No Windows-only APIs or DLLs; check Linux support before buying any plugin or asset.
-  - Shaders must work under Vulkan (Unity's Linux renderer).
-- Every release candidate gets a smoke test on Ubuntu (VM or second PC) and Steam Deck / Proton.
+- Godot exports both from Linux. Paths via `user://` and `res://`; file names are case-sensitive.
+- Every release candidate gets a smoke test on Windows and Steam Deck.
 
-## Folder layout (planned)
+## Folder layout
 
 ```
-/docs                    design and dev docs
-/game                    Unity project
-  Assets/_Project/
-    Simulation/          plain C# (asmdef, no engine refs)
-    Gameplay/            MonoBehaviours, networking
-    Content/             ScriptableObjects
-    Art/ Audio/ Scenes/ UI/
-/sim                     .NET 8 solution wrapping Simulation for tests
-  ComeUp.Simulation.Tests/
+project.godot
+addons/engine/           shared engine (git subtree of ../engine, branch addon) — edit it there, not here
+addons/gut/              test framework
+scripts/sim/             simulation (RefCounted, no nodes) and HustlerOps, its checked entry point for requests
+scripts/net/             Net autoload (ENet)
+scripts/world/           greybox block
+scripts/main.gd          the playable scene: players, cars, HUD, host/guest event handling
+scenes/main.tscn
+tests/unit/, tests/integration/   GUT tests
+tools/                   test.sh, balance.gd
+docs/
 ```
 
 ## Conventions
 
-- C# naming per .NET guidelines; one type per file.
+- GDScript style as in the engine: typed, tabs, one `class_name` per file, `##` doc comments.
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `docs:`).
 - No secrets in the repo (Steam keys, publisher credentials).

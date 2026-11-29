@@ -1,49 +1,62 @@
 # Development setup
 
-What a dev machine needs before the Unity project exists.
-
 ## Required
 
-| Tool | Version | Install |
+| Tool | Version | Notes |
 |---|---|---|
-| Unity Hub | latest | https://unity.com/download |
-| Unity Editor | Unity 6 LTS (6000.x) | via Unity Hub, with **Windows Build Support (IL2CPP)** and **Linux Build Support (Mono + IL2CPP)** modules |
-| .NET SDK | 8 | `winget install Microsoft.DotNet.SDK.8` — builds and tests the simulation layer outside Unity |
-| Git + Git LFS | latest | `winget install Git.Git` then `git lfs install` |
-| Steam client | latest | needed to test Steam lobbies and co-op |
-| IDE | JetBrains Rider or Visual Studio 2022 / VS Code + C# Dev Kit | set as external editor in Unity |
+| Godot | 4.7.2-stable, standard build (not .NET) | `godot` on PATH; also exports Linux and Windows builds |
+| Export templates | 4.7.2 | Editor → Manage Export Templates; only needed for release builds |
+| Git | latest | engine updates use `git subtree` |
+| `../engine` | checked out next to this repo | the shared engine; `addons/engine/` here is a subtree of its `addon` branch |
+| Steam client | latest | only once Steam lobbies are added |
+
+GUT (the test framework) is vendored in `addons/gut/`; nothing else to install.
 
 ## Licences and costs
 
-- Unity Personal: free under $200k revenue in the last 12 months. No runtime fee, no royalty.
+- Godot: MIT, free, no royalty.
 - Steam Direct: $100 one-off per game. Until then, test with Steam's shared test App ID **480** (Spacewar).
-- FishNet, Steamworks.NET: free (MIT).
-- Asset Store budget before release: roughly $200–500 (city pack, vehicle controller).
+- GodotSteam (when Steam lobbies are added): MIT.
+- No bought assets: meshes, textures, sound and music are generated in code by the engine.
 
-## Packages (added when the Unity project is created)
+## Commands
 
-- **FishNet** — networking (Asset Store or GitHub release).
-- **Steamworks.NET** + **FishySteamworks** transport — Steam lobbies and P2P.
-- **Universal Render Pipeline (URP)** — from the Unity template.
-- **Input System** — Unity package.
-- **Cinemachine** — third-person camera.
-- Prototype art: Unity primitives / ProBuilder greybox. City pack (e.g. Synty POLYGON City) only from the vertical slice on.
+```bash
+tools/test.sh                              # unit tests (GUT, headless)
+tools/test.sh res://tests                  # unit and integration tests
+godot --headless -s tools/balance.gd       # economy checks against docs/ECONOMY.md, exit code 1 if any fail
+godot --path .                             # play alone
+godot --path . -- --host                   # host a co-op game (ENet port 24570)
+godot --path . -- --join=127.0.0.1         # join one
+```
+
+## Engine
+
+The engine is shared with Hradov '91. Change it in `../engine`, run its tests there, then:
+
+```bash
+(cd ../engine && tools/split.sh)
+git subtree pull --prefix=addons/engine ../engine addon --squash
+```
+
+Don't edit `addons/engine/` here directly: the next pull would conflict with it.
 
 ## Co-op testing on one PC
 
-- **ParrelSync** (free, GitHub) clones the project so two editors run side by side as host + client.
-- Steam P2P needs two Steam accounts on two machines; for local tests use FishNet's Tugboat (UDP) transport.
+Run two instances, one with `-- --host` and one with `-- --join=127.0.0.1`. Steam P2P needs two
+Steam accounts on two machines.
 
-## Linux builds and testing
+## Prototype controls
 
-- Build Linux from Windows: Linux Build Support module. For IL2CPP, also add the
-  `com.unity.toolchain.win-x86_64-linux-x86_64` package (cross-compile toolchain).
-- Test machine: Ubuntu 24.04 LTS (VM with GPU passthrough, or a second PC) with the Steam client.
-- Steam Deck / Proton: Steam → game Properties → Compatibility → force Proton, to test the Windows build on Linux.
-- Steamworks.NET ships `libsteam_api.so` for Linux; make sure it is included in the Linux build.
+WASD move or drive, mouse look, E get in or out of a car (stealing it), F act: strip a stolen
+car you stand next to, rent the garage at its door, sell parts at the fence. Esc frees the mouse.
+
+## Platforms
+
+- Linux is the dev platform; Godot exports Windows from Linux with the export templates.
+- Steam Deck runs the native Linux build.
 
 ## Repository rules
 
-- Git LFS for binary assets (textures, models, audio) — see `.gitattributes` once the project exists.
-- Unity `.gitignore` is in the repo root.
-- Asset Store packages with licences that forbid redistribution must not be committed if the repo ever goes public.
+- No secrets in the repo (Steam keys, publisher credentials).
+- Big binary files (if any ever appear) go in Git LFS.

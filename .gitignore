@@ -1,41 +1,6 @@
-# Unity (project lives in /game)
-/game/[Ll]ibrary/
-/game/[Tt]emp/
-/game/[Oo]bj/
-/game/[Bb]uild/
-/game/[Bb]uilds/
-/game/[Ll]ogs/
-/game/[Uu]ser[Ss]ettings/
-/game/[Mm]emoryCaptures/
-/game/[Rr]ecordings/
-/game/Assets/Plugins/Editor/JetBrains*
-/game/Assets/StreamingAssets/aa*
-*.pidb.meta
-*.pdb.meta
-*.mdb.meta
-sysinfo.txt
-crashlytics-buildid.txt
-*.apk
-*.aab
-*.unitypackage
-*.app
-
-# IDE
-.vs/
-.vscode/
-.idea/
-/game/*.csproj
-/game/*.sln
-*.suo
-*.user
-*.userprefs
-*.pidb
-*.booproj
-*.svd
-
-# .NET (simulation tests)
-/sim/**/bin/
-/sim/**/obj/
+# Godot
+.godot/
+export/
 
 # OS
 .DS_Store

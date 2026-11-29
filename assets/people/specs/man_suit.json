@@ -1,0 +1,17 @@
+{
+ "macro": {
+  "gender": 1.0,
+  "age": 0.6,
+  "muscle": 0.5,
+  "weight": 0.5
+ },
+ "skin": "skins/middleage_african_male/middleage_african_male.mhmat",
+ "assets": [
+  "eyes/high-poly/high-poly.mhclo",
+  "eyebrows/eyebrow001/eyebrow001.mhclo",
+  "eyelashes/eyelashes01/eyelashes01.mhclo",
+  "hair/short02/short02.mhclo",
+  "clothes/male_elegantsuit01/male_elegantsuit01.mhclo",
+  "clothes/shoes06/shoes06.mhclo"
+ ]
+}

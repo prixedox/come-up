@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "ComeUp.Balance/1.0.0": {
+        "dependencies": {
+          "ComeUp.Simulation": "1.0.0"
+        },
+        "runtime": {
+          "ComeUp.Balance.dll": {}
+        }
+      },
+      "ComeUp.Simulation/1.0.0": {
+        "runtime": {
+          "ComeUp.Simulation.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "ComeUp.Balance/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "ComeUp.Simulation/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

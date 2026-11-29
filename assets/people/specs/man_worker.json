@@ -1,0 +1,18 @@
+{
+ "macro": {
+  "gender": 1.0,
+  "age": 0.7,
+  "muscle": 0.65,
+  "weight": 0.65
+ },
+ "skin": "skins/middleage_caucasian_male/middleage_caucasian_male.mhmat",
+ "assets": [
+  "eyes/high-poly/high-poly.mhclo",
+  "eyebrows/eyebrow003/eyebrow003.mhclo",
+  "eyelashes/eyelashes01/eyelashes01.mhclo",
+  "hair/short04/short04.mhclo",
+  "clothes/namuhekam_male_polo_shirt/namuhekam_male_polo_shirt.mhclo",
+  "clothes/cortu_cargo_pants/cortu_cargo_pants.mhclo",
+  "clothes/shoes05/shoes05.mhclo"
+ ]
+}

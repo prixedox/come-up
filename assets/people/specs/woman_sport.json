@@ -1,0 +1,17 @@
+{
+ "macro": {
+  "gender": 0.0,
+  "age": 0.3,
+  "muscle": 0.6,
+  "weight": 0.4
+ },
+ "skin": "skins/young_asian_female/young_asian_female.mhmat",
+ "assets": [
+  "eyes/high-poly/high-poly.mhclo",
+  "eyebrows/eyebrow011/eyebrow011.mhclo",
+  "eyelashes/eyelashes01/eyelashes01.mhclo",
+  "hair/ponytail01/ponytail01.mhclo",
+  "clothes/female_sportsuit01/female_sportsuit01.mhclo",
+  "clothes/shoes05/shoes05.mhclo"
+ ]
+}

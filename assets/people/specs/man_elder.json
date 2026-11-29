@@ -1,0 +1,17 @@
+{
+ "macro": {
+  "gender": 1.0,
+  "age": 0.95,
+  "muscle": 0.35,
+  "weight": 0.55
+ },
+ "skin": "skins/old_african_male/old_african_male.mhmat",
+ "assets": [
+  "eyes/high-poly/high-poly.mhclo",
+  "eyebrows/eyebrow004/eyebrow004.mhclo",
+  "eyelashes/eyelashes01/eyelashes01.mhclo",
+  "hair/short03/short03.mhclo",
+  "clothes/male_casualsuit06/male_casualsuit06.mhclo",
+  "clothes/toigo_ankle_boots_male/toigo_ankle_boots_male.mhclo"
+ ]
+}
