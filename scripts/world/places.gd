@@ -50,6 +50,8 @@ var city_hall := Vector3.ZERO
 var dorn := Vector3.ZERO
 ## The chop shop's gate at the docks: a stolen car left in its yard (CHOP_YARD) is bought whole.
 var chop := Vector3.ZERO
+## The street-race organiser on the main road's north pavement (city only).
+var race := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].

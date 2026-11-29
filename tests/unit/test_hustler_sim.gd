@@ -611,3 +611,16 @@ func test_a_theft_downtown_brings_more_heat_than_at_the_docks() -> void:
 		sim.steal_car_witnessed(Tier.MID, false, district)
 		heats[district] = sim.state.heat
 	assert_gt(heats.downtown, heats.docks)
+
+
+func test_a_race_won_pays_the_stake_twice_and_only_after_a_stake() -> void:
+	var sim := _sim(1000)
+	assert_ne(sim.race_won(), "", "no stake, no prize")
+	assert_eq(sim.race_bet(), "")
+	assert_eq(sim.state.dirty_cash, 1000 - sim.config.race_stake)
+	assert_eq(sim.race_won(), "")
+	assert_eq(sim.state.dirty_cash, 1000 + sim.config.race_stake)
+	assert_eq(sim.state.earned.racing, sim.config.race_stake * 2)
+	assert_ne(sim.race_won(), "", "one prize a stake")
+	sim.state.dirty_cash = 0
+	assert_ne(sim.race_bet(), "")

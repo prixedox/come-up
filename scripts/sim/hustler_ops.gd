@@ -20,7 +20,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten", "chop_car", "buy_armour",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten", "chop_car", "buy_armour", "race_bet", "race_won",
 ]
 
 
@@ -122,6 +122,10 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.buy_crew_slot()
 		"buy_armour":
 			return sim.buy_armour()
+		"race_bet":
+			return sim.race_bet()
+		"race_won":
+			return sim.race_won()
 		"buy_weapon", "buy_ammo":
 			if not op.get("weapon") is String:
 				return "%s needs a weapon id, got %s" % [name, str(op.get("weapon"))]

@@ -156,6 +156,7 @@ static func _make_places() -> Places:
 	p.dorn = Vector3(COLUMNS[5].x + 12, 0, BANDS[3].x + 40)
 	# The next yard east, at the same clear spot.
 	p.chop = Vector3(COLUMNS[6].x + 12, 0, BANDS[3].x + 40)
+	p.race = Vector3(170, 0, BANDS[1].y + 1.5)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:

@@ -149,6 +149,8 @@ var weapon_prices := {
 var ammo_price := 100
 ## A bulletproof vest from the gun dealer: a full Health.MAX_ARMOUR for the player who buys it.
 var armour_price := 400
+## A street race's stake, dirty cash; a win pays it back twice over.
+var race_stake := 500
 ## The drug racket (milestone 10): a flat rented by the day holds grow_slots plants and the cook
 ## bench. A plant costs seed_price, grows for grow_minutes and needs water every water_minutes;
 ## each minute dry costs it drought_per_minute of its quality.

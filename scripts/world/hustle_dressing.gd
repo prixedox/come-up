@@ -28,6 +28,8 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.city_hall, "CITY HALL")
 	mark(root, places.dorn, "DORN")
 	mark(root, places.chop, "CHOP SHOP")
+	if places.race != Vector3.ZERO:
+		mark(root, places.race, "STREET RACE")
 	mark(root, places.dealer, "CAR DEALER")
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:

@@ -1097,6 +1097,27 @@ func buy_weapon(id: String) -> String:
 
 
 ## A box of rounds for an owned weapon.
+## Stakes staked and not yet raced: a race_won must follow a race_bet. Not saved: a race doesn't
+## outlive the session.
+var _races_staked := 0
+
+
+func race_bet() -> String:
+	if not _try_pay(config.race_stake):
+		return "The stake is $%d." % config.race_stake
+	_races_staked += 1
+	return ""
+
+
+## The race won under the organiser's time: the stake back twice over.
+func race_won() -> String:
+	if _races_staked <= 0:
+		return "No stake on a race."
+	_races_staked -= 1
+	_earn("racing", config.race_stake * 2)
+	return ""
+
+
 ## A vest for the buyer (the world puts it on them); dirty cash like the rest of the dealer's stock.
 func buy_armour() -> String:
 	if not _try_pay(config.armour_price):

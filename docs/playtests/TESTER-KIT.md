@@ -32,7 +32,7 @@ You start with a stolen car's worth of nothing and a loan shark's debt. Steal ca
 the parts. Then there's the fixer's jobs, a printer for fake cash, a garage, crew, a car wash to clean
 your money, a flat to grow and cook in, a gun dealer, a corner shop to hold up, a jeweller to smash and grab, a warehouse whose shipment truck waits in the yard at night, a club's counting room, a bank, and an armoured van
 that drives around town. Ruth and Kovac call your phone (Tab) with work once you've rented the flat or bought a
-gun; after the warehouse job, Dorn at the docks has crates to run to a drop against the clock. A chop shop at the docks buys stolen cars whole, old VIN and all. Later the city's districts can be taken from two rival crews (shake down their fronts, sell on their
+gun; after the warehouse job, Dorn at the docks has crates to run to a drop against the clock. Street races (STREET RACE mark on the main road) pay twice the stake under the time. A chop shop at the docks buys stolen cars whole, old VIN and all. Later the city's districts can be taken from two rival crews (shake down their fronts, sell on their
 streets), run by your lieutenants, and City Hall can be bought. The police notice when you're seen.
 
 ## After playing

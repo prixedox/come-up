@@ -94,6 +94,7 @@ var sleeper: CarSleeper
 var front_guards: FrontGuards
 var raid_job: RaidJob
 var interiors: Interiors
+var race_job: RaceJob
 var work_sounds: WorkSounds
 ## Play in the small greybox block instead of the district: the tests' quick world.
 var use_greybox := false
@@ -259,6 +260,9 @@ func _ready() -> void:
 	interiors = Interiors.new()
 	add_child(interiors)
 	interiors.setup(self)
+	race_job = RaceJob.new()
+	add_child(race_job)
+	race_job.setup(self)
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -407,7 +411,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "fixer", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "bank", "fixer", "race", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -426,6 +430,8 @@ func _spot() -> String:
 		return boss
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
+	if city != null and _flat(at, places.race) <= Places.REACH:
+		return "race"
 	if _flat(at, places.chop) <= Places.REACH:
 		return "chop"
 	if _flat(at, places.dorn) <= Places.REACH:
@@ -477,6 +483,11 @@ func act() -> void:
 				_say("Fixer: %s" % view.job_brief)
 			else:
 				Net.request_op({op = "take_job"})
+		"race":
+			if race_job.racing():
+				_say("You're in a race already: the ring.")
+			else:
+				Net.request_op({op = "race_bet"})
 		"chop":
 			var stolen := _stolen_in_chop_yard()
 			if stolen == null:
@@ -547,6 +558,7 @@ func _prompt() -> String:
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
 			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
+		"race": return race_job.prompt()
 		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
 		"dorn": return "F  Take a crate" if view.get("contraband", {}).is_empty() else "Dorn's yard: the crate's on you (Tab: where)"
 		"crate": return "F  Hand over Dorn's crate"
@@ -1081,6 +1093,10 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "ammo", weapon = op.weapon})
 		"buy_armour":
 			Net.tell(peer, {ev = "armour"})
+		"race_bet":
+			Net.tell(peer, {ev = "race_on"})
+		"race_won":
+			Net.tell(peer, {ev = "done", text = "Under the time: the organiser pays $%d." % (config.race_stake * 2)})
 		"hospital":
 			var bill: int = cash_before - sim.state.dirty_cash
 			Net.tell(peer, {ev = "done", text = "You wake up at the motel. The doctor who doesn't ask questions took $%d." % bill})
@@ -1643,6 +1659,8 @@ func apply_event(event: Dictionary) -> void:
 				_working_car = ""
 			if event.op.get("op") == "steal" and seat.car != null and seat.car.name == event.op.get("car"):
 				seat.force_exit(seat.car.door_point(Car.LEFT))
+		"race_on":
+			race_job.begin()
 		"armour":
 			player.health.add_armour(Health.MAX_ARMOUR)
 			_say("Dealer: a vest. It stops most of what's fired at you, till it doesn't.")
@@ -1907,6 +1925,8 @@ func _hud_sections() -> Dictionary:
 		weapon = "%s%s" % [CityWeapons.name_of(arsenal.current), "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""]
 	if player.health.armour > 0.0:
 		weapon = ("%s   " % weapon if weapon != "" else "") + "Vest %d" % roundi(player.health.armour)
+	if race_job.racing():
+		action.append(race_job.hud_line())
 	if _holdup_s >= 0.0:
 		action.append("HOLDUP: keep the gun on the clerk, %d s" % ceili(_holdup_s))
 	if _cooking != null:

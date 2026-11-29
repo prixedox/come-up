@@ -132,3 +132,13 @@ func test_the_bank_is_downtown_and_the_shipment_at_the_docks() -> void:
 	assert_eq(District.district_at(p.bank), "downtown")
 	assert_eq(District.district_at(p.warehouse), "docks")
 	assert_eq(District.district_at(p.garage), "old_town")
+
+
+func test_every_race_checkpoint_is_on_a_street() -> void:
+	var lanes := LaneGraph.from_layout(District.layout())
+	for point: Vector2 in RaceJob.ROUTE:
+		var nearest := INF
+		for lane: Dictionary in lanes.lanes:
+			for p: Vector2 in lane.points:
+				nearest = minf(nearest, p.distance_to(point))
+		assert_lt(nearest, RaceJob.REACH, "checkpoint %s is %.1f m from a lane" % [point, nearest])

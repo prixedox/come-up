@@ -262,7 +262,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field earned is %s, expected a dictionary" % str(d.get("earned")))
 		return null
 	for racket: Variant in d.earned:
-		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists", "territory", "smuggling"] and (d.earned[racket] is float or d.earned[racket] is int)):
+		if not (racket in ["cars", "fake_cash", "jobs", "drugs", "heists", "territory", "smuggling", "racing"] and (d.earned[racket] is float or d.earned[racket] is int)):
 			push_error("HustlerState: save has earnings %s for %s, expected a number for cars, fake_cash or jobs" % [str(d.earned[racket]), str(racket)])
 			return null
 		s.earned[racket] = int(d.earned[racket])

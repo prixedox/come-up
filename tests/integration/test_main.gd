@@ -1122,3 +1122,31 @@ func test_a_guests_shot_is_drawn_on_the_host_and_a_bad_one_is_dropped() -> void:
 	assert_eq(main.get_child_count(), before, "nothing drawn for a malformed shot")
 	main.host_op({op = "shot", weapon = "pistol", from = main.player.chest(), to = Vector3.ZERO}, 1)
 	assert_eq(main.get_child_count(), before, "the host's own shot is already on screen")
+
+
+func test_a_street_race_round_the_block_under_the_time_pays() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	m.sim.state.dirty_cash = 1000
+	m.player.global_position = m.places.race
+	assert_eq(m._spot(), "race")
+	m.host_op({op = "race_bet"}, 1)
+	# The host tells the racer through Net, which in a test reaches the scene's Main, not `m`.
+	m.apply_event({ev = "race_on"})
+	assert_true(m.race_job.racing())
+	var car := m.cars.get_children().filter(func(c: Car) -> bool: return not c.has_meta("carjack") and not c.has_meta("armoured"))[0] as Car
+	car.set_meta("unlocked", true)
+	m.player.global_position = car.door_point(Car.LEFT)
+	m.seat.use()
+	await wait_physics_frames(2)
+	assert_eq(m.seat.car, car)
+	for point: Vector2 in RaceJob.ROUTE:
+		car.global_position = Vector3(point.x, 0.6, point.y)
+		await wait_physics_frames(2)
+	assert_false(m.race_job.racing(), "over at the finish")
+	# race_won went to the scene's Main too: apply it here.
+	m.host_op({op = "race_won"}, 1)
+	assert_eq(m.sim.state.dirty_cash, 1000 + m.config.race_stake)
