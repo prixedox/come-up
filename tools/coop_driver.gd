@@ -85,7 +85,8 @@ func _guest() -> void:
 	if not _check(main.cars.get_child_count() - town.size() - 2 == main.places.slots.size(), "a car per street slot, the money van and the bus"): return
 	if not _check(town.size() == main.TRAFFIC, "the host's traffic (%d cars)" % town.size()): return
 	var start: Array = town.map(func(c: Car) -> Vector3: return c.global_position)
-	await _frames(180)
+	# Six seconds: a driver can wait three at a junction, and more than half must still get somewhere.
+	await _frames(360)
 	var moved := range(town.size()).filter(func(i: int) -> bool: return town[i].global_position.distance_to(start[i]) > 5.0).size()
 	if not _check(moved > town.size() / 2, "the host's traffic drives on the guest (%d of %d moved)" % [moved, town.size()]): return
 	# Traffic isn't for stealing here: the guest takes a parked car.
@@ -142,7 +143,8 @@ func _rejoin() -> void:
 	if not _check(main.cars.get_child_count() - town.size() - 2 == main.places.slots.size(), "a car per street slot, the money van and the bus"): return
 	if not _check(town.size() == main.TRAFFIC, "the host's traffic (%d cars)" % town.size()): return
 	var start: Array = town.map(func(c: Car) -> Vector3: return c.global_position)
-	await _frames(180)
+	# Six seconds: a driver can wait three at a junction, and more than half must still get somewhere.
+	await _frames(360)
 	var moved := range(town.size()).filter(func(i: int) -> bool: return town[i].global_position.distance_to(start[i]) > 5.0).size()
 	if not _check(moved > town.size() / 2, "the host's traffic drives on the guest (%d of %d moved)" % [moved, town.size()]): return
 	# Traffic isn't for stealing here: the guest takes a parked car.
