@@ -46,6 +46,8 @@ var bank := Vector3.ZERO
 ## The rivals' fronts (Empire.RIVALS ids -> where), shaken down at gunpoint, and City Hall, where officials are bought.
 var fronts := {}
 var city_hall := Vector3.ZERO
+## The property office beside City Hall: businesses for clean cash.
+var agent := Vector3.ZERO
 ## Dorn's yard at the docks, where smuggled crates are picked up (milestone 16.5).
 var dorn := Vector3.ZERO
 ## The chop shop's gate at the docks: a stolen car left in its yard (CHOP_YARD) is bought whole.

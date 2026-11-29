@@ -1250,3 +1250,17 @@ func test_the_mall_is_loaded_into_a_stolen_van_at_night() -> void:
 	var cash: int = main.sim.state.dirty_cash
 	main.host_op({op = "heist_finish", heist = "mall", clean = 1.0}, 1)
 	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.mall.take_min)
+
+
+func test_the_property_office_sells_businesses_for_clean_cash() -> void:
+	main.player.global_position = main.places.agent
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main._spot(), "agent")
+	assert_string_contains(main._prompt(), "Buy the Laundromat")
+	main.second_action()
+	assert_string_contains(main._prompt(), "Pizzeria")
+	main.sim.state.clean_cash = Businesses.LIST.pizzeria.price
+	main.host_op({op = "buy_business", business = "pizzeria"}, 1)
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_string_contains(main._prompt(), "the Pizzeria is yours")
+	assert_eq(main.view.wash, Businesses.LIST.pizzeria.capacity)

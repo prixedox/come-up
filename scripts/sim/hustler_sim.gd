@@ -1183,9 +1183,31 @@ func buy_front() -> String:
 	return ""
 
 
+## Buys business `id` with clean cash: more washed a night, and its own clean takings.
+func buy_business(id: String) -> String:
+	if not id in Businesses.LIST:
+		return "No business called %s for sale." % id
+	if id in state.businesses:
+		return "The %s is yours already." % Businesses.name_of(id)
+	var price: int = Businesses.LIST[id].price
+	if state.clean_cash < price:
+		return "The %s is $%d, clean: you have $%d clean." % [Businesses.name_of(id), price, state.clean_cash]
+	state.clean_cash -= price
+	state.businesses.append(id)
+	return ""
+
+
+## Dirty cash washed a night: the car wash's and every business's.
+func wash_capacity() -> int:
+	var total := config.front_capacity if state.has_front else 0
+	for id: String in state.businesses:
+		total += Businesses.LIST[id].capacity
+	return total
+
+
 ## Hands `amount` of dirty cash to the front to wash at midnight.
 func launder(amount: int) -> String:
-	if not state.has_front:
+	if wash_capacity() == 0:
 		return "You need a front to wash money through."
 	if amount <= 0:
 		return "Nothing to wash."
@@ -1208,9 +1230,15 @@ func buy_crew_slot() -> String:
 
 ## At midnight the front washes up to its capacity; the rest waits for the next night.
 func _launder() -> void:
-	if not state.has_front or state.laundering == 0:
+	var takings := 0
+	for id: String in state.businesses:
+		takings += Businesses.LIST[id].income
+	if takings > 0:
+		state.clean_cash += takings
+		events.append({ev = "business_takings", amount = takings})
+	if wash_capacity() == 0 or state.laundering == 0:
 		return
-	var amount := mini(state.laundering, config.front_capacity)
+	var amount := mini(state.laundering, wash_capacity())
 	var fee := amount * config.front_fee_percent / 100
 	state.laundering -= amount
 	state.clean_cash += amount - fee

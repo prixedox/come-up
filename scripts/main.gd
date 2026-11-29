@@ -126,6 +126,8 @@ var _shown_product := "chalk"
 var _cooking: CookMinigame
 ## Seconds left aiming at the clerk before they empty the till, or -1 when no holdup is on.
 var _holdup_s := -1.0
+## The business the property office shows (an index into Businesses.LIST).
+var _shown_business := 0
 var _holdup_over := false
 var hud: Hud
 var sfx: Sfx
@@ -423,7 +425,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "mall", "fixer", "race", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "bank", "mall", "agent", "fixer", "race", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -442,6 +444,8 @@ func _spot() -> String:
 	var boss := boss_desk.spot()
 	if boss != "":
 		return boss
+	if _flat(at, places.agent) <= Places.REACH:
+		return "agent"
 	if _flat(at, places.fixer) <= Places.REACH:
 		return "fixer"
 	if city != null and _flat(at, places.race) <= Places.REACH:
@@ -514,6 +518,8 @@ func act() -> void:
 				_say("Chop shop: drive a stolen car into the yard, get out, then F. VIN or no VIN.")
 			else:
 				Net.request_op({op = "chop_car", car = String(stolen.name)})
+		"agent":
+			Net.request_op({op = "buy_business", business = Businesses.LIST.keys()[_shown_business]})
 		"dorn":
 			Net.request_op({op = "contraband_pickup", truck = stolen_van_near(places.dorn) != null})
 		"crate":
@@ -585,6 +591,11 @@ func _prompt() -> String:
 		"house": return "F  Break in and clear the place out (after %02d:00)" % (config.burglary_from / 60)
 		"race": return race_job.prompt()
 		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
+		"agent":
+			var id: String = Businesses.LIST.keys()[_shown_business]
+			if id in view.get("businesses", []):
+				return "Property: the %s is yours   G  Next" % Businesses.name_of(id)
+			return "F  Buy the %s ($%d clean)   G  Next" % [Businesses.name_of(id), Businesses.LIST[id].price]
 		"dorn":
 			if not view.get("contraband", {}).is_empty():
 				return "Dorn's yard: the load's on you (Tab: where)"
@@ -615,6 +626,11 @@ func second_action() -> void:
 	var boss := boss_desk.spot()
 	if boss != "":
 		boss_desk.second(boss)
+	elif _flat(at, places.agent) <= Places.REACH:
+		_shown_business = (_shown_business + 1) % Businesses.LIST.size()
+		var b: Dictionary = Businesses.LIST.values()[_shown_business]
+		_say("Property: %s, $%d clean. Washes $%d more a night and takes $%d clean a day. F: buy. G: next." % [
+			b.name, b.price, b.capacity, b.income])
 	elif _flat(at, places.fence) <= Places.REACH:
 		if view.offer < 0:
 			_say("Ask the fence for an offer first (F).")
@@ -1226,7 +1242,9 @@ func _show_sim_events() -> void:
 						_emit(_new_car(slot))
 				_emit({ev = "done", text = "Stripped to the shell: $%d of parts in hand." % sim.state.parts_value})
 			"laundered":
-				_emit({ev = "done", text = "The car wash washed $%d clean overnight (kept $%d)." % [e.amount, e.fee]})
+				_emit({ev = "done", text = "Washed overnight: $%d clean (the fronts kept $%d)." % [e.amount, e.fee]})
+			"business_takings":
+				_emit({ev = "done", text = "Your businesses took $%d clean today." % e.amount})
 			"dealer_robbed":
 				_emit({ev = "done", cue = CrimeSounds.THREAT, text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
 			"protection", "district_taken", "market", "police_operation":
@@ -1571,7 +1589,7 @@ func _sim_view() -> Dictionary:
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
-		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(),
+		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(),
 		sky = {overcast = weather.overcast, rain = weather.rain, kind = weather.kind},
 		heist_blockers = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.heist_blocker(id)

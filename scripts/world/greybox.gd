@@ -26,6 +26,7 @@ const CLUB_CAR_AT := Vector3(-22, 0.6, -60)
 const BANK_AT := Vector3(40, 0, -62)
 const FRONTS := {varga = Vector3(-60, 0, 40), kings = Vector3(0, 0, 60)}
 const CITY_HALL_AT := Vector3(60, 0, -35)
+const AGENT_AT := Vector3(60, 0, -47)
 const DORN_AT := Vector3(55, 0, 0)
 const CHOP_AT := Vector3(55, 0, -15)
 const MALL_AT := Vector3(-55, 0, -15)
@@ -63,6 +64,7 @@ static func places() -> Places:
 	p.bank = BANK_AT
 	p.fronts = FRONTS.duplicate()
 	p.city_hall = CITY_HALL_AT
+	p.agent = AGENT_AT
 	p.dorn = DORN_AT
 	p.chop = CHOP_AT
 	p.mall = MALL_AT

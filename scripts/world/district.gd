@@ -165,6 +165,7 @@ static func _make_places() -> Places:
 	# The Vargas' bar on the docks' south street, the Kings' office on downtown's north one.
 	p.fronts = {varga = Vector3(560, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0), kings = Vector3(650, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)}
 	p.city_hall = Vector3(520, 0, BANDS[1].y + 1.5)
+	p.agent = Vector3(536, 0, BANDS[1].y + 1.5)
 	# In the docks yard south of the main road, clear of its crane and wagons (see _docks).
 	p.dorn = Vector3(COLUMNS[5].x + 12, 0, BANDS[3].x + 40)
 	# The next yard east, at the same clear spot.

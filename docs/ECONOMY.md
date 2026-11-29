@@ -245,3 +245,19 @@ Tuning on the way:
 - The scripted dealer sells only under the second investigation step, cooks only when the last batch is
   nearly gone, and sells where the price is best against the risk of an undercover buyer.
 - Not measured yet: the front and laundering, crew corners, the races' real win rate.
+
+### Businesses (2026-11-29)
+
+The property office beside City Hall sells four businesses for clean cash (`scripts/sim/businesses.gd`).
+Each washes more dirty cash a night beside the car wash (same 15% fee) and pays its own clean takings
+at midnight. Payback, counting a full night's washing (capacity × 0.85 + income) against the price:
+
+| Business | Price (clean) | Washes a night | Takings a day | Payback |
+|---|---|---|---|---|
+| Laundromat | 6,000 | 1,500 | 150 | 4.2 days (1.7 real h) |
+| Pizzeria | 12,000 | 2,500 | 350 | 4.9 days |
+| Taxi firm | 20,000 | 4,000 | 600 | 5.0 days |
+| Nightclub | 40,000 | 7,000 | 1,200 | 5.6 days (2.2 real h) |
+
+All four together wash $16,500 a night: about the late rackets' dirty income (ECONOMY late rackets), so a
+player who owns them all can wash everything they earn. Not yet in `tools/balance.gd`.
