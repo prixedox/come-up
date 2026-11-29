@@ -9,8 +9,6 @@ extends Node
 const PALLETS := 8
 const LOAD_S := 1.5
 const CLOCK_S := 50.0
-## The van counts as at the bay this near it.
-const VAN_REACH := 14.0
 
 var main: Main
 ## Seconds left before the police arrive, or -1 when no job is on.
@@ -36,11 +34,7 @@ func loading() -> bool:
 
 ## A stolen van, empty, standing at the bay.
 func van_at_bay() -> Car:
-	for car: Car in main.cars.get_children():
-		if car.kind == &"van" and car.has_meta("stolen") and car != main.seat.car \
-				and Main._flat(car.global_position, main.places.mall) <= VAN_REACH:
-			return car
-	return null
+	return main.stolen_van_near(main.places.mall)
 
 
 func act() -> void:

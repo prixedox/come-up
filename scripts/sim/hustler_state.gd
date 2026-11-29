@@ -309,6 +309,9 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		return null
 	if not crate.is_empty():
 		s.contraband = {to = int(crate.to), due = int(crate.due), value = int(crate.value)}
+		# Saves from before truckloads hold crates only.
+		if crate.get("truck", false) == true:
+			s.contraband.truck = true
 	var raid: Variant = d.get("raid")
 	if not (raid is Dictionary and (raid.is_empty() or (raid.get("rival") in Empire.RIVALS
 			and raid.get("target") in ["flat", "garage"] and _numbers(raid, ["due"])))):

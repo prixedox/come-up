@@ -32,6 +32,8 @@ const PEOPLE: Array[PackedScene] = [
 
 ## Come Up's own keys beside the engine's: act (F) does what the place offers, second (G) its
 ## other offer (push the fence, buy from the fixer).
+## A van counts as at a yard or a bay this near it.
+const VAN_REACH := 14.0
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB}
 ## The phone keeps this many messages.
 const INBOX := 12
@@ -513,9 +515,12 @@ func act() -> void:
 			else:
 				Net.request_op({op = "chop_car", car = String(stolen.name)})
 		"dorn":
-			Net.request_op({op = "contraband_pickup"})
+			Net.request_op({op = "contraband_pickup", truck = stolen_van_near(places.dorn) != null})
 		"crate":
-			Net.request_op({op = "contraband_drop"})
+			if view.contraband.get("truck", false) and stolen_van_near(_crate_drop()) == null:
+				_say("The buyer wants the whole load: bring the van to the drop.")
+			else:
+				Net.request_op({op = "contraband_drop"})
 		"drop":
 			Net.request_op({op = "deliver"})
 		"dealer":
@@ -580,8 +585,12 @@ func _prompt() -> String:
 		"house": return "F  Break in and clear the place out (after %02d:00)" % (config.burglary_from / 60)
 		"race": return race_job.prompt()
 		"chop": return "F  Sell the stolen car in the yard whole (%d%% of its parts)" % config.chop_percent
-		"dorn": return "F  Take a crate" if view.get("contraband", {}).is_empty() else "Dorn's yard: the crate's on you (Tab: where)"
-		"crate": return "F  Hand over Dorn's crate"
+		"dorn":
+			if not view.get("contraband", {}).is_empty():
+				return "Dorn's yard: the load's on you (Tab: where)"
+			return "F  Load the van with a truckload" if stolen_van_near(places.dorn) != null \
+				else "F  Take a crate (a stolen van in the yard takes a truckload)"
+		"crate": return "F  Hand over Dorn's load"
 		"drop": return "F  Drop the package"
 		"dealer": return "F  Sell the re-VINned car on the lot"
 		"motel": return "F  %s" % ("Sleep" if view.has_motel_room else "Rent a room ($%d a night)" % config.motel_rent_per_day)
@@ -930,6 +939,14 @@ func _start_hack(car: Car) -> void:
 	_say("Hacking the lock: stay by the car.")
 
 
+## A stolen van, empty, standing within `reach` of `at`: Dorn's truckloads and the mall's stock ride in one.
+func stolen_van_near(at: Vector3, reach := VAN_REACH) -> Car:
+	for car: Car in cars.get_children():
+		if car.kind == &"van" and car.has_meta("stolen") and car != seat.car and _flat(car.global_position, at) <= reach:
+			return car
+	return null
+
+
 ## Where Dorn's crate on the way goes.
 func _crate_drop() -> Vector3:
 	return places.drops[view.contraband.to % places.drops.size()]
@@ -1224,7 +1241,7 @@ func _show_sim_events() -> void:
 			"burglar_seen":
 				_emit({ev = "done", text = "A light went on next door: someone's calling it in. Go."})
 			"contraband_paid":
-				_emit({ev = "done", text = "Dorn's crate handed over: $%d." % e.value})
+				_emit({ev = "done", text = "Dorn's load handed over: $%d." % e.value})
 			"contraband_seized":
 				_emit({ev = "done", cue = "sting_caught", text = "Plain clothes were waiting at the drop: the crate's gone and they've got your face. Heat up."})
 			"contraband_late":
@@ -1935,7 +1952,8 @@ func phone_jobs() -> Array[String]:
 		jobs.append("Raid: %s on your %s by %s." % [Empire.RIVALS[raid.rival].name.capitalize(), raid.target, _clock(raid.due)])
 	var crate: Dictionary = view.get("contraband", {})
 	if not crate.is_empty():
-		jobs.append("Dorn: crate for drop %d by %s." % [crate.to % places.drops.size() + 1, _clock(crate.due)])
+		jobs.append("Dorn: %s for drop %d by %s." % ["truckload (in the van)" if crate.get("truck", false) else "crate",
+			crate.to % places.drops.size() + 1, _clock(crate.due)])
 	for m: Dictionary in view.get("story", []):
 		var count: String = " (%d/%d)" % [m.progress, m.count] if m.count > 1 else ""
 		jobs.append("%s: %s%s. %s" % [m.contact, m.title, count, m.brief])

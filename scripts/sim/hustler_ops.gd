@@ -137,7 +137,7 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"hospital":
 			return sim.hospital()
 		"contraband_pickup":
-			return sim.contraband_pickup()
+			return sim.contraband_pickup(op.get("truck", false) == true)
 		"contraband_drop":
 			return sim.contraband_drop()
 		"raid_beaten":

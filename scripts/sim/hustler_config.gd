@@ -137,6 +137,12 @@ var contraband_max := 1500
 var contraband_heat := 4
 var contraband_stop_heat := 60
 var contraband_stop_percent := 25
+## A truckload: a stolen van loaded at Dorn's yard pays truck_min..max at the drop within truck_minutes,
+## for truck_heat; it's seized as a crate is.
+var truck_min := 3000
+var truck_max := 6000
+var truck_minutes := 120
+var truck_heat := 8
 var heist_bonus_percent := 25
 var heist_heat_off_percent := 20
 ## The gun dealer's prices (dirty cash) by WeaponSpecs id, in the order he shows them, and a box

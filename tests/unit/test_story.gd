@@ -91,6 +91,21 @@ func test_dorn_calls_after_the_warehouse_job_and_his_crates_pay_on_time() -> voi
 	assert_ne(sim.contraband_drop(), "", "nothing left to drop")
 
 
+func test_a_truckload_pays_more_heats_more_and_survives_a_save() -> void:
+	var sim := _sim()
+	sim.state.story = {dorn = {index = 0, progress = 0}}
+	assert_eq(HustlerOps.apply(sim, {op = "contraband_pickup", truck = true}, {}), "")
+	var load: Dictionary = sim.state.contraband
+	assert_true(load.truck)
+	assert_between(load.value, sim.config.truck_min, sim.config.truck_max)
+	assert_eq(load.due, sim.state.minute + sim.config.truck_minutes)
+	assert_eq(HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict()))).contraband, load)
+	var heat := sim.state.heat
+	sim.contraband_drop()
+	assert_eq(sim.state.earned.get("smuggling", 0), load.value)
+	assert_eq(sim.state.heat - heat, sim.config.truck_heat)
+
+
 func test_a_late_crate_is_lost_and_a_hot_one_can_be_seized() -> void:
 	var sim := _sim()
 	sim.state.story = {dorn = {index = 0, progress = 0}}

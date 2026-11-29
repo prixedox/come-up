@@ -437,14 +437,19 @@ func deliver() -> String:
 
 ## --- Smuggling (milestone 16.5): Dorn's crates from the docks to a drop against the clock ---
 
-func contraband_pickup() -> String:
+## `truck`: a van's load (Main checks a stolen van stands in the yard) rather than a crate on foot.
+func contraband_pickup(truck := false) -> String:
 	if not story_met("dorn"):
 		return "Nobody at the docks knows you yet."
 	if not state.contraband.is_empty():
 		return "You've a crate already: drop %d by %02d:%02d." % [state.contraband.to + 1,
 			state.contraband.due / 60 % 24, state.contraband.due % 60]
-	state.contraband = {to = _roll(0, config.contraband_drops - 1), due = state.minute + config.contraband_minutes,
-		value = _roll(config.contraband_min, config.contraband_max)}
+	if truck:
+		state.contraband = {to = _roll(0, config.contraband_drops - 1), due = state.minute + config.truck_minutes,
+			value = _roll(config.truck_min, config.truck_max), truck = true}
+	else:
+		state.contraband = {to = _roll(0, config.contraband_drops - 1), due = state.minute + config.contraband_minutes,
+			value = _roll(config.contraband_min, config.contraband_max)}
 	return ""
 
 
@@ -459,7 +464,7 @@ func contraband_drop() -> String:
 		events.append({ev = "contraband_seized"})
 		return ""
 	_earn("smuggling", crate.value)
-	_add_heat(config.contraband_heat)
+	_add_heat(config.truck_heat if crate.get("truck", false) else config.contraband_heat)
 	events.append({ev = "contraband_paid", value = crate.value})
 	return ""
 

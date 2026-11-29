@@ -925,7 +925,30 @@ func test_dorn_hands_out_a_crate_at_the_docks_and_it_is_handed_over_at_its_drop(
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "contraband_drop"}, 1)
 	assert_gt(main.sim.state.dirty_cash, cash)
-	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("crate handed over")))
+	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("load handed over")))
+
+
+func test_a_stolen_van_in_dorns_yard_takes_a_truckload_that_needs_the_van_at_the_drop() -> void:
+	main.sim.state.story = {dorn = {index = 0, progress = 0}}
+	var van := _junker()
+	van.kind = &"van"
+	van.set_meta("stolen", true)
+	van.global_position = main.places.dorn + Vector3(6, 0.6, 0)
+	main.player.global_position = main.places.dorn
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_string_contains(main._prompt(), "truckload")
+	main.act()
+	main.host_op({op = "contraband_pickup", truck = main.stolen_van_near(main.places.dorn) != null}, 1)
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_true(main.sim.state.contraband.get("truck", false))
+	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Dorn: truckload")))
+	main.player.global_position = main._crate_drop()
+	main.act()
+	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("bring the van")), "no van, no sale")
+	van.global_position = main._crate_drop() + Vector3(6, 0.6, 0)
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "contraband_drop"}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, main.config.truck_min)
 
 
 func test_raiders_wait_at_the_flat_and_beating_them_ends_the_raid() -> void:
