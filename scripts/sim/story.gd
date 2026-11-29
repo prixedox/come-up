@@ -36,6 +36,8 @@ const CONTACTS := {
 			brief = "Five more runs. Same yard, different drops. The clock's on the crate."},
 		{title = "Trusted", op = "contraband_drop", count = 10, pay = 4000,
 			brief = "Ten runs. After that you're family, and family gets the good crates."},
+		{title = "Big box", op = "heist_finish", when = {heist = "mall"}, heist = "mall", pay = 3000,
+			brief = "The mall in the suburbs takes deliveries at the back. I'll take a van of whatever's in boxes."},
 	]},
 	"kovac": {name = "Kovac", met = "armed", missions = [
 		{title = "Show me", op = "heist_finish", when = {heist = "store"}, heist = "store", pay = 300,

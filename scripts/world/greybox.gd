@@ -28,6 +28,7 @@ const FRONTS := {varga = Vector3(-60, 0, 40), kings = Vector3(0, 0, 60)}
 const CITY_HALL_AT := Vector3(60, 0, -35)
 const DORN_AT := Vector3(55, 0, 0)
 const CHOP_AT := Vector3(55, 0, -15)
+const MALL_AT := Vector3(-55, 0, -15)
 const DEALER_AT := Vector3(22, 0, 30)
 const DROPS: Array[Vector3] = [Vector3(66, 0, -62), Vector3(-68, 0, 60), Vector3(64, 0, 58)]
 ## Where cars stolen before a save are parked again on loading, one after another along z.
@@ -64,6 +65,7 @@ static func places() -> Places:
 	p.city_hall = CITY_HALL_AT
 	p.dorn = DORN_AT
 	p.chop = CHOP_AT
+	p.mall = MALL_AT
 	p.dealer = DEALER_AT
 	p.drops = DROPS.duplicate()
 	for at in SLOTS:

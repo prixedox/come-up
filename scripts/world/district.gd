@@ -170,6 +170,8 @@ static func _make_places() -> Places:
 	# The next yard east, at the same clear spot.
 	p.chop = Vector3(COLUMNS[6].x + 12, 0, BANDS[3].x + 40)
 	p.race = Vector3(170, 0, BANDS[1].y + 1.5)
+	# Behind the mall's block (see _mall), at the car park's edge.
+	p.mall = Vector3(_cell(MALL_CELL).get_center().x, 0, _cell(MALL_CELL).position.y + 42.0)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
 	p.dealer_lot = 30.0
 	for park in PARKS:

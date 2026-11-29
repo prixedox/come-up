@@ -27,7 +27,8 @@ func _boot() -> Main:
 
 ## Kovac's chain done, so every heist is open: the story's gating has its own test (test_story).
 func _open_every_heist(m: Main) -> void:
-	m.sim.state.story = {kovac = {index = Story.CONTACTS.kovac.missions.size(), progress = 0}}
+	m.sim.state.story = {kovac = {index = Story.CONTACTS.kovac.missions.size(), progress = 0},
+		dorn = {index = Story.CONTACTS.dorn.missions.size(), progress = 0}}
 
 
 func _remove_saves() -> void:
@@ -1167,3 +1168,36 @@ func test_a_suburban_front_door_is_broken_into_by_night() -> void:
 	var cash: int = m.sim.state.dirty_cash
 	m.host_op({op = "burgle", house = m._house_at(door)}, 1)
 	assert_gt(m.sim.state.dirty_cash, cash)
+
+
+func test_the_mall_is_loaded_into_a_stolen_van_at_night() -> void:
+	_open_every_heist(main)
+	main.sim.state.dirty_cash = 5000
+	main.sim.state.minute = HustlerConfig.MINUTES_PER_DAY + 13 * 60
+	main._emit({ev = "view", view = main._sim_view()})
+	main.player.global_position = main.places.mall
+	assert_eq(main._spot(), "mall")
+	assert_string_contains(main._prompt(), "alarm code")
+	main.host_op({op = "heist_prep", heist = "mall", prep = "alarm_code"}, 1)
+	assert_eq(main.sim.state.dirty_cash, 5000 - Heists.PREPS.alarm_code.price)
+	var van := _junker()
+	van.kind = &"van"
+	van.set_meta("stolen", true)
+	van.global_position = main.places.mall + Vector3(5, 0.6, 0)
+	main._emit({ev = "view", view = main._sim_view()})
+	main.mall_job._physics_process(0.1)
+	# The prep request went to the scene's Main: do it here.
+	main.host_op({op = "heist_prep", heist = "mall", prep = "box_van"}, 1)
+	main.sim.state.minute = 2 * HustlerConfig.MINUTES_PER_DAY + 23 * 60
+	main._emit({ev = "view", view = main._sim_view()})
+	assert_eq(main.view.heist_blockers.mall, "")
+	main.mall_job.act()
+	assert_true(main.mall_job.loading())
+	# The F that opened the shutter loaded the first pallet.
+	for i in MallJob.PALLETS - 1:
+		main.mall_job._since_load = MallJob.LOAD_S
+		main.mall_job.act()
+	assert_false(main.mall_job.loading(), "every pallet in")
+	var cash: int = main.sim.state.dirty_cash
+	main.host_op({op = "heist_finish", heist = "mall", clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.mall.take_min)

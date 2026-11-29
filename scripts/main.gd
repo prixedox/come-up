@@ -97,6 +97,7 @@ var front_guards: FrontGuards
 var raid_job: RaidJob
 var interiors: Interiors
 var race_job: RaceJob
+var mall_job: MallJob
 ## District.house_doors(), or none in the greybox.
 var _house_doors: Array[Vector3] = []
 var work_sounds: WorkSounds
@@ -268,6 +269,9 @@ func _ready() -> void:
 	race_job = RaceJob.new()
 	add_child(race_job)
 	race_job.setup(self)
+	mall_job = MallJob.new()
+	add_child(mall_job)
+	mall_job.setup(self)
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -416,7 +420,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "bank", "fixer", "race", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van", "jewels", "warehouse", "club", "bank", "mall", "fixer", "race", "chop", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -430,6 +434,8 @@ func _spot() -> String:
 		return "club"
 	if bank_job.at_bank():
 		return "bank"
+	if mall_job.at_bay():
+		return "mall"
 	var boss := boss_desk.spot()
 	if boss != "":
 		return boss
@@ -485,6 +491,8 @@ func act() -> void:
 			club_job.act()
 		"bank":
 			bank_job.act()
+		"mall":
+			mall_job.act()
 		"fixer":
 			if view.get("job_active", false):
 				_say("Fixer: %s" % view.job_brief)
@@ -563,6 +571,7 @@ func _prompt() -> String:
 		"warehouse": return shipment_job.prompt()
 		"club": return club_job.prompt()
 		"bank": return bank_job.prompt()
+		"mall": return mall_job.prompt()
 		"jewels": return "F  Smash the next case (%d/%d)" % [jewel_job.smashed, JewelJob.CASES] if jewel_job.robbing() \
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
@@ -2123,7 +2132,7 @@ func _load_around(at: Vector3) -> void:
 
 ## The tense cue: the police are after us, or a holdup or the van is under way.
 func _tense() -> bool:
-	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or bank_job.drilling()
+	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or bank_job.drilling() or mall_job.loading()
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.
