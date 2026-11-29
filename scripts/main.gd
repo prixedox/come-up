@@ -685,6 +685,10 @@ func hire_action() -> void:
 	_shown_candidate = -1
 
 
+func holding_up() -> bool:
+	return _holdup_s >= 0.0
+
+
 ## Aiming a gun at the shop's clerk starts a holdup; keep at it HOLDUP_S and the till is yours,
 ## with the alarm going off. Walking off or lowering the gun calls it off. Once over (done, refused
 ## or called off), the gun has to come down before the next try.

@@ -1097,6 +1097,32 @@ func test_a_wanted_player_cant_hide_indoors() -> void:
 	assert_eq(m.interiors.room_at(m.player.global_position), "motel", "in once the police have gone")
 
 
+func test_a_heist_starts_indoors_but_a_wanted_player_is_put_out_once_it_is_over() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	for id: String in ["store", "jewels", "club"]:
+		m.player.global_position = m.places.get(id) + Vector3(0, 0.1, 0)
+		m.interiors.use()
+		await wait_physics_frames(4)
+		assert_eq(m.interiors.room_at(m.player.global_position), id, "%s has a room" % id)
+		m.interiors.use()
+		await wait_physics_frames(4)
+	m.player.global_position = m.places.jewels + Vector3(0, 0.1, 0)
+	m.interiors.use()
+	await wait_physics_frames(4)
+	m.jewel_job.grab_s = 30.0
+	m.wanted.report(Wanted.Crime.ASSAULT)
+	await wait_seconds(Interiors.EJECT_S + 0.5)
+	assert_eq(m.interiors.room_at(m.player.global_position), "jewels", "the grab goes on inside")
+	m.jewel_job.grab_s = -1.0
+	await wait_seconds(Interiors.EJECT_S + 0.5)
+	assert_eq(m.interiors.room_at(m.player.global_position), "", "out on the street with the police")
+	assert_gt(m.player.global_position.y, m.places.jewels.y - 1.0)
+
+
 func test_a_vest_from_the_gun_dealer_soaks_up_fire() -> void:
 	main.sim.state.dirty_cash = 1000
 	main.player.global_position = main.places.guns

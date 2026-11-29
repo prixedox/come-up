@@ -3,7 +3,10 @@ extends Node3D
 ## Rooms behind the doors of the places the player works in (milestone 14.4), San Andreas style: E at the
 ## place's mark on the street goes in, E at the door inside comes out. Each room is built DEPTH under its
 ## mark, centred on it, so everything the mark offers (Main._spot measures flat distance) works inside too.
-## Wanted players can't go in: the police would only wait outside.
+## Wanted players can't go in: the police would only wait outside. A heist can start inside (the store,
+## the jeweller, the club's counting room), but once it's over a wanted player is put back on the street
+## after EJECT_S: a room is no place to wait out the police. The bank has no room, so its siege is
+## fought where the police can get at you.
 
 const DEPTH := 40.0
 const HEIGHT := 3.0
@@ -14,12 +17,18 @@ const ROOMS := {
 	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
 	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff")},
+	"store": {size = Vector2(9, 8), floor = &"tiles", wall = &"block", light = Color("f0f6ff")},
+	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0")},
+	"club": {size = Vector2(8, 7), floor = &"planks", wall = &"block", light = Color("ffb070")},
 }
+## Seconds a wanted player may stay in a room with no heist going on in it.
+const EJECT_S := 2.0
 
 var main: Main
 ## place id -> the room's Node3D
 var _rooms := {}
 var _materials := {}
+var _wanted_inside_s := 0.0
 
 
 func setup(game: Main) -> void:
@@ -72,6 +81,30 @@ func use() -> bool:
 		return true
 	main.player.teleport(door_inside(door) - Vector3(0, 0, 0.8))
 	return true
+
+
+func _physics_process(delta: float) -> void:
+	if main.player == null or main.wanted == null or main.wanted.stars == 0:
+		_wanted_inside_s = 0.0
+		return
+	var inside := room_at(main.player.global_position)
+	if inside == "" or heist_on(inside):
+		_wanted_inside_s = 0.0
+		return
+	_wanted_inside_s += delta
+	if _wanted_inside_s >= EJECT_S:
+		_wanted_inside_s = 0.0
+		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main._say("Sirens at the door: you can't hide in here. Run.")
+
+
+## A heist running in room `id` right now.
+func heist_on(id: String) -> bool:
+	match id:
+		"store": return main.holding_up()
+		"jewels": return main.jewel_job.robbing()
+		"club": return main.club_job.drilling()
+	return false
 
 
 func prompt(at: Vector3) -> String:
@@ -139,6 +172,29 @@ static func _furniture(id: String, size: Vector2) -> Array:
 			return [[Vector3(4.0, 1.0, 0.7), Vector3(0, 0, -0.8), Color("4a3a2a")],
 				[Vector3(5.0, 2.0, 0.4), Vector3(0, 0, back + 0.25), Color("2e2e30")],
 				[Vector3(0.8, 1.2, 0.8), Vector3(left + 0.7, 0, 1.5), Color("3a4a3a")]]
+		"store":
+			# The counter and till by the mark, shelves down both sides, the fridges at the back.
+			var out := [[Vector3(2.4, 1.0, 0.7), Vector3(0, 0, -1.0), Color("7a6a58")],
+				[Vector3(0.4, 0.3, 0.35), Vector3(0.6, 1.0, -1.0), Color("2c2c2e")],
+				[Vector3(6.0, 2.0, 0.6), Vector3(0, 0, back + 0.35), Color("c8ccd2")]]
+			for side in [-1, 1]:
+				out.append([Vector3(0.6, 1.6, 4.0), Vector3(side * (size.x / 2.0 - 0.5), 0, 0.5), Color("b04a3a")])
+			return out
+		"jewels":
+			# Glass cases in a U round the mark, the jeweller's desk and safe behind.
+			var out := [[Vector3(2.0, 0.8, 0.6), Vector3(0, 0, back + 0.5), Color("5a3e2a")],
+				[Vector3(0.9, 1.3, 0.8), Vector3(left + 0.6, 0, back + 0.5), Color("3a3c40")]]
+			for i in 3:
+				out.append([Vector3(1.4, 1.0, 0.6), Vector3(-1.6 + i * 1.6, 0, -1.2), Color("bfe4f0")])
+			for side in [-1, 1]:
+				out.append([Vector3(0.6, 1.0, 1.4), Vector3(side * 2.6, 0, 0.2), Color("bfe4f0")])
+			return out
+		"club":
+			# The counting room: the safe in the corner, the counting table, a battered sofa.
+			return [[Vector3(1.0, 1.4, 0.9), Vector3(left + 0.7, 0, back + 0.6), Color("2e3034")],
+				[Vector3(1.8, 0.8, 1.0), Vector3(0.6, 0, -0.6), Color("4a3a2a")],
+				[Vector3(0.5, 0.12, 0.3), Vector3(0.6, 0.8, -0.6), Color("5a8a4a")],
+				[Vector3(2.0, 0.7, 0.8), Vector3(size.x / 2.0 - 1.1, 0, 1.2), Color("5a2a30")]]
 	push_error("Interiors._furniture: no furniture for room %s" % id)
 	return []
 

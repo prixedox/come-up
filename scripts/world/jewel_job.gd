@@ -91,7 +91,7 @@ func _smash() -> void:
 		return
 	_since_smash = 0.0
 	smashed += 1
-	Sfx.at(&"glass_break", main.places.jewels + Vector3(0, 1, 0))
+	Sfx.at(&"glass_break", main.player.global_position + Vector3(0, 1, 0))
 	var cases := _cases()
 	if cases != null and smashed <= cases.get_child_count():
 		cases.get_child(smashed - 1).visible = false
