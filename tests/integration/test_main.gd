@@ -1094,3 +1094,20 @@ func test_a_wanted_player_cant_hide_indoors() -> void:
 	m.interiors.use()
 	await wait_physics_frames(30)
 	assert_eq(m.interiors.room_at(m.player.global_position), "motel", "in once the police have gone")
+
+
+func test_a_vest_from_the_gun_dealer_soaks_up_fire() -> void:
+	main.sim.state.dirty_cash = 1000
+	main.player.global_position = main.places.guns
+	assert_string_contains(main._prompt(), "A vest")
+	main.host_op({op = "buy_armour"}, 1)
+	assert_eq(main.sim.state.dirty_cash, 1000 - main.config.armour_price)
+	# The host tells the buyer through Net, which in a test reaches the scene's Main, not `main`.
+	main.apply_event({ev = "armour"})
+	assert_eq(main.player.health.armour, Health.MAX_ARMOUR)
+	assert_string_contains(main._hud_text(), "Vest 100")
+	var hp := main.player.health.hp
+	main.player.take_damage(20.0, null)
+	assert_gt(main.player.health.hp, hp - 20.0, "the vest took some of it")
+	main.sim.state.dirty_cash = 0
+	assert_ne(HustlerOps.apply(main.sim, {op = "buy_armour"}, {}), "", "no money, no vest")

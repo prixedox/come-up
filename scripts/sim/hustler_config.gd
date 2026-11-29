@@ -147,6 +147,8 @@ var weapon_prices := {
 	"golf_club": 100, "machete": 250, "revolver": 2200, "pump_shotgun": 4500, "compact_smg": 5500, "carbine": 9000,
 }
 var ammo_price := 100
+## A bulletproof vest from the gun dealer: a full Health.MAX_ARMOUR for the player who buys it.
+var armour_price := 400
 ## The drug racket (milestone 10): a flat rented by the day holds grow_slots plants and the cook
 ## bench. A plant costs seed_price, grows for grow_minutes and needs water every water_minutes;
 ## each minute dry costs it drought_per_minute of its quality.

@@ -333,6 +333,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		crew_action()
 	elif event.is_action_pressed("hire") and seat.car == null and _flat(player.global_position, places.flat) <= Places.REACH:
 		_start_cook()
+	elif event.is_action_pressed("hire") and seat.car == null and _spot() == "guns":
+		Net.request_op({op = "buy_armour"})
 	elif event.is_action_pressed("hire") and seat.car == null:
 		hire_action()
 	elif event.is_action_pressed("second") and seat.car == null:
@@ -550,7 +552,7 @@ func _prompt() -> String:
 		"drop": return "F  Drop the package"
 		"dealer": return "F  Sell the re-VINned car on the lot"
 		"motel": return "F  %s" % ("Sleep" if view.has_motel_room else "Rent a room ($%d a night)" % config.motel_rent_per_day)
-		"guns": return "G  See the next weapon   F  Buy it"
+		"guns": return "G  See the next weapon   F  Buy it   H  A vest ($%d)" % config.armour_price
 		"flat": return "F  %s   G  Pick a cook   H  Cook it" % ("Rent the flat ($%d a day)" % config.flat_rent_per_day
 			if not view.get("has_flat", false) else "Tend the plants")
 		"buyer": return "F  Deal"
@@ -1045,6 +1047,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 			Net.tell(peer, {ev = "done", text = "Dealer: the %s's yours. Keep it out of sight. (Number keys or the wheel to pick it.)" % CityWeapons.name_of(StringName(op.weapon))})
 		"buy_ammo":
 			Net.tell(peer, {ev = "ammo", weapon = op.weapon})
+		"buy_armour":
+			Net.tell(peer, {ev = "armour"})
 		"hospital":
 			var bill: int = cash_before - sim.state.dirty_cash
 			Net.tell(peer, {ev = "done", text = "You wake up at the motel. The doctor who doesn't ask questions took $%d." % bill})
@@ -1604,6 +1608,9 @@ func apply_event(event: Dictionary) -> void:
 				_working_car = ""
 			if event.op.get("op") == "steal" and seat.car != null and seat.car.name == event.op.get("car"):
 				seat.force_exit(seat.car.door_point(Car.LEFT))
+		"armour":
+			player.health.add_armour(Health.MAX_ARMOUR)
+			_say("Dealer: a vest. It stops most of what's fired at you, till it doesn't.")
 		"ammo":
 			var spec := WeaponSpecs.get_spec(StringName(event.weapon))
 			arsenal.give(StringName(event.weapon), spec.get("pickup_ammo", 0))
@@ -1863,6 +1870,8 @@ func _hud_sections() -> Dictionary:
 	var held := arsenal.states[arsenal.current] as WeaponState
 	if arsenal.current != &"fists":
 		weapon = "%s%s" % [CityWeapons.name_of(arsenal.current), "   %d | %d" % [held.ammo_in_mag, held.reserve] if held.uses_ammo() else ""]
+	if player.health.armour > 0.0:
+		weapon = ("%s   " % weapon if weapon != "" else "") + "Vest %d" % roundi(player.health.armour)
 	if _holdup_s >= 0.0:
 		action.append("HOLDUP: keep the gun on the clerk, %d s" % ceili(_holdup_s))
 	if _cooking != null:

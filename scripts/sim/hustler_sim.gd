@@ -1097,6 +1097,13 @@ func buy_weapon(id: String) -> String:
 
 
 ## A box of rounds for an owned weapon.
+## A vest for the buyer (the world puts it on them); dirty cash like the rest of the dealer's stock.
+func buy_armour() -> String:
+	if not _try_pay(config.armour_price):
+		return "A vest is $%d." % config.armour_price
+	return ""
+
+
 func buy_ammo(id: String) -> String:
 	if not id in state.weapons:
 		return "Buy the weapon first."
