@@ -336,15 +336,11 @@ func _ready() -> void:
 	register_job(ClothesJob.new())
 	# A world with streets follows hot crates with a tail car (TailJob); the greybox keeps the hidden roll.
 	config.tail_in_world = lanes != null
-	jewel_job = JewelJob.new()
-	jewel_job.setup(self)
-	add_child(jewel_job)
+	jewel_job = register_job(JewelJob.new()) as JewelJob
 	shipment_job = ShipmentJob.new()
 	shipment_job.setup(self)
 	add_child(shipment_job)
-	club_job = ClubJob.new()
-	club_job.setup(self)
-	add_child(club_job)
+	club_job = register_job(ClubJob.new()) as ClubJob
 	bank_job = register_job(BankJob.new()) as BankJob
 	boss_desk = BossDesk.new()
 	boss_desk.setup(self)
@@ -505,7 +501,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## a registered world job's "job:<index>:<id>" (see register_job), "van", "jewels", "warehouse", "club", "bank", "crew_body", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## a registered world job's "job:<index>:<id>" (see register_job: the jeweller and the club are jobs), "van", "warehouse", "bank", "crew_body", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
@@ -514,12 +510,8 @@ func _spot() -> String:
 		return job_spot
 	if van_job != null and van_job.at_back_doors():
 		return "van"
-	if jewel_job.at_window():
-		return "jewels"
 	if shipment_job.at_warehouse():
 		return "warehouse"
-	if club_job.at_door():
-		return "club"
 	if bank_job.at_bank():
 		return "bank"
 	# Below the heist marks: a worker standing near one must not hide F there or HeistPlanner's G.
@@ -586,12 +578,8 @@ func act() -> void:
 			_say(crew_bodies.line(_shown_worker))
 		"van":
 			van_job.act()
-		"jewels":
-			jewel_job.act()
 		"warehouse":
 			shipment_job.act()
-		"club":
-			club_job.act()
 		"bank":
 			bank_job.act()
 		"fixer":
@@ -688,10 +676,7 @@ func _prompt() -> String:
 		"crew_body": return "F  Talk to %s   C  Next order" % String(view.crew[crew_bodies.index_at(player.global_position)].name).get_slice(" ", 0)
 		"van": return "F  Crack the van's back doors"
 		"warehouse": return shipment_job.prompt()
-		"club": return club_job.prompt()
 		"bank": return bank_job.prompt()
-		"jewels": return "F  Smash the next case (%d/%d)" % [jewel_job.smashed, JewelJob.CASES] if jewel_job.robbing() \
-			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
 			"Buy the hacking tool" if view.tool_for_sale else "Room for more crew ($%d clean)" % config.crew_slot_price]
 		"house": return "F  Break in and clear the place out (after %02d:00)" % (config.burglary_from / 60)
@@ -2388,7 +2373,7 @@ func _load_around(at: Vector3) -> void:
 
 ## The tense cue: the police are after us, or a holdup or the van is under way.
 func _tense() -> bool:
-	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or bank_job.drilling() or jobs.any(func(job: WorldJob) -> bool: return job.busy())
+	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or bank_job.drilling() or jobs.any(func(job: WorldJob) -> bool: return job.busy())
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.

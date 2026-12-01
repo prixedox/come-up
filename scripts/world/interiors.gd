@@ -17,7 +17,8 @@ const DOOR_IN := 1.2
 ## below, light: lamp colour, keeper: the seed of whoever works there (HustleDressing.PEOPLE's), when someone
 ## does, extras: an ExtraPlaces id prefix: no Places field of its own, but one room like it under each extra
 ## place whose id starts with it, named by that id, its door open only to its owner (open()), job_only: no E
-## door from the street (its world job lets the player in), height: the ceiling, when not HEIGHT}
+## door from the street (its world job lets the player in), height: the ceiling, when not HEIGHT (a room
+## with a camera on the wall needs it above StealthCamera.MOUNT)}
 const ROOMS := {
 	# The motel room's copy, under each of Properties' safehouses.
 	"safehouse": {size = Vector2(7, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffe6c0"), extras = "safehouse_"},
@@ -26,9 +27,9 @@ const ROOMS := {
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
 	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff"), keeper = 37},
 	"store": {size = Vector2(9, 8), floor = &"tiles", wall = &"block", light = Color("f0f6ff"), keeper = 19},
-	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0"), keeper = 53},
+	"jewels": {size = Vector2(12, 9), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0"), keeper = 53, height = 3.6},
 	"gallery": {size = Vector2(12, 9), floor = &"planks", wall = &"wallpaper", light = Color("fffaf0")},
-	"club": {size = Vector2(8, 7), floor = &"planks", wall = &"block", light = Color("ffb070")},
+	"club": {size = Vector2(12, 9), floor = &"planks", wall = &"block", light = Color("ffb070")},
 	"bank": {size = Vector2(20, 14), floor = &"tiles", wall = &"block", light = Color("f4f0e4"), height = 4.5},
 }
 ## The bank's lobby, in room coordinates (x across, z from the back wall at -7 to the front door at +7):
@@ -138,6 +139,9 @@ func use() -> bool:
 	if door == "bank" and main.bank_job != null and main.bank_job.front_refusal() != "":
 		main._say(main.bank_job.front_refusal())
 		return true
+	if door == "jewels" and main.jewel_job.front_shut():
+		main._say("The jeweller's is shut, shutters down. A quiet job goes in by the staff door (F at the window).")
+		return true
 	main.player.teleport(door_inside(door) - Vector3(0, 0, 0.8))
 	return true
 
@@ -161,8 +165,8 @@ func _physics_process(delta: float) -> void:
 func heist_on(id: String) -> bool:
 	match id:
 		"store": return main.holding_up()
-		"jewels": return main.jewel_job.robbing()
-		"club": return main.club_job.drilling()
+		"jewels": return main.jewel_job.heist_on()
+		"club": return main.club_job.heist_on()
 		"gallery": return main.gallery_job.active()
 		"pharmacy": return main.pharmacy_job != null and main.pharmacy_job.robbing()
 		"bank": return main.bank_job != null and main.bank_job.busy()
@@ -264,20 +268,24 @@ static func _furniture(id: String, size: Vector2) -> Array:
 				out.append([Vector3(0.6, 1.6, 4.0), Vector3(side * (size.x / 2.0 - 0.5), 0, 0.5), Color("b04a3a")])
 			return out
 		"jewels":
-			# Glass cases in a U round the mark, the jeweller's desk and safe behind.
-			var out := [[Vector3(2.0, 0.8, 0.6), Vector3(0, 0, back + 0.5), Color("5a3e2a")],
-				[Vector3(0.9, 1.3, 0.8), Vector3(left + 0.6, 0, back + 0.5), Color("3a3c40")]]
-			for i in 3:
-				out.append([Vector3(1.4, 1.0, 0.6), Vector3(-1.6 + i * 1.6, 0, -1.2), Color("bfe4f0")])
-			for side in [-1, 1]:
-				out.append([Vector3(0.6, 1.0, 1.4), Vector3(side * 2.6, 0, 0.2), Color("bfe4f0")])
+			# Two rows of glass cases either side of the case aisle, a tall display wall between them and
+			# the shop front, the jeweller's desk and safe at the back by the staff door (JewelJob).
+			var out := [[JewelJob.DISPLAY_SIZE, JewelJob.DISPLAY_AT, Color("5a3e2a")],
+				[Vector3(2.0, 0.8, 0.8), JewelJob.DESK_AT, Color("5a3e2a")],
+				[Vector3(0.9, 1.3, 0.8), JewelJob.SAFE_AT, Color("3a3c40")],
+				[Vector3(1.0, 2.1, 0.06), Vector3(JewelJob.BACK_DOOR_AT.x, 0, back + 0.03), Color("4a3424")]]
+			for at: Vector3 in JewelJob.CASE_AT:
+				out.append([JewelJob.CASE_SIZE, at, Color("bfe4f0")])
 			return out
 		"club":
-			# The counting room: the safe in the corner, the counting table, a battered sofa.
-			return [[Vector3(1.0, 1.4, 0.9), Vector3(left + 0.7, 0, back + 0.6), Color("2e3034")],
-				[Vector3(1.8, 0.8, 1.0), Vector3(0.6, 0, -0.6), Color("4a3a2a")],
-				[Vector3(0.5, 0.12, 0.3), Vector3(0.6, 0.8, -0.6), Color("5a8a4a")],
-				[Vector3(2.0, 0.7, 0.8), Vector3(size.x / 2.0 - 1.1, 0, 1.2), Color("5a2a30")]]
+			# The counting room: the safe against the back wall (ClubJob drills it), the counting table and
+			# its cash in the corner, a bar down the side, a battered sofa and crates by the door.
+			return [[ClubJob.SAFE_SIZE, ClubJob.SAFE_AT, Color("2e3034")],
+				[Vector3(2.0, 0.8, 1.0), Vector3(left + 2.2, 0, back + 1.5), Color("4a3a2a")],
+				[Vector3(0.5, 0.12, 0.3), Vector3(left + 2.2, 0.8, back + 1.5), Color("5a8a4a")],
+				[Vector3(0.6, 1.1, 3.0), Vector3(size.x / 2.0 - 0.7, 0, -1.0), Color("3a2a2a")],
+				[Vector3(2.2, 0.7, 0.8), Vector3(size.x / 2.0 - 1.8, 0, 3.2), Color("5a2a30")],
+				[Vector3(1.0, 1.0, 1.0), Vector3(left + 0.8, 0, 3.6), Color("6a5a3a")]]
 		"pharmacy":
 			# The back room: the stock shelves (PharmacyJob.SHELVES, whose boxes the job puts on them) and a
 			# packing table by the door.

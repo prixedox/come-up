@@ -5,8 +5,9 @@ extends RefCounted
 ## once the run is under way it does the approach's next extra prep (photos, the cleaner's key, the
 ## inspector's papers) and then buys the optional preps. Works from the view, so guests use it too.
 
-## Main._spot names of the heists' marks; the gallery and the mall are world jobs (heist_at).
-const SPOTS := {"jewels": "jewels", "club": "club", "bank": "bank", "warehouse": "shipment", "van": "van"}
+## Main._spot names of the heists' marks; the gallery, the mall, the jeweller and the club are world jobs
+## (heist_at).
+const SPOTS := {"bank": "bank", "warehouse": "shipment", "van": "van"}
 
 
 ## The heist whose mark the player stands at, or "".
@@ -20,6 +21,10 @@ static func heist_at(main: Main) -> String:
 			return "gallery"
 		if job is MallJob:
 			return "mall"
+		if job is JewelJob and Main._job_spot_id(where) == "window":
+			return "jewels"
+		if job is ClubJob and Main._job_spot_id(where) == "door":
+			return "club"
 	return ""
 
 
@@ -70,8 +75,9 @@ static func second(main: Main) -> bool:
 	if Heists.PREPS[prep].get("by_day", false) and ShipmentJob.is_night(main.view.minute):
 		main._say("Nobody sells that at night. Come back by day.")
 		return true
-	if prep == "photos" and (main.arsenal.aiming or (main.wanted != null and main.wanted.stars > 0)):
-		main._say("Not with a gun out and the street watching: put it away and lose the police first.")
+	if prep == "photos":
+		# Taken inside, a hold of F at each subject (JewelJob).
+		main._say("Go in by day (E) and, no weapon out, hold F by the camera, the staff door and the safe.")
 		return true
 	Net.request_op({op = "heist_prep", heist = id, prep = prep})
 	return true
