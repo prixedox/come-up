@@ -109,6 +109,8 @@ var investigation := 0
 var garage_sealed_until := 0
 ## In-game day of the last bribe.
 var bribed_day := -1
+## SimModules' blocks by module key (SimModules.read_ext checks them on load).
+var ext := {}
 
 
 func day() -> int:
@@ -134,7 +136,7 @@ func to_dict() -> Dictionary:
 		story = story.duplicate(true), territory = territory.duplicate(true), rivals = rivals.duplicate(true),
 		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
-		contract = contract.duplicate(), export_done_day = export_done_day,
+		contract = contract.duplicate(), export_done_day = export_done_day, ext = ext.duplicate(true),
 	}
 
 
@@ -230,7 +232,11 @@ static func from_dict(d: Dictionary) -> HustlerState:
 				parts_off = 0.0, working_until = -1.0, place = 0.0, work = "strip", revinned = false, kind = "", seed = 0.0, at = []})
 		d.stolen_cars = cars
 		d.next_car_id = float(cars.size() + 1)
+	if not d.has("ext"):
+		d.ext = {}
 	var s := HustlerState.new()
+	if d.ext is Dictionary:
+		s.ext = SimModules.read_ext(d.ext)
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
 			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id", "haggle_pushes",
 			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day", "next_crew_id", "clean_cash", "laundering", "crew_slots", "cooks_done"]:

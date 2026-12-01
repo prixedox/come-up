@@ -1,0 +1,177 @@
+class_name Gigs
+extends SimModule
+## Side jobs played out in the world: one gig at a time, started, then finished (paid by how
+## clean it went) or failed. The world job that runs a gig sends gig_start, gig_finish and
+## gig_fail; this keeps the books, the heat and each gig's cooldown. Block "gigs":
+## {active: {gig, started} or {}, cooldown_until: {gig: minute}, done: {gig: count}}.
+
+## Gig id -> {name, pay_min, pay_max, pay_clean: bool (pays clean cash, not dirty), heat (added
+## when finished), cooldown_minutes (from finishing to the next start), rep (street rep it is
+## worth, carried on gig_done), racket (the earnings it counts to: one of SAVED_RACKETS), needs
+## (optional: a HustlerState bool field such as "has_flat", "business:<id>", "story:<contact>"
+## or a HustlerSim method name returning bool), needs_text (optional refusal), minutes (optional:
+## how long it may run before it fails as late, default DEFAULT_MINUTES)}. Later systems add their
+## gigs here.
+const LIST := {}
+## How long an active gig may run when its entry doesn't say: a gig left behind (a player gone, a
+## save loaded mid-run) fails late instead of blocking every other gig.
+const DEFAULT_MINUTES := 240
+## The earnings keys a save can hold (HustlerState.from_dict refuses others); a gig with any other
+## racket counts as "jobs".
+const SAVED_RACKETS: Array[String] = ["cars", "fake_cash", "jobs", "drugs", "heists", "territory", "smuggling", "racing", "burglary"]
+
+## Gigs used instead of LIST while not empty: tests put their own here (e.g. a "test_gig"), so
+## no test data ships in LIST.
+static var list_override := {}
+
+
+## The gigs in play.
+static func list() -> Dictionary:
+	return list_override if not list_override.is_empty() else LIST
+
+
+func key() -> String:
+	return "gigs"
+
+
+func fresh() -> Dictionary:
+	return {active = {}, cooldown_until = {}, done = {}}
+
+
+func read(d: Dictionary) -> bool:
+	var active: Variant = d.get("active", {})
+	var cooldowns: Variant = d.get("cooldown_until", {})
+	var done: Variant = d.get("done", {})
+	if not (active is Dictionary and cooldowns is Dictionary and done is Dictionary):
+		return false
+	if not active.is_empty():
+		if not (active.get("gig") is String and (active.get("started") is float or active.get("started") is int)):
+			return false
+		active = {gig = active.gig, started = int(active.started)}
+	for table: Dictionary in [cooldowns, done]:
+		for id: Variant in table.keys():
+			if not (id is String and (table[id] is float or table[id] is int)):
+				return false
+			table[id] = int(table[id])
+	d.active = active
+	d.cooldown_until = cooldowns
+	d.done = done
+	return true
+
+
+func ops() -> Array[String]:
+	return ["gig_start", "gig_finish", "gig_fail"]
+
+
+func apply(sim: HustlerSim, name: String, op: Dictionary) -> String:
+	var id: Variant = op.get("gig")
+	if not (id is String and list().has(id)):
+		return "no gig called %s" % str(id)
+	var g: Dictionary = data(sim, key())
+	match name:
+		"gig_start":
+			return _start(sim, g, id)
+		"gig_finish":
+			var clean: Variant = op.get("clean", 1.0)
+			if not ((clean is float or clean is int) and clean >= 0.0 and clean <= 1.0):
+				return "gig_finish needs how clean it went, 0..1, got %s" % str(clean)
+			if not op.get("extra", {}) is Dictionary:
+				return "gig_finish's extra must be a dictionary, got %s" % str(op.get("extra"))
+			return _finish(sim, g, id, float(clean))
+		_:
+			if g.active.get("gig") != id:
+				return "%s isn't under way." % list()[id].name
+			g.active = {}
+			sim.events.append({ev = "gig_failed", gig = id, name = list()[id].name})
+			return ""
+
+
+func minute(sim: HustlerSim) -> void:
+	var g: Dictionary = data(sim, key())
+	if g.active.is_empty():
+		return
+	var entry: Dictionary = list().get(g.active.gig, {})
+	if sim.state.minute >= g.active.started + int(entry.get("minutes", DEFAULT_MINUTES)):
+		sim.events.append({ev = "gig_failed", gig = g.active.gig, name = entry.get("name", g.active.gig), late = true})
+		g.active = {}
+
+
+func view(sim: HustlerSim) -> Dictionary:
+	var g: Dictionary = data(sim, key())
+	var gigs := {}
+	for id: String in list():
+		var entry: Dictionary = list()[id]
+		gigs[id] = {name = entry.name, ready_at = int(g.cooldown_until.get(id, 0)), open = _blocker(sim, g, id) == "",
+			pay_min = entry.pay_min, pay_max = entry.pay_max, done = int(g.done.get(id, 0))}
+	var active := ""
+	var due := -1
+	if not g.active.is_empty():
+		active = g.active.gig
+		due = g.active.started + int(list().get(active, {}).get("minutes", DEFAULT_MINUTES))
+	return {active = active, due = due, list = gigs}
+
+
+## Why gig `id` can't start now, or "".
+func _blocker(sim: HustlerSim, g: Dictionary, id: String) -> String:
+	var entry: Dictionary = list()[id]
+	if not g.active.is_empty():
+		return "Finish the %s first." % list().get(g.active.gig, {}).get("name", "gig under way")
+	if sim.state.minute < int(g.cooldown_until.get(id, 0)):
+		return "Nothing on that front till %s." % _clock(int(g.cooldown_until[id]))
+	if not _needs_met(sim, str(entry.get("needs", ""))):
+		return str(entry.get("needs_text", "That work isn't offered to you yet."))
+	return ""
+
+
+func _start(sim: HustlerSim, g: Dictionary, id: String) -> String:
+	var why := _blocker(sim, g, id)
+	if why != "":
+		return why
+	g.active = {gig = id, started = sim.state.minute}
+	sim.events.append({ev = "gig_started", gig = id, name = list()[id].name})
+	return ""
+
+
+func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float) -> String:
+	if g.active.get("gig") != id:
+		return "%s isn't under way." % list()[id].name
+	var entry: Dictionary = list()[id]
+	var pay := roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean)
+	var racket: String = entry.get("racket", "jobs")
+	if not racket in SAVED_RACKETS:
+		racket = "jobs"
+	if entry.get("pay_clean", false):
+		sim.state.clean_cash += pay
+		sim.state.earned[racket] = sim.state.earned.get(racket, 0) + pay
+	else:
+		sim._earn(racket, pay)
+	if int(entry.get("heat", 0)) > 0:
+		sim._add_heat(int(entry.heat))
+	g.active = {}
+	g.cooldown_until[id] = sim.state.minute + int(entry.get("cooldown_minutes", 0))
+	g.done[id] = int(g.done.get(id, 0)) + 1
+	sim.events.append({ev = "gig_done", gig = id, name = entry.name, pay = pay, clean_cash = entry.get("pay_clean", false),
+		rep = int(entry.get("rep", 0))})
+	return ""
+
+
+## Whether the state meets a gig's `needs` (see LIST).
+static func _needs_met(sim: HustlerSim, needs: String) -> bool:
+	if needs == "":
+		return true
+	if needs.begins_with("business:"):
+		return needs.trim_prefix("business:") in sim.state.businesses
+	if needs.begins_with("story:"):
+		return sim.story_met(needs.trim_prefix("story:"))
+	var field: Variant = sim.state.get(needs)
+	if field is bool:
+		return field
+	if sim.has_method(needs):
+		return sim.call(needs) == true
+	push_error("Gigs: unknown need %s" % needs)
+	return false
+
+
+static func _clock(minute: int) -> String:
+	var m := minute % HustlerConfig.MINUTES_PER_DAY
+	return "day %d, %02d:%02d" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, m / 60, m % 60]

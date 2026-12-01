@@ -76,6 +76,7 @@ func advance(minutes: int) -> void:
 			state.fake_cash.append({face_value = config.print_batch_face_value, quality = state.batch.quality})
 			events.append({ev = "batch_done", face_value = config.print_batch_face_value, quality = state.batch.quality})
 			state.batch = {}
+		SimModules.minute(self)
 		if state.minute % HustlerConfig.MINUTES_PER_DAY == 0:
 			_start_new_day()
 
@@ -650,6 +651,7 @@ func _start_new_day() -> void:
 		if not state.has_garage:
 			events.append({ev = "rent_unpaid", what = "garage"})
 	Empire.new_day(self)
+	SimModules.new_day(self)
 	if state.day() % HustlerConfig.DAYS_PER_WEEK == 0:
 		_collect_installment()
 		if state.layer_won:
