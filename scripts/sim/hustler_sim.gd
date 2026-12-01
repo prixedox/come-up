@@ -27,7 +27,8 @@ var events: Array[Dictionary] = []
 ## "" without one): where a crime with no district of its own heats (DistrictHeat). Not saved.
 var op_district := ""
 ## The profile id of the player whose request is being applied (HustlerOps.apply sets it, "" for
-## none): their skills (Skills) shade the fence and the street. Not saved.
+## none): their skills (Skills) shade the fence and the street, and per-player systems (Wardrobe) read it.
+## Not saved.
 var op_player := ""
 
 var _rng := RandomNumberGenerator.new()
@@ -198,10 +199,13 @@ func _add_stolen_car(tier: HustlerConfig.CarTier) -> int:
 
 
 ## `district` (a Districts.LIST id) scales the heat: downtown is watched, the docks look away.
-func _after_theft(tier: HustlerConfig.CarTier, seen: bool, district: String) -> void:
+## `by_crew`: a worker's theft, so no player's outfit is seen (Wardrobe).
+func _after_theft(tier: HustlerConfig.CarTier, seen: bool, district: String, by_crew := false) -> void:
 	var heat := roundi(config.heat_per_theft[tier] * Districts.LIST[district].heat)
 	if seen:
 		heat += heat * config.witness_extra_percent / 100
+		if not by_crew:
+			heat = roundi(heat * Wardrobe.witnessed(self, district))
 		events.append({ev = "seen", heat = DistrictHeat.scaled(heat, district)})
 	var hot := DistrictHeat.of(state, district) + DistrictHeat.scaled(heat, district) >= config.chase_heat
 	_add_heat(heat, district)
@@ -904,7 +908,7 @@ func _work(person: Dictionary) -> void:
 					events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 					return
 				var id := _add_stolen_car(HustlerConfig.CarTier.JUNKER)
-				_after_theft(HustlerConfig.CarTier.JUNKER, seen, "old_town")
+				_after_theft(HustlerConfig.CarTier.JUNKER, seen, "old_town", true)
 				events.append({ev = "crew_stole", id = id, crew = person.id})
 		"strip":
 			var car := _car_for_worker()
@@ -1056,7 +1060,7 @@ func prep_done(id: String, prep: String) -> String:
 		return "No such prep."
 	if prep != next_prep(id):
 		return "Not that one yet: %s first." % Heists.PREPS[next_prep(id)].name if next_prep(id) != "" else "Every prep is done."
-	var price: int = Heists.PREPS[prep].get("price", 0)
+	var price := Wardrobe.prep_price(self, prep, Heists.PREPS[prep].get("price", 0))
 	if not _try_pay(price):
 		return "That's $%d." % price
 	var plan: Dictionary = state.heists.get(id, {preps = [], ready_day = 0})
@@ -1250,7 +1254,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
 	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district) * Director.price_mult(self, product, district))
-	if DistrictHeat.of(state, district) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover * Skills.undercover_mult(self):
+	if DistrictHeat.of(state, district) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover * Skills.undercover_mult(self) * Wardrobe.undercover_mult(self):
 		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine
 		_add_heat(config.heat_busted, district)

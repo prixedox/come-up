@@ -61,7 +61,9 @@ func act() -> void:
 
 func prompt() -> String:
 	match main.view.get("heist_next", {}).get("club", ""):
-		"disguise": return "F  Buy a bouncer's jacket ($%d)" % Heists.PREPS.disguise.price
+		"disguise":
+			var price := Wardrobe.shown_prep_price(main.view, main.my_profile_id, "disguise", Heists.PREPS.disguise.price)
+			return "F  Buy a bouncer's jacket ($%d)" % price if price > 0 else "F  Show them the bouncer's jacket you're wearing"
 		"keycard": return "F  Ask about the counting room"
 	return "Drilling: %d s" % ceili(drill_s) if drilling() else "F  Drill the counting room's safe"
 

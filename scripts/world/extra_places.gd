@@ -55,6 +55,8 @@ const LIST := {
 	"pharmacy": {district = "suburbs", kind = "shopfront", label = "Pharmacy", mark = true},
 	# FenceDocksJob: a second fence in a docks yard, among the chop shop's.
 	"fence_docks": {district = "docks", kind = "yard", label = "FENCE", mark = true},
+	# ClothesJob: outfits are bought here (Wardrobe).
+	"clothes": {district = "downtown", kind = "shopfront", label = "CLOTHES", mark = true},
 }
 
 
