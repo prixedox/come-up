@@ -193,6 +193,10 @@ var tracked_index := -1
 var waypoint: WaypointMarker
 var minimap: Minimap
 var city_map: CityMap
+## The opening card and first-hour tips (onboarding).
+var hints := Hints.new()
+## Host: _load_or_new_game started a new game, so the opening card shows.
+var _fresh_game := false
 
 
 func _ready() -> void:
@@ -337,6 +341,7 @@ func _ready() -> void:
 	phone = Phone.new()
 	overlay.add_child(phone)
 	phone.setup(self)
+	hints.setup(self)
 	city_map = CityMap.new()
 	overlay.add_child(city_map)
 	city_map.setup(self)
@@ -368,6 +373,8 @@ func _ready() -> void:
 			van_job.spawn()
 		view = _sim_view()
 		_sync_sky()
+		if _fresh_game and save_path in Title.SLOTS:
+			hints.intro()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -460,6 +467,7 @@ func _physics_process(delta: float) -> void:
 	Net.send_state(delta, player.global_position, atan2(-facing.x, -facing.z),
 		driving.name if driving else "", driving.global_transform if driving else Transform3D.IDENTITY)
 	_message_s -= delta
+	hints.tick(delta)
 	hud.refresh(_hud_sections())
 
 
@@ -1502,6 +1510,7 @@ func _load_or_new_game() -> HustlerState:
 		push_error("Main: moved the unreadable save to %s, starting a new game." % aside)
 		DirAccess.rename_absolute(save_path, aside)
 		_say("The save couldn't be read (kept as %s). New game." % aside.get_file())
+	_fresh_game = true
 	return HustlerSim.new_game(config, _rng.randi())
 
 
@@ -2355,6 +2364,7 @@ func cycle_quality() -> void:
 	_set_quality((settings.quality + 1) % Settings.Quality.size() as Settings.Quality)
 	if settings.save(_settings_path()) != OK:
 		push_error("Main: could not save %s" % _settings_path())
+	Hints.save_enabled(_settings_path(), Hints.enabled)
 	_say("Graphics: %s (F8 to change)" % Settings.Quality.keys()[settings.quality])
 
 

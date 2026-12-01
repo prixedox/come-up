@@ -16,6 +16,8 @@ var _sensitivity := HSlider.new()
 var _volume := HSlider.new()
 var _music := HSlider.new()
 var _fullscreen := CheckButton.new()
+## First-hour tips (Hints), kept in the settings file's [comeup] section.
+var _hints := CheckButton.new()
 var _quality := OptionButton.new()
 var _quit_button := Button.new()
 
@@ -37,6 +39,8 @@ func _init() -> void:
 	_music.value_changed.connect(_on_music)
 	_fullscreen.text = "Fullscreen"
 	_fullscreen.toggled.connect(_on_fullscreen)
+	_hints.text = "Tutorial hints"
+	_hints.toggled.connect(func(on: bool) -> void: Hints.enabled = on)
 	for q in QUALITY_NAMES:
 		_quality.add_item(q)
 	_quality.item_selected.connect(_on_quality)
@@ -63,6 +67,7 @@ func _ready() -> void:
 		box.add_child(label)
 		box.add_child(entry[1])
 	box.add_child(_fullscreen)
+	box.add_child(_hints)
 	var quality_label := Label.new()
 	quality_label.text = "Graphics quality"
 	box.add_child(quality_label)
@@ -90,6 +95,8 @@ func setup(settings: Settings, settings_path: String, camera: FollowCamera, appl
 	_music.value = settings.music_volume
 	_fullscreen.set_pressed_no_signal(settings.fullscreen)
 	_quality.select(settings.quality)
+	Hints.enabled = Hints.load_enabled(settings_path)
+	_hints.set_pressed_no_signal(Hints.enabled)
 
 
 ## The settings file's values on the camera, the mixer and the window, at the start of a game.
@@ -124,6 +131,8 @@ func close() -> void:
 	var err := _settings.save(_settings_path)
 	if err != OK:
 		push_error("PauseMenu: could not save settings to %s: %s" % [_settings_path, error_string(err)])
+	# Settings.save writes the file afresh: the hints toggle goes back in beside it.
+	Hints.save_enabled(_settings_path, Hints.enabled)
 
 
 func _unhandled_input(event: InputEvent) -> void:
