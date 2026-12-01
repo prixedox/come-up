@@ -174,6 +174,7 @@ static func new_day(sim: HustlerSim) -> void:
 				pay *= LIEUTENANT_PAY
 			if bought(sim, "councillor"):
 				pay *= COUNCILLOR_PAY
+			pay *= Protection.mult(sim, district)
 			sim._earn("territory", roundi(pay))
 			sim.events.append({ev = "protection", district = district, amount = roundi(pay)})
 		if t.lieutenant < 0:

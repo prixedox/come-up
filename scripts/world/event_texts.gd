@@ -58,6 +58,20 @@ const LIST := {
 	"snitch_quiet": "Shark: the task force has gone quiet. Whoever was talking has nothing new to tell them, for now.",
 	"snitch_gone": "{name} is gone from the crew, and whatever they told the task force went with them.",
 	"scapegoat_taken": "Shark: {name} takes the fall. Heat -{heat} everywhere, and the crew won't forget whose name you gave.",
+	# Protection (Protection, CollectJob).
+	"protect_paid": "{payer} handed over ${amount} for the week. {left} shops in {district_name} still to see.",
+	"protect_refused": "{payer} won't pay this week. Keep a gun on them to change their mind, or let it go (G).",
+	"protect_forced": "{payer} paid ${amount} with a gun in their face. {district_name} noticed: goodwill there is {goodwill}.",
+	"protect_forgiven": "You let {payer} off this week. {district_name} remembers it: goodwill there is {goodwill}.",
+	"protect_slipped": "Nobody finished the protection round in {district_name}: {left} shops let it slide. Takings there are down a quarter till day {until_day}.",
+	"protect_lt": "{lieutenant} did the protection round in {district_name} for you: ${take} after their cut.",
+	# Loans (Protection, CollectJob).
+	"loan_made": "Lent ${amount} to {name}. ${owed} back by day {due_day}.",
+	"loan_paid": "{name} paid back the ${owed}, on time.",
+	"loan_default": "{name} didn't pay the ${owed}. They're lying low in {district_name} till day {until_day}: find them (red beacon) and make them pay.",
+	"loan_collected": "{name} found the ${owed} once they saw the gun.",
+	"loan_written_off": "{name} skipped town with your ${amount}. Word gets round you can be stiffed.",
+	"loan_dead": "{name} won't be paying anyone now. ${amount} gone, and the street says you're bad for business.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {

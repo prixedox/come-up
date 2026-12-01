@@ -46,6 +46,11 @@ const LIST := {
 	"meet_downtown": {district = "downtown", kind = "kerb", label = "Meet", mark = false},
 	"meet_docks": {district = "docks", kind = "kerb", label = "Meet", mark = false},
 	"meet_suburbs": {district = "suburbs", kind = "kerb", label = "Meet", mark = false},
+	# CollectJob: each held district's row of shops paying protection (marked only while it is held).
+	"payers_old_town": {district = "old_town", kind = "shopfront", label = "Protection", mark = false},
+	"payers_downtown": {district = "downtown", kind = "shopfront", label = "Protection", mark = false},
+	"payers_docks": {district = "docks", kind = "shopfront", label = "Protection", mark = false},
+	"payers_suburbs": {district = "suburbs", kind = "shopfront", label = "Protection", mark = false},
 }
 
 

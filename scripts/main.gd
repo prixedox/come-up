@@ -321,6 +321,7 @@ func _ready() -> void:
 	register_job(TurfJob.new())
 	register_job(ArmsJob.new())
 	register_job(SnitchJob.new())
+	register_job(CollectJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
