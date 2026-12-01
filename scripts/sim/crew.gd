@@ -21,7 +21,8 @@ const ROLL_ORDER: Array[String] = ["steal", "strip", "print", "drive", "deal", "
 ## What a worker can be told to do; "" is waiting for orders.
 ## "heist_driver", "heist_hacker", "heist_gunman": along on the next heist in that role
 ## (HustlerSim.finish_heist, CrewRoles), then back to waiting.
-const TASKS: Array[String] = ["", "steal", "strip", "print", "deal", "heist_driver", "heist_hacker", "heist_gunman"]
+## "cook": cooks at the flat's free bench every few hours (Lab).
+const TASKS: Array[String] = ["", "steal", "strip", "print", "deal", "cook", "heist_driver", "heist_hacker", "heist_gunman"]
 ## Tasks from older saves and what they are now.
 const OLD_TASKS := {"heist": "heist_gunman"}
 const FIRST_NAMES: Array[String] = [

@@ -115,6 +115,7 @@ static func placements(view: Dictionary, places: Places) -> Array[Dictionary]:
 	var at_garage := 0
 	var at_motel := 0
 	var at_printer := 0
+	var at_flat := 0
 	var on_corner := {}
 	for worker: Dictionary in crew:
 		if hidden(worker):
@@ -136,6 +137,9 @@ static func placements(view: Dictionary, places: Places) -> Array[Dictionary]:
 		elif worker.task == "print":
 			at = places.printer.origin + places.printer.basis.x * (PRINTER_SIDE + GAP * at_printer)
 			at_printer += 1
+		elif worker.task == "cook":
+			at = places.flat + _side(places.flat, places) * (ROW_START + GAP * at_flat)
+			at_flat += 1
 		else:
 			at = places.motel + _side(places.motel, places) * (ROW_START + GAP * at_motel)
 			at_motel += 1
@@ -202,6 +206,16 @@ func line(index: int) -> String:
 					said = "Batch is running, ready at %s." % Main._clock(view.printing_until)
 				else:
 					said = "Printer's idle, I'll load the next batch."
+			"cook":
+				var cook: Dictionary = view.get("ext", {}).get("lab", {}).get("cooks", {}).get(str(worker.id), {})
+				if not view.get("has_flat", false):
+					said = "No flat, no bench. Rent it and I'll cook."
+				elif cook.get("stalled", false):
+					said = "Can't cook: the bench is taken or there's no cash for the ingredients."
+				elif int(cook.get("next", -1)) >= 0:
+					said = "Next batch goes on at %s." % Main._clock(cook.next)
+				else:
+					said = "Getting the bench ready."
 			_:
 				said = "Waiting on you. C and I'll get to work."
 	var raise := "  I want a raise (C)." if worker.get("raise_asked", false) else ""
