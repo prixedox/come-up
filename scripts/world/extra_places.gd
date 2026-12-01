@@ -16,6 +16,13 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# SnitchJob: the shark's cop parks here and takes a fall guy; the rat meets the task force at their
+	# district's meet spot, beside an unmarked car (no marks: nobody advertises those).
+	"cop_meet": {district = "old_town", kind = "kerb", label = "Shark's cop", mark = true},
+	"meet_old_town": {district = "old_town", kind = "kerb", label = "Meet", mark = false},
+	"meet_downtown": {district = "downtown", kind = "kerb", label = "Meet", mark = false},
+	"meet_docks": {district = "docks", kind = "kerb", label = "Meet", mark = false},
+	"meet_suburbs": {district = "suburbs", kind = "kerb", label = "Meet", mark = false},
 }
 
 
