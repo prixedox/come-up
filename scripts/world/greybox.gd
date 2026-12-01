@@ -40,6 +40,13 @@ const LOADED_STOLEN_GAP := 3.5
 ## The garage's floor: a car parked on it is stripped as in the garage.
 const GARAGE_FLOOR := Rect2(GARAGE_AT.x - 4, GARAGE_AT.z - 10, 8, 10)
 const CAR_YAW := PI / 2.0
+## The plain blocks along the street: one 14 m cube at each x, north and south of it.
+const BLOCKS_X: Array[float] = [-60.0, -40.0, 40.0, 60.0]
+const BLOCKS_Z: Array[float] = [-24.0, 26.0]
+const BLOCK_SIZE := 14.0
+## ExtraPlaces' entries stand on a ring this far (m) round the middle, at RING_SPOTS even steps.
+const RING := 40.0
+const RING_SPOTS := 36
 
 const _ASPHALT := Color("3a3d42")
 const _PAVEMENT := Color("8d8a84")
@@ -81,7 +88,28 @@ static func places() -> Places:
 		p.stolen_parking.append(Transform3D(Basis(Vector3.UP, CAR_YAW), LOADED_STOLEN_AT + Vector3(0, 0, LOADED_STOLEN_GAP * i)))
 	p.printer = Transform3D(Basis.IDENTITY, GARAGE_AT + Vector3(2.6, 0, -9.2))
 	p.unmarked = Transform3D(Basis.IDENTITY, GARAGE_AT + Vector3(9, 0.6, 2))
+	var ring := _ring()
+	for id in ExtraPlaces.ids():
+		ExtraPlaces.put(p, id, ring)
 	return p
+
+
+## The ring's spots off the street (and its parked cars) and out of the blocks: the greybox has one
+## district, so every entry may take any of them.
+static func _ring() -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	var margin := BLOCK_SIZE / 2.0 + 2.0
+	for i in RING_SPOTS:
+		var at := Vector3(cos(TAU * i / RING_SPOTS) * RING, 0, sin(TAU * i / RING_SPOTS) * RING)
+		if absf(at.z) < 9.0:
+			continue
+		var in_block := false
+		for x in BLOCKS_X:
+			for z in BLOCKS_Z:
+				in_block = in_block or (absf(at.x - x) < margin and absf(at.z - z) < margin)
+		if not in_block:
+			spots.append(at)
+	return spots
 
 
 static func build() -> Node3D:
@@ -89,9 +117,9 @@ static func build() -> Node3D:
 	root.name = "Greybox"
 	_box(root, Vector3(0, -0.5, 0), Vector3(SIZE, 1, SIZE), _PAVEMENT)
 	_box(root, Vector3(0, -0.49, 0), Vector3(SIZE, 1, 14), _ASPHALT)
-	for x in [-60.0, -40.0, 40.0, 60.0]:
-		_box(root, Vector3(x, 6, -24), Vector3(14, 12, 14), _WALL)
-		_box(root, Vector3(x, 5, 26), Vector3(14, 10, 14), _WALL)
+	for x in BLOCKS_X:
+		_box(root, Vector3(x, 6, BLOCKS_Z[0]), Vector3(BLOCK_SIZE, 12, BLOCK_SIZE), _WALL)
+		_box(root, Vector3(x, 5, BLOCKS_Z[1]), Vector3(BLOCK_SIZE, 10, BLOCK_SIZE), _WALL)
 	HustleDressing.garage_shell(root, places())
 	HustleDressing.add(root, places())
 	return root

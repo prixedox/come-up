@@ -1225,7 +1225,7 @@ func test_the_mall_is_loaded_into_a_stolen_van_at_night() -> void:
 	main.sim.state.minute = HustlerConfig.MINUTES_PER_DAY + 13 * 60
 	main._emit({ev = "view", view = main._sim_view()})
 	main.player.global_position = main.places.mall
-	assert_eq(main._spot(), "mall")
+	assert_eq(main._spot(), "job:%d:bay" % main.jobs.find(main.mall_job))
 	assert_string_contains(main._prompt(), "alarm code")
 	main.host_op({op = "heist_prep", heist = "mall", prep = "alarm_code"}, 1)
 	assert_eq(main.sim.state.dirty_cash, 5000 - Heists.PREPS.alarm_code.price)
@@ -1302,7 +1302,7 @@ func test_the_gallery_is_lifted_at_night_out_of_the_guards_sight() -> void:
 	_open_every_heist(main)
 	var job := main.gallery_job
 	main.player.global_position = main.places.gallery
-	assert_eq(main._spot(), "gallery")
+	assert_eq(main._spot(), "job:%d:door" % main.jobs.find(job))
 	main.sim.state.dirty_cash = 2000
 	main.host_op({op = "heist_prep", heist = "gallery", prep = "floor_plan"}, 1)
 	assert_eq(main.sim.next_prep("gallery"), "")
@@ -1317,7 +1317,7 @@ func test_the_gallery_is_lifted_at_night_out_of_the_guards_sight() -> void:
 	var art: Node3D = job._paintings[0]
 	main.player.global_position = art.global_position + Vector3(0, -1.5, 0.6)
 	assert_false(job.sees(main.player.global_position))
-	assert_eq(main._spot(), "gallery")
+	assert_eq(main._spot(), "job:%d:painting" % main.jobs.find(job))
 	assert_string_contains(main._prompt(), "Lift the painting")
 	job.act()
 	assert_eq(job.lifted, 1)

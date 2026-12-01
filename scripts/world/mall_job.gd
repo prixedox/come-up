@@ -1,5 +1,5 @@
 class_name MallJob
-extends Node
+extends WorldJob
 ## The mall's electronics stock, out through its loading bay at night (milestone 11). Prep "alarm_code":
 ## bought from the night guard at the bay by day. Prep "box_van": a stolen van left at the bay. Finale:
 ## F at the bay by night with the van there starts the clock (the silent alarm reaches the police in
@@ -10,7 +10,6 @@ const PALLETS := 8
 const LOAD_S := 1.5
 const CLOCK_S := 50.0
 
-var main: Main
 ## Seconds left before the police arrive, or -1 when no job is on.
 var clock_s := -1.0
 var loaded := 0
@@ -20,8 +19,16 @@ var _van_asked := false
 
 
 func setup(game: Main) -> void:
-	main = game
+	super(game)
 	name = "MallJob"
+
+
+func spot(_at: Vector3) -> String:
+	return "bay" if at_bay() else ""
+
+
+func busy() -> bool:
+	return loading()
 
 
 func at_bay() -> bool:
@@ -37,7 +44,7 @@ func van_at_bay() -> Car:
 	return main.stolen_van_near(main.places.mall)
 
 
-func act() -> void:
+func act(_spot_id := "") -> void:
 	if loading():
 		_load()
 		return
@@ -102,7 +109,7 @@ func _finish() -> void:
 	Net.request_op({op = "heist_finish", heist = "mall", clean = float(loaded) / PALLETS})
 
 
-func prompt() -> String:
+func prompt(_spot_id := "") -> String:
 	if loading():
 		return "F  Load the next pallet (%d/%d)   %d s" % [loaded, PALLETS, ceili(clock_s)]
 	if main.view.get("heist_next", {}).get("mall", "") == "alarm_code":

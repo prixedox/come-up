@@ -39,6 +39,9 @@ static func add(root: Node3D, places: Places) -> void:
 	mark(root, places.fixer, "FIXER")
 	for at in places.drops:
 		mark(root, at, "DROP")
+	for id: String in places.extra:
+		if ExtraPlaces.mark_label(id) != "":
+			mark(root, places.extra[id], ExtraPlaces.mark_label(id))
 	for person: Array in PEOPLE:
 		var at: Vector3 = places.get(person[0])
 		# The greybox has no race.

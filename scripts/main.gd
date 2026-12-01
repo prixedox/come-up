@@ -103,6 +103,8 @@ var hit_job: HitJob
 var interiors: Interiors
 var race_job: RaceJob
 var mall_job: MallJob
+## Activities registered with register_job, asked in this order before Main's own places.
+var jobs: Array[WorldJob] = []
 ## District.house_doors(), or none in the greybox.
 var _house_doors: Array[Vector3] = []
 var work_sounds: WorkSounds
@@ -279,15 +281,11 @@ func _ready() -> void:
 	interiors = Interiors.new()
 	add_child(interiors)
 	interiors.setup(self)
-	gallery_job = GalleryJob.new()
-	add_child(gallery_job)
-	gallery_job.setup(self)
+	gallery_job = register_job(GalleryJob.new()) as GalleryJob
 	race_job = RaceJob.new()
 	add_child(race_job)
 	race_job.setup(self)
-	mall_job = MallJob.new()
-	add_child(mall_job)
-	mall_job.setup(self)
+	mall_job = register_job(MallJob.new()) as MallJob
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -436,10 +434,13 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## "van", "jewels", "warehouse", "club", "gallery", "bank", "mall", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## a registered world job's "job:<index>:<id>" (see register_job), "van", "jewels", "warehouse", "club", "bank", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
+	var job_spot := _job_spot(at)
+	if job_spot != "":
+		return job_spot
 	if van_job != null and van_job.at_back_doors():
 		return "van"
 	if jewel_job.at_window():
@@ -448,12 +449,8 @@ func _spot() -> String:
 		return "warehouse"
 	if club_job.at_door():
 		return "club"
-	if _flat(at, places.gallery) <= Places.REACH or gallery_job.painting_near(at) != null:
-		return "gallery"
 	if bank_job.at_bank():
 		return "bank"
-	if mall_job.at_bay():
-		return "mall"
 	var boss := boss_desk.spot()
 	if boss != "":
 		return boss
@@ -503,6 +500,9 @@ func _spot() -> String:
 func act() -> void:
 	var at := player.global_position
 	var where := _spot()
+	if where.begins_with("job:"):
+		_job_of(where).act(_job_spot_id(where))
+		return
 	if where.begins_with("front:") or where == "city_hall":
 		boss_desk.act(where)
 		return
@@ -515,12 +515,8 @@ func act() -> void:
 			shipment_job.act()
 		"club":
 			club_job.act()
-		"gallery":
-			gallery_job.act()
 		"bank":
 			bank_job.act()
-		"mall":
-			mall_job.act()
 		"fixer":
 			if view.get("job_active", false):
 				_say("Fixer: %s" % view.job_brief)
@@ -607,15 +603,15 @@ func act() -> void:
 ## What the keys do where the player stands, for the HUD: the same _spot as F.
 func _prompt() -> String:
 	var where := _spot()
+	if where.begins_with("job:"):
+		return _job_of(where).prompt(_job_spot_id(where))
 	if where.begins_with("front:") or where == "city_hall":
 		return boss_desk.prompt(where)
 	match where:
 		"van": return "F  Crack the van's back doors"
 		"warehouse": return shipment_job.prompt()
 		"club": return club_job.prompt()
-		"gallery": return gallery_job.prompt()
 		"bank": return bank_job.prompt()
-		"mall": return mall_job.prompt()
 		"jewels": return "F  Smash the next case (%d/%d)" % [jewel_job.smashed, JewelJob.CASES] if jewel_job.robbing() \
 			else "F  Smash and grab" if view.get("heist_blockers", {}).get("jewels", "") == "" else "The jeweller's (Tab: what the job needs)"
 		"fixer": return "F  %s   G  %s   C  Crew" % ["Hear the job again" if view.get("job_active", false) else "Take a job",
@@ -669,6 +665,9 @@ func _prompt() -> String:
 ## hacking tool.
 func second_action() -> void:
 	var at := player.global_position
+	var job_spot := _job_spot(at)
+	if job_spot != "" and _job_of(job_spot).second(_job_spot_id(job_spot)):
+		return
 	var boss := boss_desk.spot()
 	if boss != "":
 		boss_desk.second(boss)
@@ -1385,6 +1384,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "The fence has had enough of you and walks off. He deals again at %s." % _clock(e.until)})
 			"job_failed":
 				_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
+			_:
+				_show_job_event(e)
 
 
 ## Host: sleeping skips everyone's time, so every player must be there.
@@ -1815,6 +1816,10 @@ func apply_event(event: Dictionary) -> void:
 			_say(event.text)
 			if event.has("cue"):
 				Sfx.ui(StringName(event.cue))
+		_:
+			for job in jobs:
+				if job.on_net_event(event):
+					return
 
 
 ## Guest: where the host's traffic is now. The velocity is kept on the frozen copy so a car going
@@ -2034,6 +2039,7 @@ func _say(text: String) -> void:
 func phone_jobs() -> Array[String]:
 	if view.is_empty():
 		return []
+	@warning_ignore("shadowed_variable")
 	var jobs: Array[String] = []
 	if view.job_active:
 		jobs.append("Fixer: %s. %s" % [view.job_title, view.job_brief])
@@ -2061,6 +2067,8 @@ func phone_jobs() -> Array[String]:
 		if next != "":
 			line += " %s" % Heists.PREPS[next].brief
 		jobs.append(line)
+	for job: WorldJob in self.jobs:
+		jobs.append_array(job.phone_lines(view))
 	return jobs
 
 
@@ -2257,7 +2265,7 @@ func _load_around(at: Vector3) -> void:
 
 ## The tense cue: the police are after us, or a holdup or the van is under way.
 func _tense() -> bool:
-	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or gallery_job.active() or bank_job.drilling() or mall_job.loading()
+	return (wanted != null and wanted.stars > 0) or _holdup_s >= 0.0 or (van_job != null and van_job.crack_s >= 0.0) or jewel_job.robbing() or club_job.drilling() or bank_job.drilling() or jobs.any(func(job: WorldJob) -> bool: return job.busy())
 
 
 ## F8: the next graphics quality, LOW → MEDIUM → HIGH → LOW, saved for the next game.
@@ -2266,6 +2274,52 @@ func cycle_quality() -> void:
 	if settings.save(_settings_path()) != OK:
 		push_error("Main: could not save %s" % _settings_path())
 	_say("Graphics: %s (F8 to change)" % Settings.Quality.keys()[settings.quality])
+
+
+## Adds world job `job` to the scene and sets it up; Main asks it, after the ones before it, where the
+## player stands, what F, G and the prompt do there, and for its phone lines and event texts.
+func register_job(job: WorldJob) -> WorldJob:
+	jobs.append(job)
+	add_child(job)
+	job.setup(self)
+	return job
+
+
+## The first registered job with a spot where `at` is, as "job:<index>:<its spot id>", or "".
+func _job_spot(at: Vector3) -> String:
+	for i in jobs.size():
+		var id := jobs[i].spot(at)
+		if id != "":
+			return "job:%d:%s" % [i, id]
+	return ""
+
+
+## The job a "job:<index>:<id>" spot is of.
+func _job_of(where: String) -> WorldJob:
+	return jobs[where.get_slice(":", 1).to_int()]
+
+
+## The job's own spot id in a "job:<index>:<id>" spot.
+static func _job_spot_id(where: String) -> String:
+	return where.split(":", true, 2)[2]
+
+
+## Host: a simulation event no branch of _show_sim_events knows, in the words of the first job that
+## claims it, else of EventTexts; nothing when neither has a line for it.
+func _show_job_event(e: Dictionary) -> void:
+	var text := ""
+	for job in jobs:
+		text = job.event_text(e)
+		if text != "":
+			break
+	if text == "":
+		text = EventTexts.text(e)
+	if text == "":
+		return
+	var shown := {ev = "done", text = text}
+	if EventTexts.cue(e) != "":
+		shown.cue = EventTexts.cue(e)
+	_emit(shown)
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
