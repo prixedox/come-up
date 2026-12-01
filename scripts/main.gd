@@ -303,6 +303,7 @@ func _ready() -> void:
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
 	register_job(DirectorJob.new())
+	register_job(ClothesJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -1113,11 +1114,14 @@ func _on_entered(car: Car) -> void:
 ## Whether any of this player's townspeople can see `car`: within WITNESS_RANGE, with nothing of
 ## the world (walls, buildings) between their eyes and the car.
 func witnessed(car: Car) -> bool:
+	if Wardrobe.blends_in(view, my_profile_id, car.kind):
+		return false
+	var reach := WITNESS_RANGE * Wardrobe.witness_range_mult(view, my_profile_id)
 	var space := get_world_3d().direct_space_state
 	var target := car.global_position + Vector3.UP
 	for person: Pedestrian in population.pedestrians:
 		var eyes := person.global_position + Vector3.UP * EYE_HEIGHT
-		if eyes.distance_to(target) > WITNESS_RANGE:
+		if eyes.distance_to(target) > reach:
 			continue
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, target, Layers.WORLD)).is_empty():
 			return true
@@ -2217,6 +2221,8 @@ func _hud_sections() -> Dictionary:
 	if view.has_printer:
 		var printing: String = "printing, ready at %s" % _clock(view.printing_until) if view.printing_until >= 0 else "idle"
 		status.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
+	for job in jobs:
+		status.append_array(job.status_lines(view))
 	if Net.role != Net.Role.OFFLINE:
 		status.append("%s, %s" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", Profile.partners(view.get("players", {}), my_profile_id, puppets.size())])
 	if action.is_empty() and seat.car == null:

@@ -141,7 +141,7 @@ static func prep_done(sim: HustlerSim, id: String, prep: String) -> String:
 			return "Not that one yet: %s first." % Heists.PREPS[next].name if next != "" else "Every prep is done."
 	elif not prep in spec.optional_preps:
 		return "Not on a %s job." % approach_of(sim, id)
-	var price: int = Heists.PREPS[prep].get("price", 0)
+	var price := Wardrobe.prep_price(sim, prep, Heists.PREPS[prep].get("price", 0))
 	if not sim._try_pay(price):
 		return "That's $%d." % price
 	lock(sim, id)

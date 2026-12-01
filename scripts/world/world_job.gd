@@ -47,6 +47,11 @@ func phone_lines(_view: Dictionary) -> Array[String]:
 	return []
 
 
+## Lines the HUD's status column adds for this job, from the HUD's view.
+func status_lines(_view: Dictionary) -> Array[String]:
+	return []
+
+
 ## The message for simulation event `_e` (host, Main._show_sim_events), or "" when the event isn't ours.
 func event_text(_e: Dictionary) -> String:
 	return ""

@@ -33,10 +33,10 @@ static func g_action(view: Dictionary, id: String) -> Dictionary:
 		return {} if next == "" else {label = "G  Plan it %s" % next, approach = next}
 	var prep: String = view.get("heist_next", {}).get(id, "")
 	if prep in plan.get("extra_preps", []):
-		return {label = "G  %s%s" % [Heists.PREPS[prep].name, _price(prep)], prep = prep}
+		return {label = "G  %s%s" % [Heists.PREPS[prep].name, _price(prep, view)], prep = prep}
 	for option: String in plan.get("optional_preps", []):
 		if not option in plan.get("done", []):
-			return {label = "G  %s%s, optional" % [Heists.PREPS[option].name, _price(option)], prep = option}
+			return {label = "G  %s%s, optional" % [Heists.PREPS[option].name, _price(option, view)], prep = option}
 	return {}
 
 
@@ -103,6 +103,7 @@ static func phone_note(view: Dictionary, id: String) -> String:
 	return note
 
 
-static func _price(prep: String) -> String:
-	var price: int = Heists.PREPS[prep].get("price", 0)
+## The prep's price as this player pays it (an outfit may lower it: Wardrobe).
+static func _price(prep: String, view: Dictionary) -> String:
+	var price := Wardrobe.shown_prep_price(view, Net.my_id, prep, Heists.PREPS[prep].get("price", 0))
 	return " ($%d)" % price if price > 0 else ""

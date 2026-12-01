@@ -16,6 +16,8 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# ClothesJob: outfits are bought here (Wardrobe).
+	"clothes": {district = "downtown", kind = "shopfront", label = "CLOTHES", mark = true},
 }
 
 
