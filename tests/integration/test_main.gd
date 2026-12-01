@@ -723,10 +723,10 @@ func test_the_menu_pauses_a_solo_game_and_applies_its_settings() -> void:
 
 func test_the_phone_keeps_messages_and_lists_the_work() -> void:
 	main._emit({ev = "view", view = main._sim_view()})
-	for i in Main.INBOX + 3:
-		main._say("message %d" % i)
-	assert_eq(main.inbox.size(), Main.INBOX)
-	assert_string_ends_with(main.inbox[0], "message %d" % (Main.INBOX + 2), "newest first")
+	for i in Inbox.CAP + 3:
+		main._log("Fixer", "message %d" % i)
+	assert_eq(main.sim.state.inbox.size(), Inbox.CAP)
+	assert_eq(main.sim.state.inbox[-1].text, "message %d" % (Inbox.CAP + 2), "oldest dropped, newest last")
 	var jobs := main.phone_jobs()
 	assert_string_starts_with(jobs[0], "Fixer:")
 	assert_eq(jobs.size(), 1 + Heists.LIST.size())
@@ -857,7 +857,7 @@ func test_a_met_contact_is_on_the_phone_and_calls_when_a_mission_is_done() -> vo
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Kovac: Show me")))
 	main.host_op({op = "heist_finish", heist = "store", clean = 1.0}, 1)
-	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("Kovac") and l.contains("Shine")), "the call names what's next")
+	assert_true(main.sim.state.inbox.any(func(m: Dictionary) -> bool: return m.text.contains("Kovac") and m.text.contains("Shine")), "the call names what's next")
 	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Kovac: Shine")))
 
 
@@ -870,7 +870,7 @@ func test_a_front_is_shaken_down_at_gunpoint_and_city_hall_sells_officials() -> 
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "shakedown", rival = "varga"}, 1)
 	assert_gt(main.sim.state.dirty_cash, cash)
-	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("paid up")))
+	assert_true(main.sim.state.inbox.any(func(m: Dictionary) -> bool: return m.text.contains("paid up")))
 	main.player.global_position = main.places.city_hall
 	assert_eq(main._spot(), "city_hall")
 	assert_string_contains(main._prompt(), "police captain")
@@ -925,7 +925,7 @@ func test_dorn_hands_out_a_crate_at_the_docks_and_it_is_handed_over_at_its_drop(
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "contraband_drop"}, 1)
 	assert_gt(main.sim.state.dirty_cash, cash)
-	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("load handed over")))
+	assert_true(main.sim.state.inbox.any(func(m: Dictionary) -> bool: return m.text.contains("load handed over")))
 
 
 func test_a_stolen_van_in_dorns_yard_takes_a_truckload_that_needs_the_van_at_the_drop() -> void:
@@ -944,7 +944,7 @@ func test_a_stolen_van_in_dorns_yard_takes_a_truckload_that_needs_the_van_at_the
 	assert_true(main.phone_jobs().any(func(l: String) -> bool: return l.begins_with("Dorn: truckload")))
 	main.player.global_position = main._crate_drop()
 	main.act()
-	assert_true(main.inbox.any(func(l: String) -> bool: return l.contains("bring the van")), "no van, no sale")
+	assert_true(main._message.contains("bring the van"), "no van, no sale")
 	van.global_position = main._crate_drop() + Vector3(6, 0.6, 0)
 	var cash := main.sim.state.dirty_cash
 	main.host_op({op = "contraband_drop"}, 1)
