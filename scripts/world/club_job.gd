@@ -53,8 +53,9 @@ func act() -> void:
 	elif not night:
 		main._say("The counting room only fills after 20:00.")
 	elif not drilling():
-		drill_s = DRILL_S
+		drill_s = DRILL_S * HeistRoles.timer_mult(main.view)
 		loud = false
+		HeistRoles.spawn_ally(main, main.view, "club")
 		main._say("In the jacket, through the back. The drill's on the safe: stay with it, keep the gun away.")
 
 

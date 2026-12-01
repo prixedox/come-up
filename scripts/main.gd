@@ -49,7 +49,8 @@ const DEAL_UNITS := 2
 const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
 const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "strip": "stripping in the garage",
-	"print": "running the printer", "deal": "dealing on the corner", "heist": "coming on the next heist"}
+	"print": "running the printer", "deal": "dealing on the corner", "heist_driver": "driving on the next heist",
+	"heist_hacker": "on the locks and alarms for the next heist", "heist_gunman": "the gun on the next heist"}
 ## The player's settings (graphics quality for now), kept between games.
 const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
@@ -303,6 +304,7 @@ func _ready() -> void:
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
 	register_job(DirectorJob.new())
+	register_job(HeistRoles.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -1741,7 +1743,7 @@ func _sim_view() -> Dictionary:
 				var m := sim.story_mission(id)
 				return {contact = Story.name_of(id), title = m.title, brief = m.brief, count = m.get("count", 1),
 					progress = s.story.get(id, {progress = 0}).progress}),
-		heist_plans = HeistPlans.plans_view(sim),
+		heist_plans = HeistPlans.plans_view(sim), heist_roles = CrewRoles.view(sim),
 		heist_next = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.next_prep(id)
 			return out, {}),
