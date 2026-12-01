@@ -16,6 +16,10 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# EvidenceJob: the precinct's back door to its records room (lose_evidence, by night).
+	"precinct_back": {district = "downtown", kind = "door", label = "Precinct, back door", mark = true},
+	# EvidenceJob: the task force's witness lives here; no mark, the tracker points at it while they're a threat.
+	"witness_door": {district = "suburbs", kind = "door", label = "Witness", mark = false},
 }
 
 

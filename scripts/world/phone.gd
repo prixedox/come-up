@@ -433,6 +433,6 @@ func _bank(view: Dictionary) -> Array:
 	return rows
 
 
-func _city(_view: Dictionary) -> Array:
-	var lines := main.boss_desk.city_lines()
-	return Array(lines) if not lines.is_empty() else [{text = "Nothing on the city yet.", colour = COLOUR_DIM}]
+func _city(view: Dictionary) -> Array:
+	var lines := Array(main.boss_desk.city_lines()) + EvidenceJob.city_rows(view)
+	return lines if not lines.is_empty() else [{text = "Nothing on the city yet.", colour = COLOUR_DIM}]

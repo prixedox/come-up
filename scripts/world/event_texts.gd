@@ -10,9 +10,29 @@ const LIST := {
 	"heist_hardened": "{heist_name}: word is they've tightened up after the last time. More to take, less heat they'll stand.",
 	"heist_eased": "{heist_name}: they've let their guard down a little.",
 	"crew_bolted": "{name} lost their nerve and ran before the job ({heist_name}). No cut for them.",
+	# CaseFile: the task force and the tax office.
+	"case_step": "Task force (case {step}/100): {what}",
+	"case_witness": "Task force (case {step}/100): {what} They testify on day {due_day}: lean on them at their door in the Suburbs, or pay them off (${price}, phone: City).",
+	"case_indictment": "INDICTED. The task force has enough on you: the trial is on day {due_day}. Pay the lawyer ${price} clean (phone: City), or break into the precinct's records room by night and lose the file.",
+	"case_convicted": "The trial went against you: they took ${cash} dirty, {units} units of product, and sealed the garage till day {until_day}. The case drops to {case}.",
+	"case_defended": "Your lawyer took the case apart in court: the indictment's gone. The task force keeps digging (case {case}).",
+	"case_evidence_lost": "The records room is one file lighter. The indictment falls apart (case {case}).",
+	"case_witness_paid": "The witness took ${paid} and left town (case {case}).",
+	"case_witness_silenced": "The witness has forgotten everything they saw (case {case}).",
+	"case_witness_spoke": "The witness talked to the task force: case +{gain} ({case}/100).",
+	"case_paper": "The books don't add up: ${overflow} spent clean this week that no front explains. Paper trail {paper}/100.",
+	"case_audit": "AUDIT: the tax office went through your books. {what} The paper trail drops to 30.",
+	"case_unfrozen": "The {name}'s accounts are unfrozen: the fronts wash in full again.",
+	"case_retained": "{who_name} is on retainer till day {until_day} (${price} clean).",
+	"case_lapsed": "{who_name}'s retainer has run out (phone: City to renew).",
+	"wiretap_seized": "The wire caught that deal: ${value} of {product_name} seized, nothing paid.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
-const CUES := {}
+const CUES := {
+	"case_indictment": "sting_caught",
+	"case_convicted": "sting_caught",
+	"case_audit": "sting_caught",
+}
 
 
 ## The line for event `e`, or "" when no entry is listed for its ev.

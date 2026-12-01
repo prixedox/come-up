@@ -1172,6 +1172,8 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 	var price := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner) * Director.price_mult(self, product, person.corner))
 	if lot.units == 0:
 		state.stock.erase(product)
+	if CaseFile.seize(self, product, price):
+		return
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
 	var held := 0.7 if Empire.holds(self, person.corner) else 1.0
 	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot)), person.corner)
@@ -1197,6 +1199,8 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 		if lot.units == 0:
 			state.stock.erase(product)
 		events.append({ev = "undercover", product = product, units = units, fine = fine})
+		return ""
+	if CaseFile.seize(self, product, value):
 		return ""
 	_earn("drugs", value)
 	# Held ground looks after its own: deals there bring less heat.
@@ -1319,7 +1323,7 @@ func wash_capacity() -> int:
 	var total := config.front_capacity if state.has_front else 0
 	for id: String in state.businesses:
 		total += Businesses.LIST[id].capacity
-	return total
+	return roundi(total * CaseFile.wash_mult(self))
 
 
 ## Hands `amount` of dirty cash to the front to wash at midnight.
