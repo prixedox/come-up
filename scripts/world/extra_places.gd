@@ -57,6 +57,8 @@ const LIST := {
 	"fence_docks": {district = "docks", kind = "yard", label = "FENCE", mark = true},
 	# ClothesJob: outfits are bought here (Wardrobe).
 	"clothes": {district = "downtown", kind = "shopfront", label = "CLOTHES", mark = true},
+	# FightJob: the fight ring's basement door; its BASEMENT mark is FightJob's own, lit at night only.
+	"ring_door": {district = "docks", kind = "door", label = "BASEMENT", mark = false},
 }
 
 

@@ -28,6 +28,7 @@ static func all() -> Array[SimModule]:
 			Precursors.new(),
 			Wardrobe.new(),
 			HintsState.new(),
+			FightRing.new(),
 		])
 	return _all
 
