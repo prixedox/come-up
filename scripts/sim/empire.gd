@@ -4,7 +4,7 @@ extends RefCounted
 ## the director, kept out of HustlerSim but run on its state, rolls and events. Everything here starts
 ## once the Hustler layer is won.
 ## state.territory: {district id: {crew: 0..100, rival: 0..100, lieutenant: crew id or -1}}
-## state.rivals: {rival id: {anger: 0..100, truce_until: day}}
+## state.rivals: {rival id: {anger: 0..100, truce_until: day}}; their offers of peace are RivalMoves'.
 ## state.officials: {official id: paid until day}
 ## state.market: {product: {mult: float, until: day}}
 
@@ -201,16 +201,23 @@ static func _lieutenant_night(sim: HustlerSim, district: String, t: Dictionary) 
 	sim.events.append({ev = "betrayed", crew = person.name, district = district, rival = rival})
 
 
-## Each rival, once a day: hit the crew when angry, else push into its weakest-held district.
+## Each rival, once a day: sue for peace when beaten back everywhere (RivalMoves), hit the crew when
+## angry, else push: into held ground nobody of ours runs when sore, or into its weakest-held district.
 static func _rival_turn(sim: HustlerSim, rival: String) -> void:
 	var r: Dictionary = sim.state.rivals[rival]
 	if r.truce_until >= sim.state.day():
+		return
+	if RivalMoves.offer_truce(sim, rival):
 		return
 	if r.anger >= 50 and sim._roll(1, 100) <= r.anger:
 		r.anger = maxi(0, r.anger - 30)
 		_hit(sim, rival)
 		return
 	r.anger = maxi(0, r.anger - 5)
+	var held := RivalMoves.push_target(sim, rival)
+	if held != "":
+		RivalMoves.push(sim, rival, held)
+		return
 	var target := ""
 	for district: String in DISTRICTS:
 		if DISTRICTS[district].rival != rival:
@@ -226,9 +233,20 @@ static func _rival_turn(sim: HustlerSim, rival: String) -> void:
 		r.anger = mini(100, r.anger + 5)
 
 
-## A rival's hit: men sent to the flat (else the garage) for RAID_MINUTES; met and put down there they
-## take nothing (raid_beaten), else, or with nowhere to raid, the loss lands at once.
+## A rival's hit, picked by RivalMoves.HIT_WEIGHTS: a corner dealer robbed, a worker beaten, a loot, or
+## a raid: men sent to the flat (else the garage) for RAID_MINUTES; met and put down there they take
+## nothing (raid_beaten), else, or with nowhere to raid, the loss lands at once.
 static func _hit(sim: HustlerSim, rival: String) -> void:
+	match RivalMoves.pick_hit(sim, rival):
+		"rob":
+			RivalMoves.rob_dealer(sim, rival)
+			return
+		"beat":
+			RivalMoves.beat_worker(sim, rival)
+			return
+		"loot":
+			_loot(sim, rival)
+			return
 	var target := "flat" if sim.state.has_flat else "garage" if sim.state.has_garage else ""
 	if target == "" or not sim.state.raid.is_empty():
 		_loot(sim, rival)
