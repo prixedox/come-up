@@ -12,13 +12,15 @@ const DEPTH := 40.0
 const HEIGHT := 3.0
 ## Where the door stands in a room: this far in from its +Z wall.
 const DOOR_IN := 1.2
-## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour, keeper: the
-## seed of whoever works there (HustleDressing.PEOPLE's), when someone does, extras: an ExtraPlaces id
-## prefix: no Places field of its own, but one room like it under each extra place whose id starts with
-## it, named by that id, its door open only to its owner (open())}
+## place id (a Places field or an ExtraPlaces id) -> {size: room's floor (x, z), floor, wall: texture names
+## below, light: lamp colour, keeper: the seed of whoever works there (HustleDressing.PEOPLE's), when someone
+## does, extras: an ExtraPlaces id prefix: no Places field of its own, but one room like it under each extra
+## place whose id starts with it, named by that id, its door open only to its owner (open()), job_only: no E
+## door from the street (its world job lets the player in)}
 const ROOMS := {
 	# The motel room's copy, under each of Properties' safehouses.
 	"safehouse": {size = Vector2(7, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffe6c0"), extras = "safehouse_"},
+	"pharmacy": {size = Vector2(8, 6), floor = &"tiles", wall = &"block", light = Color("e6fff4"), job_only = true},
 	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
 	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff"), keeper = 37},
@@ -47,7 +49,7 @@ func setup(game: Main) -> void:
 	for kind: String in ROOMS:
 		var prefix: String = ROOMS[kind].get("extras", "")
 		if prefix == "":
-			_add_room(kind, kind, main.places.get(kind))
+			_add_room(kind, kind, mark_of(kind))
 			continue
 		var ids: Array = main.places.extra.keys()
 		ids.sort()
@@ -78,9 +80,18 @@ func open(id: String) -> bool:
 	return true
 
 
+## Room `id`'s mark on the street: its Places field, or its ExtraPlaces spot.
+func mark_of(id: String) -> Vector3:
+	if ExtraPlaces.LIST.has(id):
+		return main.places.extra_at(id)
+	return main.places.get(id)
+
+
 ## The place whose street door the player stands at, or "".
 func door_outside(at: Vector3) -> String:
 	for id: String in _rooms:
+		if ROOMS[_kinds[id]].get("job_only", false):
+			continue
 		var mark: Vector3 = _marks[id]
 		if at.y > mark.y - DEPTH / 2.0 and Main._flat(at, mark) <= Places.REACH and open(id):
 			return id
@@ -142,6 +153,7 @@ func heist_on(id: String) -> bool:
 		"jewels": return main.jewel_job.robbing()
 		"club": return main.club_job.drilling()
 		"gallery": return main.gallery_job.active()
+		"pharmacy": return main.pharmacy_job != null and main.pharmacy_job.robbing()
 	return false
 
 
@@ -246,6 +258,13 @@ static func _furniture(id: String, size: Vector2) -> Array:
 				[Vector3(1.8, 0.8, 1.0), Vector3(0.6, 0, -0.6), Color("4a3a2a")],
 				[Vector3(0.5, 0.12, 0.3), Vector3(0.6, 0.8, -0.6), Color("5a8a4a")],
 				[Vector3(2.0, 0.7, 0.8), Vector3(size.x / 2.0 - 1.1, 0, 1.2), Color("5a2a30")]]
+		"pharmacy":
+			# The back room: the stock shelves (PharmacyJob.SHELVES, whose boxes the job puts on them) and a
+			# packing table by the door.
+			var out := [[Vector3(1.4, 0.85, 0.6), Vector3(2.0, 0, 2.4), Color("9a9ea6")]]
+			for shelf: Array in PharmacyJob.SHELVES:
+				out.append([shelf[1], shelf[0], Color("d6dade")])
+			return out
 		"gallery":
 			# Benches down the middle; the walls are for the paintings (GalleryJob).
 			return [[Vector3(1.6, 0.45, 0.5), Vector3(-2.0, 0, 2.6), Color("3a3a3e")],

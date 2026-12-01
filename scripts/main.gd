@@ -110,6 +110,7 @@ var mall_job: MallJob
 ## The flat's plants, lab kit and fires as they look (GrowRoom).
 var grow_room: GrowRoom
 var safehouse_job: SafehouseJob
+var pharmacy_job: PharmacyJob
 ## Activities registered with register_job, asked in this order before Main's own places.
 var jobs: Array[WorldJob] = []
 ## District.house_doors(), or none in the greybox.
@@ -322,6 +323,7 @@ func _ready() -> void:
 	register_job(ArmsJob.new())
 	register_job(SnitchJob.new())
 	register_job(CollectJob.new())
+	pharmacy_job = register_job(PharmacyJob.new()) as PharmacyJob
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -878,8 +880,10 @@ func _start_cook() -> void:
 		_say("Rent the flat first (F).")
 	elif view.flat.cooking != "" and not GrowRoom.second_bench_free(view):
 		_say("The bench is busy.")
-	elif not grow_room.press_cook(_shown_product):
-		_cooking = CookMinigame.new(_rng.randi(), Skills.cook_assist(SkillEffects.my_level(self, "cooking")))
+	else:
+		PharmacyJob.arm_cook(self)
+		if not grow_room.press_cook(_shown_product):
+			_cooking = CookMinigame.new(_rng.randi(), Skills.cook_assist(SkillEffects.my_level(self, "cooking")))
 
 
 ## Whether the player stands at the money van's door: E there does nothing but say so.

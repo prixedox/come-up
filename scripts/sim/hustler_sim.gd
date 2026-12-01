@@ -1093,10 +1093,11 @@ func start_cook(product: String, quality: float) -> String:
 		return "Rent the flat first."
 	if not state.cook.is_empty() and not Lab.bench_free(self):
 		return "The bench is busy."
-	var ingredients := roundi(spec.ingredients * Director.cost_mult(self, "ingredients"))
+	var bonus := Precursors.cook_bonus(self)
+	var ingredients := roundi(spec.ingredients * Director.cost_mult(self, "ingredients") * float(bonus.cost_mult))
 	if not _try_pay(ingredients):
 		return "The ingredients cost $%d." % ingredients
-	Lab.place_batch(self, {product = product, ready_at = state.minute + spec.cook_minutes, quality = quality})
+	Lab.place_batch(self, {product = product, ready_at = state.minute + spec.cook_minutes, quality = minf(1.0, quality + float(bonus.quality_add))})
 	return ""
 
 

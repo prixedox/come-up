@@ -47,6 +47,9 @@ const LIST := {
 			loud = {take_mult = 0.9, heat_mult = 1.4, extra_preps = [], optional_preps = ["getaway_tuned", "guard_bribe"]},
 			con = {take_mult = 1.1, heat_mult = 0.4, extra_preps = ["inspector_papers"], optional_preps = ["long_timer"]},
 		}},
+	# No cash in it: the shelves' precursors go to the stash (Precursors), clean = the share cleared.
+	"pharmacy": {name = "Pharmacy back room", preps = ["back_door_key"], take_min = 0, take_max = 0, heat = 10,
+		cooldown_days = 2, needs_gun = false, min_heat_free = 80},
 }
 const PREPS := {
 	"van_route": {name = "Learn the van's route", brief = "Follow the van from a distance through its stops without being seen."},
@@ -72,6 +75,8 @@ const PREPS := {
 		brief = "Buy the cleaner's key to the bank's staff door, by day (G at the bank, $1500)."},
 	"inspector_papers": {name = "Inspector's papers", price = 4000, by_day = true,
 		brief = "Forged papers that walk you up to the vault as the safe inspector, by day (G at the bank, $4000)."},
+	"back_door_key": {name = "Back door key", price = 500,
+		brief = "Buy a copy of the back door key from the night cleaner, by day ($500)."},
 	"getaway_tuned": {name = "Tuned getaway car", price = 700,
 		brief = "A mechanic tunes the getaway: less heat sticks to you after (G at the job, $700, optional)."},
 	"guard_bribe": {name = "Bribed guard", price = 1000,
