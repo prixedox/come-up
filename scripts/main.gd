@@ -676,6 +676,8 @@ func second_action() -> void:
 	var job_spot := _job_spot(at)
 	if job_spot != "" and _job_of(job_spot).second(_job_spot_id(job_spot)):
 		return
+	if HeistPlanner.second(self):
+		return
 	var boss := boss_desk.spot()
 	if boss != "":
 		boss_desk.second(boss)
@@ -1345,7 +1347,7 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "%s: \"%s\" done. $%d.%s" % [Story.name_of(e.contact), e.title, e.pay, next]})
 			"heist_done":
 				var crew_part: String = " The crew (%d) took $%d." % [e.crew, e.cut] if e.crew > 0 else ""
-				_emit({ev = "done", text = ("%s: $%d.%s The alarm's going: get away." if e.heist in ["store", "jewels", "bank"]
+				_emit({ev = "done", text = ("%s: $%d.%s The alarm's going: get away." if e.heist in ["store", "jewels", "bank"] and e.get("approach", "loud") == "loud"
 					else "%s done: $%d.%s") % [Heists.name_of(e.heist), e.take, crew_part]})
 			"cooked":
 				_emit({ev = "done", text = "The cook's done: %d %s at %d%% quality." % [e.units, Drugs.name_of(e.product), roundi(e.quality * 100)]})
@@ -1687,6 +1689,7 @@ func _sim_view() -> Dictionary:
 				var m := sim.story_mission(id)
 				return {contact = Story.name_of(id), title = m.title, brief = m.brief, count = m.get("count", 1),
 					progress = s.story.get(id, {progress = 0}).progress}),
+		heist_plans = HeistPlans.plans_view(sim),
 		heist_next = Heists.LIST.keys().reduce(func(out: Dictionary, id: String) -> Dictionary:
 			out[id] = sim.next_prep(id)
 			return out, {}),
@@ -2076,6 +2079,7 @@ func phone_jobs() -> Array[String]:
 		var line := "%s: %s" % [Heists.name_of(id), "ready." if blocker == "" else blocker]
 		if next != "":
 			line += " %s" % Heists.PREPS[next].brief
+		line += HeistPlanner.phone_note(view, id)
 		jobs.append(line)
 	for job: WorldJob in self.jobs:
 		jobs.append_array(job.phone_lines(view))
@@ -2149,7 +2153,7 @@ func _hud_sections() -> Dictionary:
 	if Net.role != Net.Role.OFFLINE:
 		status.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
 	if action.is_empty() and seat.car == null:
-		var prompt := "   ".join([_prompt(), interiors.prompt(player.global_position)]).strip_edges()
+		var prompt := "   ".join([_prompt(), HeistPlanner.prompt(self), interiors.prompt(player.global_position)]).strip_edges()
 		if prompt != "":
 			action.append(prompt)
 	return {

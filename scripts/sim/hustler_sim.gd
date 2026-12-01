@@ -946,14 +946,14 @@ func heist_blocker(id: String) -> String:
 		return story
 	if h.get("tier", 1) >= 2 and not Rep.allows(self, "tier2_heists"):
 		return Rep.needs_key(self, "tier2_heists")
-	if state.heat > h.min_heat_free:
-		return "Too much heat on you for this one (%d, needs %d or less)." % [state.heat, h.min_heat_free]
+	if state.heat > HeistPlans.min_heat_free(self, id):
+		return "Too much heat on you for this one (%d, needs %d or less)." % [state.heat, HeistPlans.min_heat_free(self, id)]
 	if h.needs_gun and not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):
 		return "You need a gun for this. The dealer has them."
 	for prep: String in h.preps:
 		if not prep in plan.preps:
 			return "Prep first: %s." % Heists.PREPS[prep].name
-	return ""
+	return HeistPlans.blocker(self, id)
 
 
 ## Free workers told to come on the next heist.
@@ -971,11 +971,13 @@ func next_prep(id: String) -> String:
 	for prep: String in Heists.LIST[id].preps:
 		if not prep in done:
 			return prep
-	return ""
+	return HeistPlans.next_extra(self, id)
 
 
 ## A prep done in the world.
 func prep_done(id: String, prep: String) -> String:
+	if id in Heists.LIST and HeistPlans.is_plan_prep(id, prep):
+		return HeistPlans.prep_done(self, id, prep)
 	if not id in Heists.LIST or not prep in Heists.LIST[id].preps:
 		return "No such prep."
 	if prep != next_prep(id):
@@ -986,6 +988,7 @@ func prep_done(id: String, prep: String) -> String:
 	var plan: Dictionary = state.heists.get(id, {preps = [], ready_day = 0})
 	plan.preps.append(prep)
 	state.heists[id] = plan
+	HeistPlans.lock(self, id)
 	return ""
 
 
@@ -999,8 +1002,8 @@ func finish_heist(id: String, clean: float) -> String:
 		push_error("HustlerSim.finish_heist: clean %s is outside 0..1." % clean)
 		return "Invalid outcome."
 	var h: Dictionary = Heists.LIST[id]
-	var gross := _roll(h.take_min, h.take_max) * clean
-	var crew := heist_crew()
+	var gross := _roll(h.take_min, HeistPlans.take_max(self, id)) * clean * HeistPlans.take_mult(self, id)
+	var crew := HeistPlans.crew_on_job(self, id, heist_crew())
 	var bonus := 0.0
 	var heat_off := 0.0
 	for person: Dictionary in crew:
@@ -1012,8 +1015,9 @@ func finish_heist(id: String, clean: float) -> String:
 	var take := roundi(gross) - cut
 	_earn("heists", take)
 	state.heists[id] = {preps = [], ready_day = state.day() + h.cooldown_days}
-	events.append({ev = "heist_done", heist = id, take = take, crew = crew.size(), cut = cut})
-	_add_heat(roundi(h.heat * maxf(0.0, 1.0 - heat_off)))
+	events.append({ev = "heist_done", heist = id, take = take, crew = crew.size(), cut = cut, approach = HeistPlans.approach_of(self, id)})
+	_add_heat(roundi(h.heat * HeistPlans.heat_mult(self, id) * maxf(0.0, 1.0 - heat_off)))
+	HeistPlans.finished(self, id)
 	return ""
 
 
