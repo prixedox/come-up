@@ -24,7 +24,7 @@ const CAR_TIERS := {
 }
 const OPS: Array[String] = [
 	"steal", "strip", "stop_work", "offer", "push", "sell", "rent_garage", "pay_debt", "buy_printer", "print",
-	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "raid_beaten", "chop_car", "buy_armour", "race_bet", "race_won", "burgle", "buy_business", "contract_take", "contract_done", "mix_drug", "export_car",
+	"take_job", "deliver", "rent_motel", "sleep", "buy_tool", "hack", "revin", "sell_car", "bribe", "busted", "hire", "assign", "buy_front", "launder", "buy_crew_slot", "bail", "give_raise", "buy_weapon", "buy_ammo", "hospital", "rent_flat", "plant", "water", "harvest", "cook", "sell_drug", "heist_prep", "heist_finish", "shakedown", "truce", "appoint", "bribe_official", "contraband_pickup", "contraband_drop", "contraband_shaken", "raid_beaten", "chop_car", "buy_armour", "race_bet", "race_won", "burgle", "buy_business", "contract_take", "contract_done", "mix_drug", "export_car",
 ]
 
 
@@ -98,7 +98,10 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 		"push":
 			return sim.push_fence()
 		"sell":
-			return sim.sell_to_fence()
+			var fence: Variant = op.get("fence", "old_town")
+			if not (fence is String and HustlerSim.FENCES.has(fence)):
+				return "sell's fence must be one of %s, got %s" % [HustlerSim.FENCES.keys(), str(fence)]
+			return sim.sell_to_fence(fence)
 		"pay_debt":
 			# Everything in hand, up to what's owed: the amount is the host's to work out.
 			if sim.state.debt_balance == 0:
@@ -164,6 +167,8 @@ static func _apply(sim: HustlerSim, name: String, op: Dictionary, car: Dictionar
 			return sim.contraband_pickup(op.get("truck", false) == true)
 		"contraband_drop":
 			return sim.contraband_drop()
+		"contraband_shaken":
+			return sim.contraband_shaken()
 		"raid_beaten":
 			return Empire.raid_beaten(sim)
 		"shakedown", "truce":

@@ -45,7 +45,8 @@ var territory := Empire.fresh_territory()
 var rivals := {varga = {anger = 0, truce_until = -1}, kings = {anger = 0, truce_until = -1}}
 var officials := {}
 var market := {}
-## Dorn's crate on its way: {to: drop index, due: minute, value: $}, or {}.
+## Dorn's crate on its way: {to: drop index, due: minute, value: $, truck?: true, tailed?: true (the
+## police follow it: TailJob)}, or {}.
 var contraband := {}
 ## A rival's men on their way: {rival, target: "flat"|"garage", due: minute}, or {}.
 var raid := {}
@@ -76,6 +77,8 @@ var parts_value := 0
 var haggle_pushes := -1
 ## In-game minute the fence deals again after walking off a haggle.
 var fence_closed_until := 0
+## The other fences (HustlerSim.FENCES ids bar Old Town's): id -> in-game minute he deals again.
+var fences := {}
 
 var has_printer := false
 ## {ready_at_minute: int, quality: float} while a batch prints, else empty.
@@ -148,7 +151,7 @@ func to_dict() -> Dictionary:
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
 		contract = contract.duplicate(), export_done_day = export_done_day, ext = ext.duplicate(true), rep = rep,
 		heat_by = heat_by.duplicate(), crime_in = crime_in.duplicate(),
-		profiles = profiles.duplicate(true),
+		profiles = profiles.duplicate(true), fences = fences.duplicate(),
 		inbox = inbox.duplicate(true),
 	}
 
@@ -251,6 +254,12 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if d.ext is Dictionary:
 		s.ext = SimModules.read_ext(d.ext)
 	s.profiles = Profile.read_saved(d.get("profiles", {}))
+	# Saves from before the docks fence have none closed.
+	var fences: Variant = d.get("fences", {})
+	if fences is Dictionary:
+		for id: Variant in fences:
+			if id in HustlerSim.FENCES and (fences[id] is float or fences[id] is int):
+				s.fences[String(id)] = int(fences[id])
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
 			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id", "haggle_pushes",
 			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day", "next_crew_id", "clean_cash", "laundering", "crew_slots", "cooks_done"]:
@@ -372,6 +381,8 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		# Saves from before truckloads hold crates only.
 		if crate.get("truck", false) == true:
 			s.contraband.truck = true
+		if crate.get("tailed", false) == true:
+			s.contraband.tailed = true
 	var raid: Variant = d.get("raid")
 	if not (raid is Dictionary and (raid.is_empty() or (raid.get("rival") in Empire.RIVALS
 			and (raid.get("target") in ["flat", "garage"] or Properties.is_target(str(raid.get("target")))) and _numbers(raid, ["due"])))):

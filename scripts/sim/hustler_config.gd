@@ -140,6 +140,10 @@ var contraband_max := 1000
 var contraband_heat := 4
 var contraband_stop_heat := 60
 var contraband_stop_percent := 25
+## In a world with streets (Main sets it) the police tail a crate taken at contraband_stop_heat or more
+## instead of the hidden roll: lose the tail before the drop or the crate is seized there. Off for
+## headless and balance runs, which keep the roll.
+var tail_in_world := false
 ## A truckload: a stolen van loaded at Dorn's yard pays truck_min..max at the drop within truck_minutes,
 ## for truck_heat; it's seized as a crate is.
 var truck_min := 1200

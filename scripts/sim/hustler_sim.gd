@@ -12,7 +12,7 @@ var config: HustlerConfig
 var state: HustlerState
 ## What happened since presentation last looked: {ev: "part_off", id, part, value},
 ## {ev: "stripped", id}, {ev: "job_paid", title, pay}, {ev: "job_failed", title},
-## {ev: "fence_walked", until}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
+## {ev: "fence_walked", until}, {ev: "crate_tailed"}, {ev: "tail_shaken"}, {ev: "crate_seized", to}, {ev: "batch_done", face_value, quality}, {ev: "rent_unpaid", what},
 ## {ev: "installment_soon", due, day}, {ev: "shark_collected", missed, cash, car_id, printer},
 ## {ev: "revinned", id}, {ev: "layer_won", day, earned}, {ev: "seen", heat},
 ## {ev: "candidates"} (the fixer has new people), {ev: "crew_stole", id, crew} (a worker brought a
@@ -307,6 +307,27 @@ func _part_off(car: Dictionary) -> void:
 		job_event("stripped")
 
 
+## The fences that buy parts and fake cash, by id: the part of town each stands in (its Districts.LIST
+## parts price applies), whether he haggles (an offer to ask for and push, at the risk of him walking
+## off) or pays a flat price on the spot, and the share of the usual heat selling fake cash to him brings.
+## Old Town's is the first fence; the docks' one pays less, never walks off and draws less notice.
+const FENCES := {
+	"old_town": {district = "old_town", haggles = true, heat = 1.0},
+	"docks": {district = "docks", haggles = false, heat = 0.5},
+}
+
+
+## Share of the parts' value fence `fence` pays at `haggle` (-1..1; a fence who doesn't haggle pays 0).
+static func fence_rate(cfg: HustlerConfig, fence: String, haggle: float) -> float:
+	var where: String = FENCES[fence].district
+	return cfg.fence_payout_percent / 100.0 * (1.0 + haggle * cfg.haggle_range_percent / 100.0) * float(Districts.LIST[where].parts)
+
+
+## In-game minute fence `fence` deals again after walking off (Old Town's is fence_closed_until).
+func fence_closed_until_of(fence: String) -> int:
+	return state.fence_closed_until if fence == "old_town" else int(state.fences.get(fence, 0))
+
+
 ## The fence names a low price for the parts in hand; push_fence() haggles it up, sell_to_fence()
 ## takes it.
 func fence_offer() -> String:
@@ -345,20 +366,35 @@ func haggle() -> float:
 
 ## What the open offer pays for the parts in hand.
 func offer() -> int:
-	return roundi(state.parts_value * config.fence_payout_percent / 100.0 * (1.0 + haggle() * config.haggle_range_percent / 100.0) * Skills.offer_mult(self))
+	return roundi(state.parts_value * fence_rate(config, "old_town", haggle()) * Skills.offer_mult(self))
 
 
-## Takes the open offer for the parts, and sells any fake cash with them.
-func sell_to_fence() -> String:
-	if state.minute < state.fence_closed_until:
+## Takes the open offer for the parts, and sells any fake cash with them. `fence` is a FENCES id: one
+## who doesn't haggle takes every part at his flat price, no offer needed, and closes any open one.
+func sell_to_fence(fence := "old_town") -> String:
+	if not FENCES.has(fence):
+		push_error("HustlerSim.sell_to_fence: no fence %s" % fence)
+		return "No fence by that name."
+	if state.minute < fence_closed_until_of(fence):
 		return "The fence won't talk to you yet."
+	var terms: Dictionary = FENCES[fence]
+	if not terms.haggles:
+		if state.parts_value == 0 and state.fake_cash.is_empty():
+			return "Nothing to sell."
+		if state.parts_value > 0:
+			_earn("cars", roundi(state.parts_value * fence_rate(config, fence, 0.0)))
+			state.parts_value = 0
+			state.haggle_pushes = -1
+		if not state.fake_cash.is_empty():
+			sell_fake_cash(float(terms.heat))
+		return ""
 	if state.haggle_pushes < 0 and state.fake_cash.is_empty():
 		return "Ask the fence for an offer first." if state.parts_value > 0 else "Nothing to sell."
 	if state.haggle_pushes >= 0:
 		sell_parts(haggle())
 		state.haggle_pushes = -1
 	if not state.fake_cash.is_empty():
-		sell_fake_cash()
+		sell_fake_cash(float(terms.heat))
 	return ""
 
 
@@ -369,8 +405,7 @@ func sell_parts(haggle: float) -> String:
 		return "Invalid haggle."
 	if state.parts_value == 0:
 		return "No parts to sell."
-	var rate := config.fence_payout_percent / 100.0 * (1.0 + haggle * config.haggle_range_percent / 100.0) * Skills.offer_mult(self)
-	_earn("cars", roundi(state.parts_value * rate))
+	_earn("cars", roundi(state.parts_value * fence_rate(config, "old_town", haggle) * Skills.offer_mult(self)))
 	state.parts_value = 0
 	return ""
 
@@ -452,13 +487,14 @@ func start_print_batch(quality: float) -> String:
 	return ""
 
 
-func sell_fake_cash() -> String:
+## `heat_mult`: share of the usual heat the sale brings (a quiet fence's is less).
+func sell_fake_cash(heat_mult := 1.0) -> String:
 	if state.fake_cash.is_empty():
 		return "No fake cash to sell."
 	for lot in state.fake_cash:
 		var percent := lerpf(config.fake_cash_min_price_percent, config.fake_cash_max_price_percent, lot.quality)
 		_earn("fake_cash", roundi(lot.face_value * percent / 100.0))
-		_add_heat(roundi(config.heat_fake_batch * (1.0 - lot.quality)))
+		_add_heat(roundi(config.heat_fake_batch * (1.0 - lot.quality) * heat_mult))
 	state.fake_cash.clear()
 	return ""
 
@@ -503,6 +539,20 @@ func contraband_pickup(truck := false) -> String:
 	else:
 		state.contraband = {to = _roll(0, config.contraband_drops - 1), due = state.minute + config.contraband_minutes,
 			value = _roll(config.contraband_min, config.contraband_max)}
+	# In a world with streets the police follow a crate out of a hot yard (TailJob) instead of a hidden
+	# roll at the drop.
+	if config.tail_in_world and maxi(DistrictHeat.of(state, "docks"), state.heat) >= config.contraband_stop_heat:
+		state.contraband.tailed = true
+		events.append({ev = "crate_tailed"})
+	return ""
+
+
+## The tail on the crate is lost (the world saw it left behind or wrecked).
+func contraband_shaken() -> String:
+	if not state.contraband.get("tailed", false):
+		return "Nobody's on your tail."
+	state.contraband.erase("tailed")
+	events.append({ev = "tail_shaken"})
 	return ""
 
 
@@ -512,7 +562,13 @@ func contraband_drop() -> String:
 		return "No crate to drop."
 	var crate: Dictionary = state.contraband
 	state.contraband = {}
-	if DistrictHeat.of(state, DistrictHeat.where(self)) >= config.contraband_stop_heat and _roll(1, 100) <= config.contraband_stop_percent:
+	if crate.get("tailed", false):
+		# Still followed: plain clothes take the crate at the drop.
+		_add_heat(config.heat_busted)
+		events.append({ev = "crate_seized", to = crate.to})
+		return ""
+	if not config.tail_in_world and DistrictHeat.of(state, DistrictHeat.where(self)) >= config.contraband_stop_heat \
+			and _roll(1, 100) <= config.contraband_stop_percent:
 		_add_heat(config.heat_busted)
 		events.append({ev = "contraband_seized"})
 		return ""

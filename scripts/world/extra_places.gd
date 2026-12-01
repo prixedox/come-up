@@ -53,6 +53,8 @@ const LIST := {
 	"payers_suburbs": {district = "suburbs", kind = "shopfront", label = "Protection", mark = false},
 	# PharmacyJob: the back room is broken into at night for cook precursors (Heists "pharmacy").
 	"pharmacy": {district = "suburbs", kind = "shopfront", label = "Pharmacy", mark = true},
+	# FenceDocksJob: a second fence in a docks yard, among the chop shop's.
+	"fence_docks": {district = "docks", kind = "yard", label = "FENCE", mark = true},
 }
 
 
