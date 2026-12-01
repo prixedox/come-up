@@ -303,6 +303,10 @@ func _ready() -> void:
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
 	register_job(DirectorJob.new())
+	register_job(TailJob.new())
+	register_job(FenceDocksJob.new())
+	# A world with streets follows hot crates with a tail car (TailJob); the greybox keeps the hidden roll.
+	config.tail_in_world = lanes != null
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
