@@ -113,6 +113,8 @@ var garage_sealed_until := 0
 var bribed_day := -1
 ## SimModules' blocks by module key (SimModules.read_ext checks them on load).
 var ext := {}
+## The phone's saved inbox (Inbox): {minute, sender, text}, oldest first. Saves from before it start empty.
+var inbox: Array = []
 
 
 func day() -> int:
@@ -139,6 +141,7 @@ func to_dict() -> Dictionary:
 		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
 		contract = contract.duplicate(), export_done_day = export_done_day, ext = ext.duplicate(true), rep = rep,
+		inbox = inbox.duplicate(true),
 	}
 
 
@@ -309,6 +312,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field rep is %s, expected a number" % str(d.get("rep")))
 		return null
 	s.rep = maxi(0, int(d.get("rep", 0)))
+	s.inbox = Inbox.read(d.get("inbox", []))
 	var hit: Variant = d.get("contract")
 	if not (hit is Dictionary and (hit.is_empty() or (_numbers(hit, ["due", "pay", "seed"]) and hit.get("district") in Districts.LIST))):
 		push_error("HustlerState: save field contract is %s, expected {} or {district, due, pay, seed}" % str(hit))

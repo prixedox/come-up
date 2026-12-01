@@ -14,6 +14,8 @@ const PREP_PLACES := {
 }
 ## Which Places field each contact's missions are done round (Story.CONTACTS ids).
 const STORY_PLACES := {"ruth": "flat", "kovac": "payphone", "dorn": "dorn"}
+## The label of the player's own pin (Main.custom_pin).
+const PIN_LABEL := "Your pin"
 
 ## Later tasks' extra candidates: each is c(main, view) -> Array of candidates, listed before the pin.
 static var _sources: Array[Callable] = []
@@ -70,7 +72,7 @@ static func candidates(main: Main, view: Dictionary) -> Array[Dictionary]:
 				_add(out, c.pos, String(c.get("label", "")), String(c.get("kind", "job")), int(c.get("due", -1)))
 	var pin: Variant = main.get("custom_pin")
 	if pin is Vector3 and pin != Vector3.ZERO:
-		_add(out, pin, "Your pin", "pin", -1)
+		_add(out, pin, PIN_LABEL, "pin", -1)
 	return out
 
 

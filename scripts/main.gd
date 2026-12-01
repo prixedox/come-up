@@ -35,8 +35,6 @@ const PEOPLE: Array[PackedScene] = [
 ## A van counts as at a yard or a bay this near it.
 const VAN_REACH := 14.0
 const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB, &"track": KEY_T}
-## The phone keeps this many messages.
-const INBOX := 12
 ## The car radio's dial, the same in every car; &"" is off.
 const STATIONS: Array[StringName] = [&"radio_pop", &"radio_brass", &""]
 const STATION_NAMES := {&"radio_pop": "Radio: Pop 101", &"radio_brass": "Radio: Brass FM", &"": "Radio off"}
@@ -162,8 +160,10 @@ var weather := Weather.new()
 var music: Music
 var pause_menu: PauseMenu
 var phone: Phone
-## Messages for the phone, newest first.
-var inbox: Array[String] = []
+## The player's own pin on the map (the phone's Track buttons set it), Vector3.ZERO for none.
+var custom_pin := Vector3.ZERO
+## Host: the simulation event _show_sim_events is putting into words; its "done" texts go to the inbox.
+var _inbox_event := {}
 var _station := 0
 var settings := Settings.new()
 ## Host and offline: the playtest log of this session (milestone 6.3).
@@ -316,6 +316,7 @@ func _ready() -> void:
 	waypoint.setup(self)
 	phone = Phone.new()
 	overlay.add_child(phone)
+	phone.setup(self)
 	pause_menu = PauseMenu.new()
 	overlay.add_child(pause_menu)
 	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)
@@ -437,8 +438,6 @@ func _physics_process(delta: float) -> void:
 		driving.name if driving else "", driving.global_transform if driving else Transform3D.IDENTITY)
 	_message_s -= delta
 	hud.refresh(_hud_sections())
-	if phone.visible:
-		phone.refresh(phone_jobs() + boss_desk.city_lines(), inbox)
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
@@ -1268,7 +1267,9 @@ func _show_sim_events() -> void:
 	sim.events.clear()
 	for e in batch:
 		session_log.write(sim.state.minute, e)
+	var outer := _inbox_event
 	for e in batch:
+		_inbox_event = e if Inbox.keeps(e) else {}
 		match e.ev:
 			"part_off":
 				var car := _car_of_sim(e.id)
@@ -1394,6 +1395,7 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "Fixer: too late, the package is gone. Come back when you can keep time."})
 			_:
 				_show_job_event(e)
+	_inbox_event = outer
 
 
 ## Host: sleeping skips everyone's time, so every player must be there.
@@ -1537,6 +1539,8 @@ func on_peer_left(peer: int) -> void:
 
 
 func _emit(event: Dictionary) -> void:
+	if event.ev == "done" and not _inbox_event.is_empty():
+		_log(Inbox.sender_of(_inbox_event, event.text), event.text)
 	apply_event(event)
 	Net.broadcast(event)
 
@@ -1694,7 +1698,7 @@ func _sim_view() -> Dictionary:
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
 			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)},
-		ext = SimModules.view(sim)}
+		inbox = s.inbox.duplicate(true), ext = SimModules.view(sim)}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -2039,10 +2043,14 @@ func _cars_in_garage() -> int:
 
 ## Messages arriving together (a sale and the job it completed) are shown together.
 func _say(text: String) -> void:
-	inbox.push_front("%s  %s" % [_clock(view.minute), text] if view.has("minute") else text)
-	inbox.resize(mini(inbox.size(), INBOX))
 	_message = text if _message_s <= 0.0 else _message + "\n" + text
 	_message_s = MESSAGE_S
+
+
+## Host: a message for the phone's saved inbox (Inbox), replicated with the view.
+func _log(sender: String, text: String) -> void:
+	if sim != null:
+		Inbox.add(sim.state, sender, text)
 
 
 ## The phone's work list: the fixer's job, then each heist and what it still needs.
