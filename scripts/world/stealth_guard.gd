@@ -206,6 +206,20 @@ func alert(at: Vector3, level := SUSPICIOUS_AT + 0.05) -> void:
 	meter = maxf(meter, minf(level, 0.99))
 
 
+## Host: a new round from now on (a guard sent somewhere else mid-run), walked from its first point.
+func reroute(points: Array) -> void:
+	if puppet or state == State.DOWN:
+		return
+	route.clear()
+	for p: Variant in points:
+		if p is Vector3:
+			route.append(p)
+	if route.is_empty():
+		route.append(global_position)
+	_leg = 0
+	_pause_s = 0.0
+
+
 ## Host: the alarm is up; he stands and faces the trouble.
 func raise_alarm() -> void:
 	if state == State.DOWN or state == State.ALARM:

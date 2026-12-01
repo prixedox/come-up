@@ -20,6 +20,7 @@ requests, don't edit `addons/engine/` here. Pull with
 | Strip a car part by part (doors, wheels, bonnet off) | 2 | `CarParts` remove-by-name with a visual |
 | Finger bones for MakeHuman people | when holding things | `make_person.py` exports MPFB finger bones |
 | Modern car silhouettes (SUV, hatch) beyond the 1980s box | 7 | new shape parameters |
+| Enemies with a melee weapon in hand (the club's bouncers with bats) | 18 (jewel-club-finales) | `Pedestrian.arm` accepts melee weapons (an `enemy` use for `bat`, swung instead of punching); ClubJob's fists-only bouncers switch to `&"bat"` |
 
 ## Not needed (for now)
 - Weapons, view model, dodge/patch poses: Come Up is not a shooter (DESIGN.md scope cuts).
