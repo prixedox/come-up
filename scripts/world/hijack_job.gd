@@ -1,7 +1,7 @@
 class_name HijackJob
 extends WorldJob
 ## The cargo truck hijack in the world (plans/18-full-game-pass.md, truck-hijack). While the "hijack"
-## gig runs (started by G at Kovac's payphone once his armoured van job is done, or on its own when the
+## gig runs (started by H at Kovac's payphone once his armoured van job is done, or on its own when the
 ## director deals a cargo tip) the host keeps one loaded box truck driving the lanes like traffic, with a
 ## beacon over it. Stop it by shooting or ramming it below STOP_HEALTH, or box it in clean: standing
 ## (under BOX_SPEED) for BOX_S with a player's car within BOX_REACH. The driver runs, the truck is
@@ -97,8 +97,6 @@ func spot(at: Vector3) -> String:
 	var t := truck()
 	if t != null and t.has_meta("stolen") and Main._flat(at, t.global_position) <= TRUCK_REACH:
 		return "truck"
-	if main.city != null and near(at, main.places.payphone) and _payphone_offers():
-		return "payphone"
 	return ""
 
 
@@ -108,16 +106,18 @@ func act(spot_id := "") -> void:
 			var kind := cargo()
 			main._say("A truck of %s. Drive it into a buyer's yard: Dorn's, the fence's or the chop yard. %s pays best for it." % [
 				Cargo.name_of(kind), Cargo.BUYERS[Cargo.best_buyer(kind)].capitalize()])
-		"payphone":
-			# The payphone's own F: its contracts.
-			Net.request_op({op = "contract_take"})
 
 
 func second(spot_id := "") -> bool:
 	if spot_id == "truck":
 		main._say("No time to re-VIN a hot load: get it to a buyer.")
 		return true
-	if spot_id != "payphone":
+	return false
+
+
+## H at the payphone (GetawayJob owns that spot and hands H here): ask about a cargo truck.
+func payphone_third() -> bool:
+	if main.city == null or not _payphone_offers():
 		return false
 	var gig: Dictionary = _gigs().get("list", {}).get(Cargo.GIG, {})
 	if gig.get("open", false):
@@ -127,18 +127,21 @@ func second(spot_id := "") -> bool:
 	return true
 
 
+## The payphone prompt's cargo-truck part (GetawayJob shows it), or "".
+func payphone_prompt() -> String:
+	if main.city == null or not _payphone_offers():
+		return ""
+	var gig: Dictionary = _gigs().get("list", {}).get(Cargo.GIG, {})
+	if gig.get("open", false):
+		return "H  Ask about a cargo truck"
+	return "(cargo trucks again at %s)" % Main._clock(int(gig.get("ready_at", 0)))
+
+
 func prompt(spot_id := "") -> String:
 	match spot_id:
 		"truck":
 			var kind := cargo()
 			return "A truck of %s: drive it into a buyer's yard (%s pays best)" % [Cargo.name_of(kind), Cargo.BUYERS[Cargo.best_buyer(kind)]]
-		"payphone":
-			var phone: String = "F  Answer the payphone (a contract)" if main.view.get("contract", {}).is_empty() \
-				else "The payphone: you've a job on (Tab: where)"
-			var gig: Dictionary = _gigs().get("list", {}).get(Cargo.GIG, {})
-			if gig.get("open", false):
-				return phone + "   G  Ask about a cargo truck"
-			return phone + "   (cargo trucks again at %s)" % Main._clock(int(gig.get("ready_at", 0)))
 	return ""
 
 
@@ -158,7 +161,7 @@ func phone_lines(view: Dictionary) -> Array[String]:
 		lines.append("Cargo truck: a box truck of %s on the road (the beacon). Shoot it up or box it in with your car (cleaner), take it to a buyer's yard: %s pays best. By %s." % [
 			Cargo.name_of(kind), Cargo.BUYERS[Cargo.best_buyer(kind)], Main._clock(int(gigs.get("due", 0)))])
 	elif gig.get("open", false):
-		lines.append("Cargo truck: Kovac's payphone has one going (G there).")
+		lines.append("Cargo truck: Kovac's payphone has one going (H there).")
 	elif int(gig.get("ready_at", 0)) > int(view.get("minute", 0)) and int(gig.get("done", 0)) > 0:
 		lines.append("Cargo truck: the next one after %s." % Main._clock(int(gig.ready_at)))
 	return lines

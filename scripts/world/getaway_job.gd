@@ -93,7 +93,27 @@ func second(_spot_id := "") -> bool:
 	return true
 
 
+## H at the payphone: the cargo truck (HijackJob), when one is on offer.
+func third(_spot_id := "") -> bool:
+	var hijack := _hijack()
+	return hijack != null and hijack.payphone_third()
+
+
 func prompt(_spot_id := "") -> String:
+	var hijack := _hijack()
+	var cargo := "" if hijack == null else hijack.payphone_prompt()
+	return ("%s   %s" % [_prompt(), cargo]) if cargo != "" else _prompt()
+
+
+## The registered HijackJob, or null.
+func _hijack() -> HijackJob:
+	for job: WorldJob in main.jobs:
+		if job is HijackJob:
+			return job as HijackJob
+	return null
+
+
+func _prompt() -> String:
 	var contract: String = "F  Answer the payphone (a contract)" if main.view.get("contract", {}).is_empty() \
 		else "The payphone: you've a job on (Tab: where)"
 	if stage != Stage.IDLE:
