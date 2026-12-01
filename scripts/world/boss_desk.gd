@@ -112,7 +112,8 @@ func news(e: Dictionary) -> String:
 		"market":
 			return "Word on the street: %s is %s for a few days." % [Drugs.name_of(e.product), "wanted, prices up" if e.up else "everywhere, prices down"]
 		"police_operation":
-			return "The police are running an operation: heat up. Lie low."
+			var where: String = " in %s" % Districts.name_of(e.district) if e.get("district", "") in Districts.LIST else ""
+			return "The police are running an operation%s: heat up. Lie low." % where
 		"truce_offer":
 			return "%s want peace: $%d and a week's quiet. Answer at their front, G." % [Empire.RIVALS[e.rival].name.capitalize(), e.tribute]
 		"truce_accepted":
