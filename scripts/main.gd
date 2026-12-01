@@ -34,7 +34,7 @@ const PEOPLE: Array[PackedScene] = [
 ## other offer (push the fence, buy from the fixer).
 ## A van counts as at a yard or a bay this near it.
 const VAN_REACH := 14.0
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB, &"track": KEY_T}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB, &"track": KEY_T, &"map": KEY_M}
 ## The phone keeps this many messages.
 const INBOX := 12
 ## The car radio's dial, the same in every car; &"" is off.
@@ -183,6 +183,10 @@ var _message_s := 0.0
 ## Which of Objective.candidates the waypoint and beacon show (T cycles it); -1 for the first.
 var tracked_index := -1
 var waypoint: WaypointMarker
+## The player's own mark on the city map (CityMap; ZERO when there is none), offered by Objective.
+var custom_pin := Vector3.ZERO
+var minimap: Minimap
+var city_map: CityMap
 
 
 func _ready() -> void:
@@ -311,11 +315,17 @@ func _ready() -> void:
 	add_child(overlay)
 	hud = Hud.new()
 	overlay.add_child(hud)
+	minimap = Minimap.new()
+	overlay.add_child(minimap)
+	minimap.setup(self)
 	waypoint = WaypointMarker.new()
 	overlay.add_child(waypoint)
 	waypoint.setup(self)
 	phone = Phone.new()
 	overlay.add_child(phone)
+	city_map = CityMap.new()
+	overlay.add_child(city_map)
+	city_map.setup(self)
 	pause_menu = PauseMenu.new()
 	overlay.add_child(pause_menu)
 	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)
