@@ -1274,7 +1274,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 			var fine: int = cash_before - sim.state.dirty_cash
 			Net.tell(peer, {ev = "done", text = "BUSTED. A night in the cells, a $%d fine%s." % [fine,
 				" and the car impounded" if target.has("id") else ""]})
-			Net.tell(peer, DownScreen.result(DownScreen.BUSTED, fine, CarSpecs.get_spec(StringName(car.kind)).name if target.has("id") else "",
+			Net.tell(peer, DownScreen.result(DownScreen.BUSTED, fine, CarSpecs.get_spec(StringName(car.kind)).name if car != null and target.has("id") else "",
 				int(sim.state.heat_by.get(op.district, sim.state.heat)) - heat_before, op.district))
 		"bribe":
 			Net.tell(peer, {ev = "done", text = "Shark: my cop will lose some paperwork. Cost you $%d." % (cash_before - sim.state.dirty_cash)})
