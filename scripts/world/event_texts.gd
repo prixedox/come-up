@@ -10,6 +10,10 @@ const LIST := {
 	"heist_hardened": "{heist_name}: word is they've tightened up after the last time. More to take, less heat they'll stand.",
 	"heist_eased": "{heist_name}: they've let their guard down a little.",
 	"crew_bolted": "{name} lost their nerve and ran before the job ({heist_name}). No cut for them.",
+	"arms_bought": "{name} in the van for ${price}. A buyer waits at a kerb in {district_name} till {by}: ${pay} if it gets there (T tracks him).",
+	"arms_sold": "The buyer in {district_name} took the {what}: ${pay}.{rival_text}",
+	"arms_expired": "Too late: the buyer in {district_name} stopped waiting. Nobody else wants a hot {what}: it's a loss.",
+	"arms_lost": "The buyer in {district_name} is dead, and the deal with him. The {what} is a loss.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {}
