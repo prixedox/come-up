@@ -193,6 +193,8 @@ var tracked_index := -1
 var waypoint: WaypointMarker
 var minimap: Minimap
 var city_map: CityMap
+## The route to the tracked objective on the minimap and the city map, and the pin's arrival.
+var gps: Gps
 
 
 func _ready() -> void:
@@ -340,6 +342,9 @@ func _ready() -> void:
 	city_map = CityMap.new()
 	overlay.add_child(city_map)
 	city_map.setup(self)
+	gps = Gps.new()
+	add_child(gps)
+	gps.setup(self)
 	pause_menu = PauseMenu.new()
 	overlay.add_child(pause_menu)
 	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)

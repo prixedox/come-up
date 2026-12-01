@@ -4,8 +4,9 @@ extends Control
 ## north up: drag or a stick pans, the wheel or the shoulders zoom (ZOOM_MIN..ZOOM_MAX). Districts are
 ## shaded by who holds them (view.territory: the crew green, rivals red, as strong as their control), and
 ## a legend turns each icon category on and off (the minimap follows it). A click drops the player's pin
-## (Main.custom_pin, which Objective offers to track); a click on the pin lifts it. Offline the game
-## pauses while it is open, like PauseMenu; online the town keeps running. Presentation only.
+## (Main.custom_pin, tracked at once); a click on the pin lifts it. Gps's route shows as a yellow line.
+## Offline the game pauses while it is open, like PauseMenu; online the town keeps running. Presentation
+## only.
 
 const ZOOM_MIN := 0.5
 const ZOOM_MAX := 4.0
@@ -49,6 +50,8 @@ var _focus := 0
 var _paused := false
 var _held := false
 var _note := ""
+## The GPS route ahead (Gps), world (x, z); empty for none.
+var _route := PackedVector2Array()
 
 
 func setup(game: Main) -> void:
@@ -91,6 +94,11 @@ func setup(game: Main) -> void:
 	key.add_theme_font_size_override("font_size", 13)
 	key.add_theme_color_override("font_color", DIM_TEXT)
 	_legend.add_child(key)
+
+
+## The GPS route to draw (Gps calls it), world (x, z).
+func set_route(points: PackedVector2Array) -> void:
+	_route = points
 
 
 func toggle() -> void:
@@ -283,7 +291,8 @@ func _click(at: Vector2) -> void:
 	if main.custom_pin == Vector3.ZERO:
 		main.custom_pin = Vector3(0.01, 0, 0)
 	var where := _where(xz)
-	_note = "Pin dropped%s. Close the map and cycle T to track it." % ((" " + where) if where != "" else "")
+	main.waypoint.track_label(Objective.PIN_LABEL)
+	_note = "Pin dropped%s and tracked. Click it again to lift it." % ((" " + where) if where != "" else "")
 
 
 ## "in Old Town", or "" outside every district.
@@ -309,6 +318,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var font := get_theme_default_font()
 	_draw_districts(font, territory)
+	_draw_route()
 	var cursor := size / 2.0 if _pad else _mouse
 	var hovered := {}
 	var hovered_d := ICON_R * 1.6
@@ -341,6 +351,17 @@ func _draw() -> void:
 			draw_line(c - d * 14.0, c - d * 4.0, TEXT, 2.0)
 			draw_line(c + d * 4.0, c + d * 14.0, TEXT, 2.0)
 	_draw_header(font, tracked)
+
+
+## The GPS route as a 3 px yellow line over a dark edge.
+func _draw_route() -> void:
+	if _route.size() < 2:
+		return
+	var line := PackedVector2Array()
+	for p in _route:
+		line.append(_to_screen(Vector3(p.x, 0, p.y)))
+	draw_polyline(line, Gps.SHADOW, 5.0, true)
+	draw_polyline(line, Gps.COLOUR, 3.0, true)
 
 
 ## Each district's name and who holds how much, in the middle of its ground.

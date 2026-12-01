@@ -2,7 +2,7 @@ class_name Minimap
 extends Control
 ## The minimap in the bottom-left corner: RADIUS m round the player (or their car), turned with the
 ## camera so up is the way the view looks. It draws MapData's streets and the districts' territory, the
-## places' icons, the tracked objective (held on the rim when it is further off), the player's pin,
+## places' icons, Gps's route (yellow), the tracked objective (held on the rim when it is further off), the player's pin,
 ## partners (cyan), police cars (blinking red) and stolen cars (orange), with the player's arrow in the
 ## middle. Presentation only: it reads Main and the view every player has.
 
@@ -29,6 +29,8 @@ var main: Main
 var map: MapData
 var _redraw_s := 0.0
 var _time := 0.0
+## The GPS route ahead (Gps), world (x, z) from the player on; empty for none.
+var _route := PackedVector2Array()
 
 
 func setup(game: Main) -> void:
@@ -53,6 +55,11 @@ func _process(delta: float) -> void:
 	if visible and _redraw_s <= 0.0:
 		_redraw_s = 1.0 / RATE
 		queue_redraw()
+
+
+## The GPS route to draw (Gps calls it), world (x, z).
+func set_route(points: PackedVector2Array) -> void:
+	_route = points
 
 
 ## Where the map is centred: the player's car while they drive.
@@ -89,6 +96,7 @@ func _draw() -> void:
 			for r: Rect2 in map.zones[id]:
 				draw_rect(Rect2(r.position - here, r.size), colour)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_draw_route(from, yaw)
 	var font := get_theme_default_font()
 	var inside := box.grow(-ICON_R * 0.5)
 	for icon in map.icons(main.view):
@@ -115,6 +123,17 @@ func _draw() -> void:
 	draw_circle(north, 8.0, Color(0, 0, 0, 0.6))
 	draw_string(font, north + Vector2(-8, 5), "N", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 13, Color.WHITE)
 	draw_rect(box, BORDER, false, 2.0)
+
+
+## The GPS route as a 4 px yellow line over a dark edge (the minimap clips what runs off it).
+func _draw_route(from: Vector3, yaw: float) -> void:
+	if _route.size() < 2:
+		return
+	var line := PackedVector2Array()
+	for p in _route:
+		line.append(_to_screen(Vector3(p.x, 0, p.y), from, yaw))
+	draw_polyline(line, Gps.SHADOW, 6.0, true)
+	draw_polyline(line, Gps.COLOUR, 4.0, true)
 
 
 ## Police cars blink red and blue; stolen cars are orange.
