@@ -32,6 +32,10 @@ const LIST := {
 	"safehouse_container_loft": {district = "docks", kind = "door", label = "Container loft", mark = false},
 	"safehouse_house": {district = "suburbs", kind = "door", label = "House", mark = false},
 	"safehouse_apartment": {district = "downtown", kind = "door", label = "Apartment", mark = false},
+	# EvidenceJob: the precinct's back door to its records room (lose_evidence, by night).
+	"precinct_back": {district = "downtown", kind = "door", label = "Precinct, back door", mark = true},
+	# EvidenceJob: the task force's witness lives here; no mark, the tracker points at it while they're a threat.
+	"witness_door": {district = "suburbs", kind = "door", label = "Witness", mark = false},
 }
 
 

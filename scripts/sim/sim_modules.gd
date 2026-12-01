@@ -19,6 +19,7 @@ static func all() -> Array[SimModule]:
 			Biz.new(),
 			Lab.new(),
 			Properties.new(),
+			CaseFile.new(),
 		])
 	return _all
 
