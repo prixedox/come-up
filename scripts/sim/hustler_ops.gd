@@ -37,12 +37,14 @@ static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 	var module: SimModule = SimModules.owner_of(name) if name is String and not OPS.has(name) else null
 	if not (name is String and (OPS.has(name) or module != null)):
 		return "unknown request %s, expected one of %s" % [str(name), OPS + SimModules.ops()]
+	var rep := Rep.before(sim)
 	var err := _apply(sim, name, op, car) if module == null else module.apply(sim, name, op)
 	if err == "":
 		sim.job_event(name)
 		sim.story_event(op)
 		Empire.on_op(sim, op)
 		SimModules.on_op(sim, op)
+		Rep.on_op(sim, op, rep)
 	return err
 
 

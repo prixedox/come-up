@@ -54,6 +54,7 @@ func advance(minutes: int) -> void:
 			state.job_active = false
 			state.package_due = -1
 			events.append({ev = "job_failed", title = current_job().title})
+			Rep.lose(self, "job_failed")
 		_contraband_clock()
 		_contract_clock()
 		Empire.raid_clock(self)
@@ -548,6 +549,8 @@ func _contraband_clock() -> void:
 func story_met(id: String) -> bool:
 	if state.story.has(id):
 		return true
+	if Story.CONTACTS[id].met.begins_with("rank:"):
+		return Rep.rank(self) >= Story.CONTACTS[id].met.get_slice(":", 1).to_int()
 	match Story.CONTACTS[id].met:
 		"has_flat":
 			return state.has_flat
@@ -939,6 +942,8 @@ func heist_blocker(id: String) -> String:
 	var story := _story_blocker(id)
 	if story != "":
 		return story
+	if h.get("tier", 1) >= 2 and not Rep.allows(self, "tier2_heists"):
+		return Rep.needs_key(self, "tier2_heists")
 	if state.heat > h.min_heat_free:
 		return "Too much heat on you for this one (%d, needs %d or less)." % [state.heat, h.min_heat_free]
 	if h.needs_gun and not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):
@@ -1062,6 +1067,8 @@ func start_cook(product: String, quality: float) -> String:
 	var spec: Dictionary = Drugs.PRODUCTS[product]
 	if state.cooks_done < spec.unlock_cooks:
 		return "%s takes practice: %d more cooks first." % [spec.name, spec.unlock_cooks - state.cooks_done]
+	if product == "halo" and not Rep.allows(self, "halo"):
+		return Rep.needs_key(self, "halo")
 	if not state.has_flat:
 		return "Rent the flat first."
 	if not state.cook.is_empty():
@@ -1189,6 +1196,8 @@ func buy_weapon(id: String) -> String:
 		return "The dealer has no %s." % id
 	if id in state.weapons:
 		return "You have one already: buy rounds for it."
+	if Rep.needs(self, Rep.weapon_rank(id)) != "":
+		return Rep.needs(self, Rep.weapon_rank(id))
 	if not _try_pay(config.weapon_prices[id]):
 		return "That's $%d." % config.weapon_prices[id]
 	state.weapons.append(id)
@@ -1311,6 +1320,8 @@ func launder(amount: int) -> String:
 func buy_crew_slot() -> String:
 	if state.crew_slots >= config.max_crew_slots:
 		return "You can't keep more than %d people busy yet." % config.max_crew_slots
+	if state.crew_slots >= Rep.crew_slots(self):
+		return Rep.crew_slot_needs(self)
 	if state.clean_cash < config.crew_slot_price:
 		return "Another worker needs $%d of clean money behind them." % config.crew_slot_price
 	state.clean_cash -= config.crew_slot_price

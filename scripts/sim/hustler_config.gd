@@ -126,7 +126,7 @@ var front_capacity := 1500
 var front_fee_percent := 15
 ## A second worker needs a legitimate-looking business behind them: bought with clean money.
 var crew_slot_price := 2500
-var max_crew_slots := 3
+var max_crew_slots := 4
 ## Heist crew (milestone 11.8): each worker told to come on the next heist takes heist_cut_percent of
 ## the take, and adds up to heist_bonus_percent to it (by drive and nerve: a sharp driver gets more
 ## of it away) and takes heist_heat_off_percent of its heat with steady nerve.
