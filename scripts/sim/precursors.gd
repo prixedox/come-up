@@ -50,7 +50,7 @@ func apply(sim: HustlerSim, _name: String, _op: Dictionary) -> String:
 	return ""
 
 
-## The pharmacy's finale fills the stash by the share of shelves cleared; a cook spends a box set out.
+## The pharmacy's finale fills the stash by the share of shelves cleared.
 func on_op(sim: HustlerSim, op: Dictionary) -> void:
 	var d := SimModule.data(sim, KEY)
 	match op.get("op"):
@@ -62,10 +62,6 @@ func on_op(sim: HustlerSim, op: Dictionary) -> void:
 				return
 			d.units += got
 			sim.events.append({ev = "precursors_taken", units = got, total = d.units})
-		"cook":
-			if d.armed:
-				d.armed = false
-				sim.events.append({ev = "precursor_used"})
 
 
 func view(sim: HustlerSim) -> Dictionary:
@@ -73,8 +69,17 @@ func view(sim: HustlerSim) -> Dictionary:
 	return {units = d.units, armed = d.armed}
 
 
-## What the next cook gets from the bench: BONUS while a box is set out, else NONE. Spent by the cook
-## request once it is applied (on_op), so a cook refused for want of cash keeps the box out.
+## What the next cook gets from the bench: BONUS while a box is set out, else NONE. Spent (spend()) by
+## HustlerSim.start_cook once the cook is paid for, so a cook refused for want of cash keeps the box out,
+## and a crew cook (Lab) uses it up as the player's does.
 static func cook_bonus(sim: HustlerSim) -> Dictionary:
 	var block: Variant = sim.state.ext.get(KEY)
 	return BONUS if block is Dictionary and block.get("armed", false) else NONE
+
+
+## Uses up the box set out on the bench, if any: the cook that got cook_bonus has started.
+static func spend(sim: HustlerSim) -> void:
+	var block: Variant = sim.state.ext.get(KEY)
+	if block is Dictionary and block.get("armed", false):
+		block.armed = false
+		sim.events.append({ev = "precursor_used"})

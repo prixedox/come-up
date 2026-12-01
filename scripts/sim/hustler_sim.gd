@@ -1097,6 +1097,7 @@ func start_cook(product: String, quality: float) -> String:
 	var ingredients := roundi(spec.ingredients * Director.cost_mult(self, "ingredients") * float(bonus.cost_mult))
 	if not _try_pay(ingredients):
 		return "The ingredients cost $%d." % ingredients
+	Precursors.spend(self)
 	Lab.place_batch(self, {product = product, ready_at = state.minute + spec.cook_minutes, quality = minf(1.0, quality + float(bonus.quality_add))})
 	return ""
 
