@@ -919,6 +919,7 @@ func _pay_crew() -> void:
 		if person.jailed_until >= 0:
 			continue
 		person.days += 1
+		CrewRoles.day_worked(self, person)
 		if not _try_pay(person.wage):
 			person.loyalty = maxf(0.0, person.loyalty - config.unpaid_loyalty)
 			events.append({ev = "wage_unpaid", crew = person.id})
@@ -966,25 +967,21 @@ func heist_blocker(id: String) -> String:
 	if h.needs_gun and not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):
 		return "You need a gun for this. The dealer has them."
 	for prep: String in h.preps:
-		if not prep in plan.preps:
+		if not prep in plan.preps and not CrewRoles.covers(self, prep):
 			return "Prep first: %s." % Heists.PREPS[prep].name
 	return HeistPlans.blocker(self, id)
 
 
-## Free workers told to come on the next heist.
-func heist_crew() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for person: Dictionary in state.crew:
-		if person.task == "heist" and person.jailed_until < 0:
-			out.append(person)
-	return out
+## Free workers told to come on the next heist: role ("driver", "hacker", "gunman") -> worker.
+func heist_crew() -> Dictionary:
+	return CrewRoles.crew(self)
 
 
 ## The next prep heist `id` needs, or "" when it's ready.
 func next_prep(id: String) -> String:
 	var done: Array = state.heists.get(id, {preps = []}).preps
 	for prep: String in Heists.LIST[id].preps:
-		if not prep in done:
+		if not prep in done and not CrewRoles.covers(self, prep):
 			return prep
 	return HeistPlans.next_extra(self, id)
 
@@ -1018,20 +1015,13 @@ func finish_heist(id: String, clean: float) -> String:
 		return "Invalid outcome."
 	var h: Dictionary = Heists.LIST[id]
 	var gross := _roll(h.take_min, HeistPlans.take_max(self, id)) * clean * HeistPlans.take_mult(self, id)
-	var crew := HeistPlans.crew_on_job(self, id, heist_crew())
-	var bonus := 0.0
-	var heat_off := 0.0
-	for person: Dictionary in crew:
-		bonus += (person.drive + person.nerve) / 2.0 * config.heist_bonus_percent / 100.0
-		heat_off += person.nerve * config.heist_heat_off_percent / 100.0
-		person.task = ""
-	gross *= 1.0 + bonus
-	var cut := roundi(gross * config.heist_cut_percent / 100.0) * crew.size()
-	var take := roundi(gross) - cut
+	var roles := CrewRoles.turn_up(self, id, heist_crew())
+	var paid := CrewRoles.settle(self, id, roles, gross)
+	var take: int = roundi(paid.gross) - paid.cut
 	_earn("heists", take)
 	state.heists[id] = {preps = [], ready_day = state.day() + h.cooldown_days}
-	events.append({ev = "heist_done", heist = id, take = take, crew = crew.size(), cut = cut, approach = HeistPlans.approach_of(self, id)})
-	_add_heat(roundi(h.heat * HeistPlans.heat_mult(self, id) * maxf(0.0, 1.0 - heat_off)))
+	events.append({ev = "heist_done", heist = id, take = take, crew = roles.size(), cut = paid.cut, roles = paid.names, approach = HeistPlans.approach_of(self, id)})
+	_add_heat(roundi(h.heat * HeistPlans.heat_mult(self, id) * paid.heat_mult))
 	HeistPlans.finished(self, id)
 	return ""
 

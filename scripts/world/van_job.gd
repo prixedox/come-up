@@ -51,6 +51,7 @@ func act() -> void:
 		return
 	crack_s = CRACK_S
 	main._say("Cracking the back doors: stay with it.")
+	HeistRoles.spawn_ally(main, main.view, "van")
 
 
 func _physics_process(delta: float) -> void:

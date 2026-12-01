@@ -48,12 +48,13 @@ func act() -> void:
 		return
 	if drilling():
 		return
-	vault_s = VAULT_S
+	vault_s = VAULT_S * HeistRoles.timer_mult(main.view)
+	HeistRoles.spawn_ally(main, main.view, "bank")
 	Sfx.at(CrimeSounds.ALARM, main.player.global_position)
 	if main.wanted != null:
 		# Two stars: the most the engine's police have.
 		main.wanted.report(Wanted.Crime.ASSAULT_OFFICER)
-	main._say("Everybody down! The drill's on the vault: hold the bank for %d s. More of you, faster." % roundi(VAULT_S))
+	main._say("Everybody down! The drill's on the vault: hold the bank for %d s. More of you, faster." % roundi(vault_s))
 
 
 func prompt() -> String:

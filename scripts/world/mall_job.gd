@@ -65,10 +65,10 @@ func act(_spot_id := "") -> void:
 	if van_at_bay() == null:
 		main._say("Nothing to load into: bring a stolen van to the bay.")
 		return
-	clock_s = CLOCK_S
+	clock_s = CLOCK_S / HeistRoles.timer_mult(main.view)
 	loaded = 0
 	_since_load = LOAD_S
-	main._say("Code in, shutter up. Load the van (F, F, F): the silent alarm reaches the police in %d s." % roundi(CLOCK_S))
+	main._say("Code in, shutter up. Load the van (F, F, F): the silent alarm reaches the police in %d s." % roundi(clock_s))
 	_load()
 
 

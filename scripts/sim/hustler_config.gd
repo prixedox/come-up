@@ -127,9 +127,8 @@ var front_fee_percent := 15
 ## A second worker needs a legitimate-looking business behind them: bought with clean money.
 var crew_slot_price := 2500
 var max_crew_slots := 4
-## Heist crew (milestone 11.8): each worker told to come on the next heist takes heist_cut_percent of
-## the take, and adds up to heist_bonus_percent to it (by drive and nerve: a sharp driver gets more
-## of it away) and takes heist_heat_off_percent of its heat with steady nerve.
+## Heist crew (milestone 11.8, roles in CrewRoles): each role on the job takes heist_cut_percent of the
+## take, plus more the better they are at it.
 var heist_cut_percent := 10
 ## Smuggling (16.5): a crate from Dorn's yard pays contraband_min..max at one of contraband_drops drops
 ## within contraband_minutes; with heat at contraband_stop_heat or more, contraband_stop_percent of runs are
@@ -153,8 +152,6 @@ var contract_min := 1000
 var contract_max := 2400
 var contract_minutes := 300
 var contract_heat := 12
-var heist_bonus_percent := 25
-var heist_heat_off_percent := 20
 ## The gun dealer's prices (dirty cash) by WeaponSpecs id, in the order he shows them, and a box
 ## of rounds for a gun or a few more of a thrown weapon (its pickup_ammo).
 var weapon_prices := {
