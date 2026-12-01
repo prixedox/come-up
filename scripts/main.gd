@@ -49,7 +49,7 @@ const DEAL_UNITS := 2
 const LAUNDER_STEP := 500
 ## What each crew task reads as on the HUD.
 const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "strip": "stripping in the garage",
-	"print": "running the printer", "deal": "dealing on the corner", "heist": "coming on the next heist"}
+	"print": "running the printer", "deal": "dealing on the corner", "cook": "cooking at the flat", "heist": "coming on the next heist"}
 ## The player's settings (graphics quality for now), kept between games.
 const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
@@ -105,6 +105,8 @@ var enemies: HostEnemies
 var interiors: Interiors
 var race_job: RaceJob
 var mall_job: MallJob
+## The flat's plants, lab kit and fires as they look (GrowRoom).
+var grow_room: GrowRoom
 ## Activities registered with register_job, asked in this order before Main's own places.
 var jobs: Array[WorldJob] = []
 ## District.house_doors(), or none in the greybox.
@@ -303,6 +305,7 @@ func _ready() -> void:
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
 	register_job(DirectorJob.new())
+	grow_room = register_job(GrowRoom.new()) as GrowRoom
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -844,7 +847,7 @@ func _tend_flat() -> void:
 		Net.request_op({op = "rent_flat"})
 	elif flat.ripe > 0:
 		Net.request_op({op = "harvest"})
-	elif flat.thirsty > 0 or flat.plants >= config.grow_slots:
+	elif flat.thirsty > 0 or flat.plants >= flat.get("slots", config.grow_slots):
 		Net.request_op({op = "water"})
 	else:
 		Net.request_op({op = "plant"})
@@ -854,9 +857,9 @@ func _tend_flat() -> void:
 func _start_cook() -> void:
 	if not view.get("has_flat", false):
 		_say("Rent the flat first (F).")
-	elif view.flat.cooking != "":
+	elif view.flat.cooking != "" and not GrowRoom.second_bench_free(view):
 		_say("The bench is busy.")
-	else:
+	elif not grow_room.press_cook(_shown_product):
 		_cooking = CookMinigame.new(_rng.randi())
 
 
@@ -1744,7 +1747,8 @@ func _sim_view() -> Dictionary:
 			out[id] = sim.next_prep(id)
 			return out, {}),
 		has_flat = s.has_flat, stock = s.stock.duplicate(true), flat = {plants = s.plants.size(),
-			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
+			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= Lab.grow_minutes(sim)).size(),
+			slots = Lab.slots(sim), plants_stage = Lab.stages(sim), plants_thirst = Lab.thirst(sim),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
 			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)},
 		players = Net.players(),
@@ -2175,7 +2179,7 @@ func _hud_sections() -> Dictionary:
 	if view.get("has_flat", false):
 		var flat: Dictionary = view.flat
 		var cooking: String = "   cooking %s till %s" % [Drugs.name_of(flat.cooking), _clock(flat.ready_at)] if flat.cooking != "" else ""
-		status.append("Flat: %d plants (%d ready, %d thirsty)%s" % [flat.plants, flat.ripe, flat.thirsty, cooking])
+		status.append("Flat: %d plants (%d ready, %d thirsty)%s%s" % [flat.plants, flat.ripe, flat.thirsty, cooking, GrowRoom.status(view)])
 	if not view.get("stock", {}).is_empty():
 		status.append("Product: %s   (F by a townsperson to deal)" % ", ".join(view.stock.keys().map(func(p: String) -> String:
 			var mixed: String = " + " + Drugs.MIXES[view.stock[p].mix].name.to_lower() if view.stock[p].has("mix") else ""

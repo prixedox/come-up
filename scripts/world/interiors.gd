@@ -167,12 +167,14 @@ static func _furniture(id: String, size: Vector2) -> Array:
 	var left := -size.x / 2.0
 	match id:
 		"flat":
-			# The cook bench at the middle (where the mark is), plants along the back wall, a bed, a sofa.
-			var out := [[Vector3(2.0, 0.9, 0.7), Vector3(0, 0, -0.6), Color("8a8f96")],
+			# The cook bench at the middle (where the mark is), pots along the back wall (GrowRoom grows the
+			# plants in them and adds the lab kit), the supply shelf by the door, a bed, a sofa.
+			var out := [[GrowRoom.BENCH_SIZE, GrowRoom.BENCH, Color("8a8f96")],
 				[Vector3(2.0, 0.5, 1.5), Vector3(left + 1.1, 0, back + 0.9), Color("6b4a8a")],
-				[Vector3(2.2, 0.8, 0.9), Vector3(size.x / 2.0 - 1.2, 0, 1.0), Color("5a6b3a")]]
-			for i in 4:
-				out.append([Vector3(0.5, 0.45, 0.5), Vector3(-0.9 + i * 0.9, 0, back + 0.4), Color("3e6b2a")])
+				[Vector3(2.2, 0.8, 0.9), Vector3(size.x / 2.0 - 1.2, 0, 1.0), Color("5a6b3a")],
+				[GrowRoom.SHELF_SIZE, GrowRoom.SHELF, GrowRoom.SHELF_COLOUR]]
+			for i in GrowRoom.FLOOR_POTS:
+				out.append([GrowRoom.POT, GrowRoom.pot_at(i, size), GrowRoom.POT_COLOUR])
 			return out
 		"motel":
 			return [[Vector3(1.6, 0.55, 2.1), Vector3(0, 0, back + 1.2), Color("c9c2b0")],

@@ -13,7 +13,8 @@ const SKILLS: Array[String] = ["steal", "strip", "print", "drive", "deal"]
 const TRAITS: Array[String] = ["loyalty", "greed", "nerve"]
 ## What a worker can be told to do; "" is waiting for orders.
 ## "heist": along on the next heist (HustlerSim.finish_heist), then back to waiting.
-const TASKS: Array[String] = ["", "steal", "strip", "print", "deal", "heist"]
+## "cook": cooks at the flat's free bench every few hours (Lab).
+const TASKS: Array[String] = ["", "steal", "strip", "print", "deal", "cook", "heist"]
 const FIRST_NAMES: Array[String] = [
 	"Dario", "Mick", "Tomas", "Leon", "Vince", "Andre", "Kasia", "Nina", "Rosa", "Petra", "Jules", "Marek",
 	"Ozzy", "Sam", "Lina", "Rafa", "Ivo", "Dee", "Kurt", "Mila",

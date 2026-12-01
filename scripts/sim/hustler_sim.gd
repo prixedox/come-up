@@ -1050,8 +1050,8 @@ func rent_flat() -> String:
 func plant() -> String:
 	if not state.has_flat:
 		return "Rent the flat first."
-	if state.plants.size() >= config.grow_slots:
-		return "The flat holds %d plants." % config.grow_slots
+	if state.plants.size() >= Lab.slots(self):
+		return "The flat holds %d plants." % Lab.slots(self)
 	if not _try_pay(config.seed_price):
 		return "Seeds are $%d." % config.seed_price
 	state.plants.append({planted = state.minute, dry_at = state.minute + config.water_minutes, quality = 1.0})
@@ -1069,12 +1069,13 @@ func water() -> String:
 
 ## Cuts every grown plant: Moss in hand, as many units as the plant's health allows.
 func harvest() -> String:
-	var ripe := state.plants.filter(func(p: Dictionary) -> bool: return state.minute - p.planted >= config.grow_minutes)
+	var ripe := state.plants.filter(func(p: Dictionary) -> bool: return state.minute - p.planted >= Lab.grow_minutes(self))
 	if ripe.is_empty():
 		return "Nothing's ready to cut."
 	for p in ripe:
 		state.plants.erase(p)
-		_add_stock("moss", maxi(1, roundi(Drugs.PRODUCTS.moss.units * p.quality)), p.quality)
+		var quality := Lab.plant_quality(self, p.quality)
+		_add_stock("moss", maxi(1, roundi(Drugs.PRODUCTS.moss.units * quality)), quality)
 	return ""
 
 
@@ -1088,16 +1089,18 @@ func start_cook(product: String, quality: float) -> String:
 	var spec: Dictionary = Drugs.PRODUCTS[product]
 	if state.cooks_done < spec.unlock_cooks:
 		return "%s takes practice: %d more cooks first." % [spec.name, spec.unlock_cooks - state.cooks_done]
+	if Lab.kit_blocker(self, product) != "":
+		return Lab.kit_blocker(self, product)
 	if product == "halo" and not Rep.allows(self, "halo"):
 		return Rep.needs_key(self, "halo")
 	if not state.has_flat:
 		return "Rent the flat first."
-	if not state.cook.is_empty():
+	if not state.cook.is_empty() and not Lab.bench_free(self):
 		return "The bench is busy."
 	var ingredients := roundi(spec.ingredients * Director.cost_mult(self, "ingredients"))
 	if not _try_pay(ingredients):
 		return "The ingredients cost $%d." % ingredients
-	state.cook = {product = product, ready_at = state.minute + spec.cook_minutes, quality = quality}
+	Lab.place_batch(self, {product = product, ready_at = state.minute + spec.cook_minutes, quality = quality})
 	return ""
 
 

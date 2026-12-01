@@ -6,6 +6,7 @@ extends RefCounted
 ##   grown: from plants (HustlerConfig.grow_*), else cooked from `ingredients` ($) in `cook_minutes`
 ##   units: what one plant or one cook yields at full quality
 ##   unlock_cooks: cooks of any product done before this one can be made
+##   needs: a Lab upgrade the flat must have to make it; press: made on the print minigame, not the needle
 
 const PRODUCTS := {
 	"moss": {name = "Moss", grown = true, units = 10, price = 35, heat = 1, unlock_cooks = 0},
@@ -16,6 +17,9 @@ const PRODUCTS := {
 	# The top shelf: dear to cook, slow, hot to sell, and only after a lot of practice.
 	"halo": {name = "Halo", grown = false, units = 15, price = 320, heat = 2, ingredients = 2200,
 		cook_minutes = 20 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 8},
+	# Pressed, not cooked: a big cheap batch off the pill press (Lab), played on the print minigame.
+	"tabs": {name = "Tabs", grown = false, units = 30, price = 90, heat = 1, ingredients = 700,
+		cook_minutes = 12 * HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE, unlock_cooks = 5, needs = "press", press = true},
 }
 ## What the corner shop sells to mix into a lot (one mix a lot). Per unit mixed it costs `cost` of the
 ## product's list price (dear product takes dear mixing); `stretch` multiplies the units (and the
