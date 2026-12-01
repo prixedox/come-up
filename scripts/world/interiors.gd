@@ -13,8 +13,12 @@ const HEIGHT := 3.0
 ## Where the door stands in a room: this far in from its +Z wall.
 const DOOR_IN := 1.2
 ## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour, keeper: the
-## seed of whoever works there (HustleDressing.PEOPLE's), when someone does}
+## seed of whoever works there (HustleDressing.PEOPLE's), when someone does, extras: an ExtraPlaces id
+## prefix: no Places field of its own, but one room like it under each extra place whose id starts with
+## it, named by that id, its door open only to its owner (open())}
 const ROOMS := {
+	# The motel room's copy, under each of Properties' safehouses.
+	"safehouse": {size = Vector2(7, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffe6c0"), extras = "safehouse_"},
 	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
 	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff"), keeper = 37},
@@ -27,8 +31,12 @@ const ROOMS := {
 const EJECT_S := 2.0
 
 var main: Main
-## place id -> the room's Node3D
+## room id (a place id, or an extra place's id) -> the room's Node3D
 var _rooms := {}
+## room id -> its mark on the street
+var _marks := {}
+## room id -> its ROOMS key
+var _kinds := {}
 var _materials := {}
 var _wanted_inside_s := 0.0
 
@@ -36,11 +44,26 @@ var _wanted_inside_s := 0.0
 func setup(game: Main) -> void:
 	main = game
 	name = "Interiors"
-	for id: String in ROOMS:
-		var room := _build(id, ROOMS[id])
-		add_child(room)
-		room.global_position = main.places.get(id) - Vector3(0, DEPTH, 0)
-		_rooms[id] = room
+	for kind: String in ROOMS:
+		var prefix: String = ROOMS[kind].get("extras", "")
+		if prefix == "":
+			_add_room(kind, kind, main.places.get(kind))
+			continue
+		var ids: Array = main.places.extra.keys()
+		ids.sort()
+		for id: String in ids:
+			if id.begins_with(prefix):
+				_add_room(id, kind, main.places.extra[id])
+
+
+func _add_room(id: String, kind: String, mark: Vector3) -> void:
+	var room := _build(kind, ROOMS[kind])
+	room.name = "Room_" + id
+	add_child(room)
+	room.global_position = mark - Vector3(0, DEPTH, 0)
+	_rooms[id] = room
+	_marks[id] = mark
+	_kinds[id] = kind
 
 
 ## The Node3D of room `id`, for a job to furnish.
@@ -48,20 +71,27 @@ func room(id: String) -> Node3D:
 	return _rooms[id]
 
 
+## Whether room `id`'s street door lets the player in: a safehouse only once it is the crew's.
+func open(id: String) -> bool:
+	if _kinds.get(id, "") == "safehouse":
+		return main.view.get("ext", {}).get("props", {}).get("owned", {}).has(Properties.id_of(id))
+	return true
+
+
 ## The place whose street door the player stands at, or "".
 func door_outside(at: Vector3) -> String:
-	for id: String in ROOMS:
-		var mark: Vector3 = main.places.get(id)
-		if at.y > mark.y - DEPTH / 2.0 and Main._flat(at, mark) <= Places.REACH:
+	for id: String in _rooms:
+		var mark: Vector3 = _marks[id]
+		if at.y > mark.y - DEPTH / 2.0 and Main._flat(at, mark) <= Places.REACH and open(id):
 			return id
 	return ""
 
 
 ## The room the player is in, or "".
 func room_at(at: Vector3) -> String:
-	for id: String in ROOMS:
-		var mark: Vector3 = main.places.get(id)
-		var half: Vector2 = ROOMS[id].size / 2.0
+	for id: String in _rooms:
+		var mark: Vector3 = _marks[id]
+		var half: Vector2 = ROOMS[_kinds[id]].size / 2.0
 		if at.y < mark.y - DEPTH / 2.0 and absf(at.x - mark.x) <= half.x and absf(at.z - mark.z) <= half.y:
 			return id
 	return ""
@@ -69,7 +99,7 @@ func room_at(at: Vector3) -> String:
 
 ## Where the door inside room `id` is.
 func door_inside(id: String) -> Vector3:
-	return _rooms[id].global_position + Vector3(0, 0.05, ROOMS[id].size.y / 2.0 - DOOR_IN)
+	return _rooms[id].global_position + Vector3(0, 0.05, ROOMS[_kinds[id]].size.y / 2.0 - DOOR_IN)
 
 
 ## E: in through the door the player stands at, or out of the room they're in. False when there's no
@@ -78,7 +108,7 @@ func use() -> bool:
 	var at := main.player.global_position
 	var inside := room_at(at)
 	if inside != "":
-		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main.player.teleport(_marks[inside] + Vector3(0, 0.1, 0))
 		return true
 	var door := door_outside(at)
 	if door == "":
@@ -101,7 +131,7 @@ func _physics_process(delta: float) -> void:
 	_wanted_inside_s += delta
 	if _wanted_inside_s >= EJECT_S:
 		_wanted_inside_s = 0.0
-		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main.player.teleport(_marks[inside] + Vector3(0, 0.1, 0))
 		main._say("Sirens at the door: you can't hide in here. Run.")
 
 
@@ -174,6 +204,14 @@ static func _furniture(id: String, size: Vector2) -> Array:
 			for i in 4:
 				out.append([Vector3(0.5, 0.45, 0.5), Vector3(-0.9 + i * 0.9, 0, back + 0.4), Color("3e6b2a")])
 			return out
+		"safehouse":
+			# The motel room's bed and cupboard, the stash crates in the corner, the weapon locker (SafehouseJob).
+			return [[Vector3(1.6, 0.55, 2.1), Vector3(0, 0, back + 1.2), Color("8a8478")],
+				[Vector3(0.5, 0.5, 0.5), Vector3(-1.2, 0, back + 0.4), Color("6e5038")],
+				[Vector3(0.9, 1.9, 0.5), Vector3(size.x / 2.0 - 0.6, 0, -0.6), Color("4a4e54")],
+				[Vector3(0.8, 0.6, 0.6), Vector3(left + 0.6, 0, 1.2), Color("7a5a34")],
+				[Vector3(0.6, 0.5, 0.6), Vector3(left + 0.6, 0.6, 1.2), Color("6a4a2a")],
+				[Vector3(1.2, 0.75, 0.8), Vector3(left + 1.0, 0, -0.4), Color("5a4a3a")]]
 		"motel":
 			return [[Vector3(1.6, 0.55, 2.1), Vector3(0, 0, back + 1.2), Color("c9c2b0")],
 				[Vector3(0.5, 0.5, 0.5), Vector3(-1.2, 0, back + 0.4), Color("6e5038")],

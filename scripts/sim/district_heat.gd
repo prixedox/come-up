@@ -85,6 +85,8 @@ static func decay(sim: HustlerSim) -> void:
 			percent = float(sim.config.heat_lie_low_percent)
 		elif not state.crime_in.has(id):
 			percent *= 1.5
+		# A night slept in a safehouse here (Properties).
+		percent *= Properties.lie_low_mult(sim, id)
 		state.heat_by[id] = maxi(0, heat - maxi(1, floori(heat * percent / 100.0)))
 	state.crime_in.clear()
 	state.heat = top(state.heat_by)

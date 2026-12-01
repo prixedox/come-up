@@ -32,6 +32,11 @@ func second(_spot_id := "") -> bool:
 	return false
 
 
+## H at spot `_spot_id`: true when the job used the key, false to leave it to Main's own H.
+func third(_spot_id := "") -> bool:
+	return false
+
+
 ## The HUD's key line at spot `_spot_id`.
 func prompt(_spot_id := "") -> String:
 	return ""

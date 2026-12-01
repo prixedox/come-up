@@ -26,8 +26,10 @@ func raiders() -> Array:
 	return main.enemies.group(GROUP) if main.enemies != null else []
 
 
-## Where the raid on `target` happens.
+## Where the raid on `target` happens: the flat, the garage or a safehouse's door (Properties).
 func spot(target: String) -> Vector3:
+	if Properties.is_target(target):
+		return main.places.extra_at(target)
 	return main.places.flat if target == "flat" else main.places.garage
 
 
@@ -56,7 +58,7 @@ func _arrive(raid: Dictionary) -> void:
 			at = at + Vector3((i - 1) * 2.5, 0.05, 3.0), weapon = &"pistol", tough = true, health = 100.0, group = GROUP})
 		if g != null:
 			main.enemies.engage(g)
-	main._emit({ev = "done", text = "%s are at your %s. Put them down." % [Empire.RIVALS[raid.rival].name.capitalize(), raid.target]})
+	main._emit({ev = "done", text = "%s are at your %s. Put them down." % [Empire.RIVALS[raid.rival].name.capitalize(), Properties.target_name(raid.target)]})
 
 
 func _clear() -> void:

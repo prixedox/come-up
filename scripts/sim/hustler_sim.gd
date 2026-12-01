@@ -393,9 +393,12 @@ func rent_motel() -> String:
 
 
 ## Sleeps through to the morning: time runs on (rent, the shark, the printer) while you sleep.
-func sleep() -> String:
-	if not state.has_motel_room:
+## `place` is "motel" (the rented room) or an owned safehouse's Properties id.
+func sleep(place := "motel") -> String:
+	if place == "motel" and not state.has_motel_room:
 		return "No room: rent one first."
+	if place != "motel" and not Properties.owns(self, place):
+		return "That's no bed of yours."
 	var hour := state.minute / 60 % 24
 	if hour < config.sleep_from_hour and hour >= config.sleep_until_hour:
 		return "Too early to sleep: come back after %02d:00." % config.sleep_from_hour

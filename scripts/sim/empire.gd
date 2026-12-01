@@ -234,8 +234,8 @@ static func _rival_turn(sim: HustlerSim, rival: String) -> void:
 
 
 ## A rival's hit, picked by RivalMoves.HIT_WEIGHTS: a corner dealer robbed, a worker beaten, a loot, or
-## a raid: men sent to the flat (else the garage) for RAID_MINUTES; met and put down there they take
-## nothing (raid_beaten), else, or with nowhere to raid, the loss lands at once.
+## a raid: men sent to a stocked safehouse (else the flat, else the garage) for RAID_MINUTES; met and put
+## down there they take nothing (raid_beaten), else, or with nowhere to raid, the loss lands at once.
 static func _hit(sim: HustlerSim, rival: String) -> void:
 	match RivalMoves.pick_hit(sim, rival):
 		"rob":
@@ -247,7 +247,8 @@ static func _hit(sim: HustlerSim, rival: String) -> void:
 		"loot":
 			_loot(sim, rival)
 			return
-	var target := "flat" if sim.state.has_flat else "garage" if sim.state.has_garage else ""
+	# A stocked safehouse first (Properties), else the flat, else the garage.
+	var target := Properties.raid_target(sim)
 	if target == "" or not sim.state.raid.is_empty():
 		_loot(sim, rival)
 		return

@@ -16,6 +16,12 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# SafehouseJob: the doors of Properties.LIST's safehouses (Properties.PLACE_PREFIX + id). It marks them
+	# itself, for sale or owned.
+	"safehouse_bedsit": {district = "old_town", kind = "door", label = "Bedsit", mark = false},
+	"safehouse_container_loft": {district = "docks", kind = "door", label = "Container loft", mark = false},
+	"safehouse_house": {district = "suburbs", kind = "door", label = "House", mark = false},
+	"safehouse_apartment": {district = "downtown", kind = "door", label = "Apartment", mark = false},
 }
 
 
