@@ -21,6 +21,7 @@ static func all() -> Array[SimModule]:
 			Properties.new(),
 			CaseFile.new(),
 			Rivals.new(),
+			Turf.new(),
 		])
 	return _all
 

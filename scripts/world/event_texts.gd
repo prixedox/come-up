@@ -42,6 +42,10 @@ const LIST := {
 	"boss_down": "{boss} is dead, and ${take} from his pockets is yours.",
 	"rival_broken": "It's over for {rival_name}: their corners empty, their men scatter. Someone will fill the gap by day {day}.",
 	"rival_rises": "A new outfit has moved into {district_name}: {rival_name}, run by {boss}. Word is {style_text}.",
+	"turf_contested": "{rival_name} are moving on your corner in {district_name}. Hold it: be at {dealer}'s corner by {by} (the red beacon).",
+	"turf_war": "War with {rival_name} for {district_name}: their men are coming out of {front}. Stand your ground till {by}.",
+	"turf_won": "{rival_name} are beaten back in {district_name}: {outcome}",
+	"turf_lost": "{rival_name} won in {district_name}: {outcome}",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {
@@ -51,6 +55,10 @@ const CUES := {
 	"boss_down": "sting_won",
 	"rival_broken": "sting_won",
 	"stash_hit": "sting_won",
+	"turf_contested": "sting_threat",
+	"turf_war": "sting_threat",
+	"turf_won": "sting_won",
+	"turf_lost": "sting_caught",
 }
 
 

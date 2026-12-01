@@ -21,15 +21,16 @@ const RIVAL_ANGRY := 40
 
 ## Card id -> {name, weight, min_day (first day it can come, 0-based), cooldown_days (days before it can
 ## come again), needs (a key Director.eligible checks: "layer_won", "has_flat", "dealer", "rival_angry",
-## "heat_low", "heat_high", "crew", "stolen_car", "biz_target" (Biz.torch_target), or anything Gigs'
-## needs take: a HustlerState bool, "story:<contact>", "business:<id>", a HustlerSim method), kind} and
-## per kind:
+## "heat_low", "heat_high", "crew", "stolen_car", "biz_target" (Biz.torch_target), "turf" (Turf.can_contest), or
+## anything Gigs' needs take: a HustlerState bool, "story:<contact>", "business:<id>", a HustlerSim method), kind}
+## and per kind:
 ## - "market": a product's price up or down for 3 days (state.market).
-## - "heat": police operation, `heat` added.
+## - "heat": police operation, `heat` added in the hottest district (Turf.hottest).
 ## - "quiet": nothing happens.
 ## - "event": emits {ev, card, name, days} and sets mods[flag] for `days` days: scope "price" multiplies
 ##   `products` sold in `district` by `mult` (Director.price_mult), scope "ingredients" multiplies
-##   cook ingredients (Director.cost_mult).
+##   cook ingredients (Director.cost_mult). Scope "turf" sets no mod: a rival moves on a corner
+##   (Turf.contest, which emits its own event).
 ## - "opportunity": `hours` to do it, `brief` (with {crew} filled in). Either `op` (+ `when`, `count`),
 ##   matched with Story.counts, paying `pay` (or `share` of the heist's take); `proof_ev` must be among
 ##   the op's events, `foil_ev` must not. Or `watch`: "no_crime" (no crime till due, then heat_off),
@@ -80,6 +81,8 @@ const CARDS := {
 	"getaway_call": {name = "Payphone ring", weight = 6, min_day = 2, cooldown_days = 3, needs = "layer_won", kind = "opportunity",
 		op = "gig_finish", when = {gig = "getaway"}, pay = 1000, hours = 12, proof_ev = "gig_done",
 		brief = "The payphone's ringing off the hook: a crew needs a driver today. Answer it (F at the payphone) and get them clear."},
+	"corner_contested": {name = "Corner contested", weight = 8, min_day = 1, cooldown_days = 2, needs = "turf", kind = "event",
+		ev = "turf_contested", flag = "corner_contested", scope = "turf", mult = 1.0, days = 1},
 }
 
 
@@ -316,11 +319,15 @@ static func _play(sim: HustlerSim, d: Dictionary, id: String) -> void:
 			sim.state.market[product] = {mult = 1.5 if up else 0.6, until = day + 3}
 			sim.events.append({ev = "market", product = product, up = up})
 		"heat":
-			sim._add_heat(int(card.get("heat", 8)))
-			sim.events.append({ev = "police_operation"})
+			var hottest := Turf.hottest(sim)
+			sim._add_heat(int(card.get("heat", 8)), hottest)
+			sim.events.append({ev = "police_operation", district = hottest})
 		"damage":
 			Biz.torch(sim)
 		"event":
+			if card.get("scope", "") == "turf":
+				Turf.contest(sim)
+				return
 			d.mods[card.flag] = {mult = float(card.mult), until = day + int(card.days) - 1, scope = str(card.get("scope", "price")),
 				products = (card.get("products", []) as Array).duplicate(), district = str(card.get("district", ""))}
 			sim.events.append({ev = card.ev, card = id, name = card.name, days = int(card.days), mult = float(card.mult)})
@@ -393,6 +400,8 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 			return not sim.state.stolen_cars.is_empty()
 		"biz_target":
 			return Biz.torch_target(sim)
+		"turf":
+			return Turf.can_contest(sim)
 	return Gigs._needs_met(sim, needs)
 
 
