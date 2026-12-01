@@ -966,7 +966,7 @@ func heist_blocker(id: String) -> String:
 	if h.needs_gun and not state.weapons.any(func(w: String) -> bool: return WeaponSpecs.get_spec(StringName(w)).kind == &"hitscan"):
 		return "You need a gun for this. The dealer has them."
 	for prep: String in h.preps:
-		if not prep in plan.preps:
+		if not prep in plan.preps and not Garage.covers(self, prep):
 			return "Prep first: %s." % Heists.PREPS[prep].name
 	return HeistPlans.blocker(self, id)
 
@@ -984,7 +984,7 @@ func heist_crew() -> Array[Dictionary]:
 func next_prep(id: String) -> String:
 	var done: Array = state.heists.get(id, {preps = []}).preps
 	for prep: String in Heists.LIST[id].preps:
-		if not prep in done:
+		if not prep in done and not Garage.covers(self, prep):
 			return prep
 	return HeistPlans.next_extra(self, id)
 

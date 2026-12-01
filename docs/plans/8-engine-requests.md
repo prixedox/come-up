@@ -20,6 +20,8 @@ requests, don't edit `addons/engine/` here. Pull with
 | Strip a car part by part (doors, wheels, bonnet off) | 2 | `CarParts` remove-by-name with a visual |
 | Finger bones for MakeHuman people | when holding things | `make_person.py` exports MPFB finger bones |
 | Modern car silhouettes (SUV, hatch) beyond the 1980s box | 7 | new shape parameters |
+| Car tuning for kept cars (engine, grip, armour) | 18 | `Car.tuning` {engine, grip, damage} multipliers read by `CarDrive` and `CarDamage`. For now `CarMods` writes the per-car `spec.engine_force`, the wheels' `wheel_friction_slip`, and swaps `Car.damage` for a subclass that scales hits |
+| Car damage multiplier | 18 | a `CarDamage.scale` (or `Car.damage_mult`) property, so armour needs no `CarDamage` subclass |
 
 ## Not needed (for now)
 - Weapons, view model, dodge/patch poses: Come Up is not a shooter (DESIGN.md scope cuts).
