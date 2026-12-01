@@ -464,15 +464,13 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## a registered world job's "job:<index>:<id>" (see register_job), "van", "jewels", "warehouse", "club", "bank", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## a registered world job's "job:<index>:<id>" (see register_job), "van", "jewels", "warehouse", "club", "bank", "crew_body", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
 	var job_spot := _job_spot(at)
 	if job_spot != "":
 		return job_spot
-	if crew_bodies.index_at(at) >= 0:
-		return "crew_body"
 	if van_job != null and van_job.at_back_doors():
 		return "van"
 	if jewel_job.at_window():
@@ -483,6 +481,9 @@ func _spot() -> String:
 		return "club"
 	if bank_job.at_bank():
 		return "bank"
+	# Below the heist marks: a worker standing near one must not hide F there or HeistPlanner's G.
+	if crew_bodies.index_at(at) >= 0:
+		return "crew_body"
 	var boss := boss_desk.spot()
 	if boss != "":
 		return boss
