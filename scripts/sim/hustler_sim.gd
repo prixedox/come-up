@@ -1169,6 +1169,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 	var held := 0.7 if Empire.holds(self, person.corner) else 1.0
 	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot)), person.corner)
 	Empire.gain(self, person.corner, Empire.PER_UNIT)
+	person.progress += Customers.dealer_bonus(self, person)
 
 
 ## Sells `units` of `product` to a townsperson. Past undercover_heat a buyer may be a cop: then the
