@@ -6,6 +6,7 @@ extends RefCounted
 ## sold count). Done, it pays `pay` and the next one comes up. A mission with `heist` unlocks that heist:
 ## until the chain reaches it, the heist is shut (HustlerSim.heist_blocker).
 ##   met: "has_flat", "armed" or "docks" (Kovac's warehouse job done) (HustlerSim.story_met)
+##   or "rank:N" (the crew has reached street rep rank N, Rep)
 
 ## Kovac's mission index of the warehouse job: once past it, Dorn calls.
 const KOVAC_SHIPMENT := 2

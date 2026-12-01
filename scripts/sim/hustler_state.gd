@@ -24,6 +24,8 @@ var businesses: Array[String] = []
 var contract := {}
 ## The day the export order was last filled (one a day), or -1.
 var export_done_day := -1
+## Street rep (Rep): ranks and what they unlock. Saves from before it start at 0.
+var rep := 0
 ## The drug racket: the rented flat, its plants ({planted: minute, dry_at: minute, quality}), the
 ## cook on the bench ({product, ready_at, quality}, or empty), product in hand by Drugs id
 ## ({units, quality}), and cooks done (Neon unlocks after a few).
@@ -134,7 +136,7 @@ func to_dict() -> Dictionary:
 		story = story.duplicate(true), territory = territory.duplicate(true), rivals = rivals.duplicate(true),
 		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
-		contract = contract.duplicate(), export_done_day = export_done_day,
+		contract = contract.duplicate(), export_done_day = export_done_day, rep = rep,
 	}
 
 
@@ -297,6 +299,10 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field export_done_day is %s, expected a day number" % str(d.get("export_done_day")))
 		return null
 	s.export_done_day = int(d.export_done_day)
+	if not (d.get("rep", 0) is float or d.get("rep", 0) is int):
+		push_error("HustlerState: save field rep is %s, expected a number" % str(d.get("rep")))
+		return null
+	s.rep = maxi(0, int(d.get("rep", 0)))
 	var hit: Variant = d.get("contract")
 	if not (hit is Dictionary and (hit.is_empty() or (_numbers(hit, ["due", "pay", "seed"]) and hit.get("district") in Districts.LIST))):
 		push_error("HustlerState: save field contract is %s, expected {} or {district, due, pay, seed}" % str(hit))

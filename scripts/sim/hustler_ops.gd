@@ -36,11 +36,13 @@ static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 	var name: Variant = op.get("op")
 	if not (name is String and OPS.has(name)):
 		return "unknown request %s, expected one of %s" % [str(name), OPS]
+	var rep := Rep.before(sim)
 	var err := _apply(sim, name, op, car)
 	if err == "":
 		sim.job_event(name)
 		sim.story_event(op)
 		Empire.on_op(sim, op)
+		Rep.on_op(sim, op, rep)
 	return err
 
 

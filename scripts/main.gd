@@ -697,8 +697,8 @@ func second_action() -> void:
 		_shown_weapon = (_shown_weapon + 1) % goods.size()
 		var id: String = goods[_shown_weapon]
 		var owned: bool = id in view.get("weapons", [])
-		_say("Dealer: %s, %s. F: buy. G: next." % [CityWeapons.name_of(StringName(id)),
-			"a box of rounds $%d" % config.ammo_price if owned else "$%d" % config.weapon_prices[id]])
+		_say("Dealer: %s, %s.%s F: buy. G: next." % [CityWeapons.name_of(StringName(id)),
+			"a box of rounds $%d" % config.ammo_price if owned else "$%d" % config.weapon_prices[id], Rep.dealer_note(id, view)])
 	elif _flat(at, places.fixer) <= Places.REACH:
 		Net.request_op({op = "buy_tool" if view.tool_for_sale or not view.get("layer_won", false) else "buy_crew_slot"})
 	elif _flat(at, places.shark) <= Places.REACH:
@@ -1273,6 +1273,8 @@ func _show_sim_events() -> void:
 				_emit({ev = "layer_won", day = e.day, earned = e.earned})
 			"story_end":
 				_emit({ev = "story_end", day = e.day, earned = e.earned})
+			"rank_up":
+				_emit({ev = "done", cue = "sting_won", text = Rep.rank_up_text(e)})
 			"seen":
 				_emit({ev = "done", text = "Someone saw that. Heat +%d." % e.heat})
 			"investigation":
@@ -1649,6 +1651,7 @@ func _sim_view() -> Dictionary:
 		due = sim.installment_due(),
 		due_day = week_end + 1, has_printer = s.has_printer, has_motel_room = s.has_motel_room,
 		has_hacking_tool = s.has_hacking_tool, tool_for_sale = sim.hacking_tool_for_sale(), layer_won = s.layer_won,
+		rep = s.rep, rank = Rep.rank(sim), rank_title = Rep.title(sim), next_at = Rep.next_at(sim),
 		heat = s.heat, investigation = s.investigation, sealed_until = s.garage_sealed_until, bribe_price = sim.bribe_price(),
 		printing_until = s.batch.ready_at_minute if not s.batch.is_empty() else -1,
 		fake_cash = s.fake_cash.reduce(func(sum: int, lot: Dictionary) -> int: return sum + lot.face_value, 0),
@@ -2071,6 +2074,7 @@ func _hud_sections() -> Dictionary:
 			action = [], message = ""}
 	var minute: int = view.minute
 	var status: Array[String] = [
+		Rep.hud_line(view),
 		"Lockpick %d%s" % [view.lockpick, "  (%d more thefts to level up)" % view.thefts_to_next if view.thefts_to_next > 0 else ""],
 		"Parts $%d   Stolen cars waiting %d" % [view.parts, view.stolen],
 		"Garage %s   Motel room %s" % ["yes" if view.has_garage else "no", "yes" if view.has_motel_room else "no"],
