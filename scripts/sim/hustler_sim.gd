@@ -19,7 +19,7 @@ var state: HustlerState
 ## car in), {ev: "wage_unpaid", crew}, {ev: "laundered", amount, fee}, {ev: "crew_arrested", crew, bail},
 ## {ev: "crew_talked", crew}, {ev: "crew_skimmed", crew, what, amount}, {ev: "crew_raise", crew, amount},
 ## {ev: "crew_quit", crew}, {ev: "hospital", bill}, {ev: "cooked", product, units, quality},
-## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "heist_done", heist, take}, {ev: "dealer_robbed", crew, product, units}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
+## {ev: "undercover", units, fine} (a buyer was a cop), {ev: "heist_done", heist, take}, {ev: "dealer_robbed", crew, name, product, units, cash, rival, district}, {ev: "investigation", step}, {ev: "raid", car_ids, parts, until}, {ev: "chase"} (the thief
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
@@ -811,6 +811,8 @@ func _work(person: Dictionary) -> void:
 		if state.minute >= person.jailed_until:
 			_talk(person)
 		return
+	if RivalMoves.benched(self, person):
+		return
 	match person.task:
 		"steal":
 			person.progress += pace(person.steal) / config.player_steal_minutes
@@ -1135,11 +1137,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 	# On a rival's held ground their boys rob a corner twice as often.
 	var robbed := config.robbed_percent * (2 if Empire.rival_holds(self, person.corner) else 1)
 	if _roll(1, 100) <= robbed:
-		var units := mini(config.robbed_units, lot.units)
-		lot.units -= units
-		if lot.units == 0:
-			state.stock.erase(product)
-		events.append({ev = "dealer_robbed", crew = person.id, product = product, units = units})
+		RivalMoves.rob(self, person, product)
 		return
 	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		person.jailed_until = state.minute + config.bail_hours * 60

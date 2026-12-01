@@ -11,6 +11,7 @@ static func all() -> Array[SimModule]:
 	if _all.is_empty():
 		_all.assign([
 			Gigs.new(),
+			RivalMoves.new(),
 		])
 	return _all
 

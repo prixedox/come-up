@@ -5,7 +5,9 @@ extends RefCounted
 ## {id: int, name: String, seed: int (their look), steal, strip, print, drive, deal: float 0..1,
 ##  loyalty, greed, nerve: float 0..1, record: int, wage: int ($ a day), task: one of TASKS,
 ##  progress: float 0..1, how far the current piece of work has got, jailed_until: int (in-game minute
-##  their bail runs out and they talk, -1 when free), days: int (days worked), raise_asked: bool}
+##  their bail runs out and they talk, -1 when free), days: int (days worked), raise_asked: bool,
+##  benched_until: int (in-game minute they're fit again after a rival's beating, -1 when fit; saves
+##  from before it load as -1)}
 
 const SKILLS: Array[String] = ["steal", "strip", "print", "drive", "deal"]
 const TRAITS: Array[String] = ["loyalty", "greed", "nerve"]
@@ -28,7 +30,7 @@ const HIGH := 0.9
 static func generate(id: int, seed: int, wage: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var person := {id = id, seed = seed, wage = wage, task = "", corner = "old_town", progress = 0.0, jailed_until = -1, days = 0,
+	var person := {id = id, seed = seed, wage = wage, task = "", corner = "old_town", progress = 0.0, jailed_until = -1, benched_until = -1, days = 0,
 		raise_asked = false, record = rng.randi_range(0, 3),
 		name = "%s \"%s\"" % [FIRST_NAMES[rng.randi() % FIRST_NAMES.size()], NICKNAMES[rng.randi() % NICKNAMES.size()]]}
 	for key in SKILLS + TRAITS:
@@ -47,7 +49,8 @@ static func from_save(d: Variant) -> Dictionary:
 			return {}
 	var person := {id = int(d.id), seed = int(d.seed), wage = int(d.wage), record = int(d.record), name = String(d.name),
 		task = String(d.task), corner = String(d.corner), progress = clampf(float(d.progress), 0.0, 1.0), jailed_until = int(d.jailed_until),
-		days = int(d.days), raise_asked = d.raise_asked}
+		days = int(d.days), raise_asked = d.raise_asked,
+		benched_until = int(d.benched_until) if (d.get("benched_until") is float or d.get("benched_until") is int) else -1}
 	for key in SKILLS + TRAITS:
 		if d[key] < 0.0 or d[key] > 1.0:
 			return {}

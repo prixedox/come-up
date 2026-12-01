@@ -1323,11 +1323,9 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", text = "The payphone rang and rang: the mark's gone, and the job with him."})
 			"business_takings":
 				_emit({ev = "done", text = "Your businesses took $%d clean today." % e.amount})
-			"dealer_robbed":
-				_emit({ev = "done", cue = CrimeSounds.THREAT, text = "%s got jumped on the corner: %d %s gone." % [sim.crew_member(e.crew).get("name", "Your dealer"), e.units, Drugs.name_of(e.product)]})
-			"protection", "district_taken", "market", "police_operation":
+			"protection", "district_taken", "market", "police_operation", "truce_offer", "truce_accepted", "truce_lapsed":
 				_emit({ev = "done", text = boss_desk.news(e)})
-			"shaken_down", "betrayed", "rival_hit":
+			"shaken_down", "betrayed", "rival_hit", "dealer_robbed", "worker_beaten", "rival_push":
 				_emit({ev = "done", cue = CrimeSounds.THREAT, text = boss_desk.news(e)})
 			"raid_coming":
 				_emit({ev = "done", cue = CrimeSounds.THREAT, text = "Word is %s are sending men to your %s. Be there before %s, or they take what they find." % [
@@ -1668,7 +1666,7 @@ func _sim_view() -> Dictionary:
 		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
 		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until,
 		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
-			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage}),
+			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage, benched = RivalMoves.benched(sim, p)}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
 		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(), contract = s.contract.duplicate(), export = String(sim.export_kind()) if sim.story_met("dorn") else "",
 		sky = {overcast = weather.overcast, rain = weather.rain, kind = weather.kind},
@@ -2122,7 +2120,7 @@ func _hud_sections() -> Dictionary:
 		status.append("Clean money $%d   Washing $%d (F at the car wash: +$%d)" % [view.clean, view.laundering, LAUNDER_STEP])
 	if not view.get("crew", []).is_empty():
 		status.append("Crew: %s" % ", ".join(view.crew.map(func(p: Dictionary) -> String:
-			return "%s, %s" % [p.name, "IN A CELL (C: bail)" if p.jailed else "%s (%d%%)%s" % [TASK_NAMES[p.task] + (" in %s" % Districts.name_of(p.corner) if p.task == "deal" else ""),
+			return "%s, %s" % [p.name, "IN A CELL (C: bail)" if p.jailed else "laid up after a beating" if p.get("benched", false) else "%s (%d%%)%s" % [TASK_NAMES[p.task] + (" in %s" % Districts.name_of(p.corner) if p.task == "deal" else ""),
 				roundi(p.progress * 100), "  wants a raise (C)" if p.raise_asked else ""]])))
 	if _working_car != "" and view.get("working", {}).has(_working_car):
 		var work: Dictionary = view.working[_working_car]
