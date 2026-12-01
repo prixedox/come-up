@@ -1174,7 +1174,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		state.stock.erase(product)
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
 	var held := 0.7 if Empire.holds(self, person.corner) else 1.0
-	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot)), person.corner)
+	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot) * Biz.dealer_heat(self)), person.corner)
 	Empire.gain(self, person.corner, Empire.PER_UNIT)
 
 
@@ -1318,8 +1318,8 @@ func buy_business(id: String) -> String:
 func wash_capacity() -> int:
 	var total := config.front_capacity if state.has_front else 0
 	for id: String in state.businesses:
-		total += Businesses.LIST[id].capacity
-	return total
+		total += roundi(Businesses.LIST[id].capacity * Biz.mult(self, id))
+	return total + Biz.hand_capacity(self)
 
 
 ## Hands `amount` of dirty cash to the front to wash at midnight.
@@ -1351,7 +1351,7 @@ func buy_crew_slot() -> String:
 func _launder() -> void:
 	var takings := 0
 	for id: String in state.businesses:
-		takings += Businesses.LIST[id].income
+		takings += roundi(Businesses.LIST[id].income * Biz.mult(self, id, "income"))
 	if takings > 0:
 		state.clean_cash += takings
 		events.append({ev = "business_takings", amount = takings})

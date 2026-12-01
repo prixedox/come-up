@@ -21,8 +21,9 @@ const RIVAL_ANGRY := 40
 
 ## Card id -> {name, weight, min_day (first day it can come, 0-based), cooldown_days (days before it can
 ## come again), needs (a key Director.eligible checks: "layer_won", "has_flat", "dealer", "rival_angry",
-## "heat_low", "heat_high", "crew", "stolen_car", or anything Gigs' needs take: a HustlerState bool,
-## "story:<contact>", "business:<id>", a HustlerSim method), kind} and per kind:
+## "heat_low", "heat_high", "crew", "stolen_car", "biz_target" (Biz.torch_target), or anything Gigs'
+## needs take: a HustlerState bool, "story:<contact>", "business:<id>", a HustlerSim method), kind} and
+## per kind:
 ## - "market": a product's price up or down for 3 days (state.market).
 ## - "heat": police operation, `heat` added.
 ## - "quiet": nothing happens.
@@ -34,6 +35,7 @@ const RIVAL_ANGRY := 40
 ##   the op's events, `foil_ev` must not. Or `watch`: "no_crime" (no crime till due, then heat_off),
 ##   "pay" (op director_pay of `price` before due, else the card's worker loses `loyalty`), "car"
 ##   (the flagged stolen car gone before due, else it loses `loss` of its value).
+## - "damage": an angry rival torches one of the businesses (Biz.torch).
 ## Later tasks append cards here.
 const CARDS := {
 	"market_shift": {name = "Market shift", weight = 20, min_day = 0, cooldown_days = 0, needs = "layer_won", kind = "market"},
@@ -73,6 +75,7 @@ const CARDS := {
 	"flagged_car": {name = "Stolen car flagged", weight = 5, min_day = 1, cooldown_days = 3, needs = "stolen_car",
 		kind = "opportunity", watch = "car", loss = 0.2, hours = 24,
 		brief = "One of your stolen cars is on a police list: sell it, chop it, ship it or strip it, or it loses a fifth of its value."},
+	"business_torched": {name = "Business torched", weight = 5, min_day = 1, cooldown_days = 4, needs = "biz_target", kind = "damage"},
 }
 
 
@@ -265,13 +268,14 @@ static func eligible(sim: HustlerSim, id: String) -> bool:
 	return _needs_met(sim, str(card.get("needs", "")))
 
 
-## What `product` sells for in `district` against its usual price, by the director's live events.
+## What `product` sells for in `district` against its usual price, by the director's live events and the
+## businesses' pull (Biz.demand_mult: the nightclub's neon).
 static func price_mult(sim: HustlerSim, product: String, district: String) -> float:
 	var mult := 1.0
 	for m: Dictionary in _active_mods(sim, "price"):
 		if (m.products.is_empty() or product in m.products) and (m.district == "" or m.district == district):
 			mult *= m.mult
-	return mult
+	return mult * Biz.demand_mult(sim, product, district)
 
 
 ## What `scope` costs ("ingredients": a cook's) against its usual price, by the director's live events.
@@ -310,6 +314,8 @@ static func _play(sim: HustlerSim, d: Dictionary, id: String) -> void:
 		"heat":
 			sim._add_heat(int(card.get("heat", 8)))
 			sim.events.append({ev = "police_operation"})
+		"damage":
+			Biz.torch(sim)
 		"event":
 			d.mods[card.flag] = {mult = float(card.mult), until = day + int(card.days) - 1, scope = str(card.get("scope", "price")),
 				products = (card.get("products", []) as Array).duplicate(), district = str(card.get("district", ""))}
@@ -381,6 +387,8 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 			return sim.state.crew.any(func(p: Dictionary) -> bool: return p.jailed_until < 0)
 		"stolen_car":
 			return not sim.state.stolen_cars.is_empty()
+		"biz_target":
+			return Biz.torch_target(sim)
 	return Gigs._needs_met(sim, needs)
 
 
