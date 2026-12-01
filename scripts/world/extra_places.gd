@@ -16,6 +16,20 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# ConsJob: cash machines for skimmers (Cons.ATMS, same ids and districts) and newsstands that take a fake note.
+	"atm_0": {district = "old_town", kind = "kerb", label = "ATM", mark = false},
+	"atm_1": {district = "old_town", kind = "kerb", label = "ATM", mark = false},
+	"atm_2": {district = "old_town", kind = "kerb", label = "ATM", mark = false},
+	"atm_3": {district = "downtown", kind = "kerb", label = "ATM", mark = false},
+	"atm_4": {district = "downtown", kind = "kerb", label = "ATM", mark = false},
+	"atm_5": {district = "downtown", kind = "kerb", label = "ATM", mark = false},
+	"atm_6": {district = "docks", kind = "kerb", label = "ATM", mark = false},
+	"atm_7": {district = "docks", kind = "kerb", label = "ATM", mark = false},
+	"atm_8": {district = "suburbs", kind = "kerb", label = "ATM", mark = false},
+	"atm_9": {district = "suburbs", kind = "kerb", label = "ATM", mark = false},
+	"kiosk_downtown": {district = "downtown", kind = "shopfront", label = "NEWSSTAND", mark = true},
+	"kiosk_docks": {district = "docks", kind = "shopfront", label = "NEWSSTAND", mark = true},
+	"kiosk_suburbs": {district = "suburbs", kind = "shopfront", label = "NEWSSTAND", mark = true},
 }
 
 
