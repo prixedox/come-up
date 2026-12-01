@@ -73,8 +73,7 @@ func read(d: Dictionary) -> bool:
 			if int(lot.units) == 0:
 				continue
 			place.stash[product] = {units = int(lot.units), quality = clampf(float(lot.quality), 0.0, 1.0)}
-			if lot.get("mix", "") in Drugs.MIXES:
-				place.stash[product].mix = String(lot.mix)
+			Drugs.read_lot(lot, place.stash[product], product)
 		if p.get("locker", []) is Array:
 			for w: Variant in p.get("locker", []):
 				if w is String:
@@ -393,12 +392,11 @@ static func _merge(to: Dictionary, product: String, units: int, from: Dictionary
 		return
 	if not to.has(product):
 		to[product] = {units = units, quality = float(from.quality)}
-		if from.has("mix"):
-			to[product].mix = from.mix
+		Drugs.read_lot(from, to[product], product)
 		return
 	var lot: Dictionary = to[product]
-	if lot.get("mix", "") != from.get("mix", ""):
-		lot.erase("mix")
+	if Drugs.mixes_of(lot) != Drugs.mixes_of(from):
+		Drugs.clear_mix(lot)
 	lot.quality = (float(lot.quality) * int(lot.units) + float(from.quality) * units) / (int(lot.units) + units)
 	lot.units = int(lot.units) + units
 

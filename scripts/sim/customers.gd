@@ -248,7 +248,7 @@ func _deal(sim: HustlerSim, b: Dictionary, c: Dictionary, product: String, units
 	var mult := PAY_BASE + PAY_TRUST * c.trust if product == c.fav else 1.0
 	if not order.is_empty():
 		mult *= ORDER_MULT
-	var pay := roundi(Drugs.unit_price(product, quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product)
+	var pay := roundi(Drugs.unit_price(product, quality) * Drugs.mix_price(lot, product) * Recipes.customer_mult(c, product, lot) * units * Districts.price_mult(district, product)
 		* Empire.market_mult(sim, product) * Empire.street_mult(sim, district) * Director.price_mult(sim, product, district) * mult)
 	var heat_mix := Drugs.mix_heat(lot)
 	lot.units -= units
