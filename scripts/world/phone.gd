@@ -149,7 +149,7 @@ func setup(game: Main) -> void:
 	add_app("messages", "Messages", _messages)
 	add_app("jobs", "Jobs", _jobs)
 	add_app("crew", "Crew", _crew)
-	add_app("bank", "Bank", _bank)
+	add_app("bank", "Bank", func(view: Dictionary) -> Array: return _bank(view) + Ledger.bank_rows(view))
 	add_app("city", "City", _city)
 
 

@@ -26,7 +26,21 @@ static func intro(lines: Array[String]) -> String:
 	return "\n".join(["COME UP", "", "\n\n".join(lines)])
 
 
+## The morning report's card: last night's books (Ledger.report_lines) under a heading.
+static func day_report(report: Dictionary) -> String:
+	var lines: Array[String] = ["MORNING REPORT: DAY %d's BOOKS" % int(report.get("day", 0)), ""]
+	lines.append_array(Ledger.report_lines(report))
+	lines.append("")
+	lines.append("(Kept in the phone's Bank app.)")
+	return "\n".join(lines)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# The pad's B or A closes it too.
+	if event is InputEventJoypadButton and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept")):
+		get_viewport().set_input_as_handled()
+		queue_free()
+		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
