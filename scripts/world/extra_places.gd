@@ -39,6 +39,13 @@ const LIST := {
 	# StashJob: each rival's stash house, a yard in their home district (Empire.RIVALS home).
 	"stash_varga": {district = "docks", kind = "yard", label = "Stash house", mark = true},
 	"stash_kings": {district = "downtown", kind = "yard", label = "Stash house", mark = true},
+	# SnitchJob: the shark's cop parks here and takes a fall guy; the rat meets the task force at their
+	# district's meet spot, beside an unmarked car (no marks: nobody advertises those).
+	"cop_meet": {district = "old_town", kind = "kerb", label = "Shark's cop", mark = true},
+	"meet_old_town": {district = "old_town", kind = "kerb", label = "Meet", mark = false},
+	"meet_downtown": {district = "downtown", kind = "kerb", label = "Meet", mark = false},
+	"meet_docks": {district = "docks", kind = "kerb", label = "Meet", mark = false},
+	"meet_suburbs": {district = "suburbs", kind = "kerb", label = "Meet", mark = false},
 }
 
 

@@ -320,6 +320,7 @@ func _ready() -> void:
 	register_job(FareJob.new())
 	register_job(TurfJob.new())
 	register_job(ArmsJob.new())
+	register_job(SnitchJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)

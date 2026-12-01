@@ -23,6 +23,7 @@ static func all() -> Array[SimModule]:
 			Rivals.new(),
 			Turf.new(),
 			Arms.new(),
+			Informant.new(),
 		])
 	return _all
 

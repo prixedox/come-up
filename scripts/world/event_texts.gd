@@ -50,6 +50,14 @@ const LIST := {
 	"arms_sold": "The buyer in {district_name} took the {what}: ${pay}.{rival_text}",
 	"arms_expired": "Too late: the buyer in {district_name} stopped waiting. Nobody else wants a hot {what}: it's a loss.",
 	"arms_lost": "The buyer in {district_name} is dead, and the deal with him. The {what} is a loss.",
+	"snitch_start": "Shark: my cop says someone close to you is talking to the task force. Three names keep coming up: {names}. They're out after dark, 20:00 to 23:00: tail one and see where they go (Tab: Jobs).",
+	"snitch_clue": "Shark: the street says the rat {a}, and that the rat {b}. One of those is wrong.",
+	"snitch_tail_rat": "{name} got into an unmarked car with a man in a cheap suit. That's your rat. F on them: silence, pay or frame (G).",
+	"snitch_tail_clear": "{name} went about their night and met nobody. Not the rat.",
+	"snitch_relapse": "Shark: {name} is talking again. Your money bought you a week.",
+	"snitch_quiet": "Shark: the task force has gone quiet. Whoever was talking has nothing new to tell them, for now.",
+	"snitch_gone": "{name} is gone from the crew, and whatever they told the task force went with them.",
+	"scapegoat_taken": "Shark: {name} takes the fall. Heat -{heat} everywhere, and the crew won't forget whose name you gave.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {
