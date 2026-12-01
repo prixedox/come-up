@@ -7,7 +7,7 @@ extends RefCounted
 ## Messages kept in the save and the view.
 const CAP := 60
 ## Who a message can be from; anything else is word on the street.
-const SENDERS: Array[String] = ["Fixer", "Shark", "Ruth", "Kovac", "Dorn", "Street"]
+const SENDERS: Array[String] = ["Fixer", "Shark", "Ruth", "Kovac", "Dorn", "Tip", "Street"]
 ## Events whose sender the event itself names, by event name.
 const EVENT_SENDERS := {
 	"job_paid": "Fixer", "job_failed": "Fixer", "candidates": "Fixer", "investigation": "Fixer",

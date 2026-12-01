@@ -21,6 +21,11 @@ static func open(parent: Node, text: String) -> SummaryPanel:
 	return panel
 
 
+## The opening card of a new game (Hints.intro): a heading over `lines` (the debt, the week, the fixer).
+static func intro(lines: Array[String]) -> String:
+	return "\n".join(["COME UP", "", "\n\n".join(lines)])
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
