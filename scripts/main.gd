@@ -1090,6 +1090,8 @@ func witnessed(car: Car) -> bool:
 
 ## Host: a player (peer 1 is the host) asks for a change.
 func host_op(op: Dictionary, peer: int) -> void:
+	if jobs.any(func(job: WorldJob) -> bool: return job.host_op(op, peer)):
+		return
 	if op.get("op") == "shot":
 		_relay_shot(op, peer)
 		return
