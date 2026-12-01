@@ -306,6 +306,7 @@ func _ready() -> void:
 	register_job(DirectorJob.new())
 	register_job(HeistRoles.new())
 	register_job(CustomerJob.new())
+	register_job(BizJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)

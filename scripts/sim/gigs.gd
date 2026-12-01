@@ -8,11 +8,17 @@ extends SimModule
 ## Gig id -> {name, pay_min, pay_max, pay_clean: bool (pays clean cash, not dirty), heat (added
 ## when finished), cooldown_minutes (from finishing to the next start), rep (street rep it is
 ## worth, carried on gig_done), racket (the earnings it counts to: one of SAVED_RACKETS), needs
-## (optional: a HustlerState bool field such as "has_flat", "business:<id>", "story:<contact>"
-## or a HustlerSim method name returning bool), needs_text (optional refusal), minutes (optional:
-## how long it may run before it fails as late, default DEFAULT_MINUTES)}. Later systems add their
-## gigs here.
-const LIST := {}
+## (optional: a HustlerState bool field such as "has_flat", "business:<id>", "biz:<id>" (owned and
+## not torched, Biz.working), "story:<contact>" or a HustlerSim method name returning bool), needs_text
+## (optional refusal), minutes (optional: how long it may run before it fails as late, default
+## DEFAULT_MINUTES), bonus_clean (optional: clean cash paid on top, whatever the pay)}. Later systems
+## add their gigs here.
+const LIST := {
+	# BizJob: the pizzeria's special orders, a box to a drop within 8 minutes of play.
+	"pizza_drop": {name = "Pizza drop", pay_min = 250, pay_max = 600, pay_clean = false, bonus_clean = 120, heat = 2,
+		cooldown_minutes = 120, rep = 5, racket = "jobs", needs = "biz:pizzeria", minutes = 480,
+		needs_text = "Only the pizzeria's own drivers take its special orders, and it has to be open."},
+}
 ## How long an active gig may run when its entry doesn't say: a gig left behind (a player gone, a
 ## save loaded mid-run) fails late instead of blocking every other gig.
 const DEFAULT_MINUTES := 240
@@ -145,13 +151,15 @@ func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float) -> String
 		sim.state.earned[racket] = sim.state.earned.get(racket, 0) + pay
 	else:
 		sim._earn(racket, pay)
+	var bonus := int(entry.get("bonus_clean", 0))
+	sim.state.clean_cash += bonus
 	if int(entry.get("heat", 0)) > 0:
 		sim._add_heat(int(entry.heat))
 	g.active = {}
 	g.cooldown_until[id] = sim.state.minute + int(entry.get("cooldown_minutes", 0))
 	g.done[id] = int(g.done.get(id, 0)) + 1
 	sim.events.append({ev = "gig_done", gig = id, name = entry.name, pay = pay, clean_cash = entry.get("pay_clean", false),
-		rep = int(entry.get("rep", 0))})
+		rep = int(entry.get("rep", 0)), bonus_clean = bonus})
 	return ""
 
 
@@ -161,6 +169,8 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 		return true
 	if needs.begins_with("business:"):
 		return needs.trim_prefix("business:") in sim.state.businesses
+	if needs.begins_with("biz:"):
+		return Biz.working(sim, needs.trim_prefix("biz:"))
 	if needs.begins_with("story:"):
 		return sim.story_met(needs.trim_prefix("story:"))
 	var field: Variant = sim.state.get(needs)

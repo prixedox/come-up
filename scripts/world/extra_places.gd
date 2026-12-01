@@ -21,6 +21,11 @@ const LIST := {
 	"hangout_downtown": {district = "downtown", kind = "door", label = "Hangout", mark = true},
 	"hangout_docks": {district = "docks", kind = "door", label = "Hangout", mark = true},
 	"hangout_suburbs": {district = "suburbs", kind = "door", label = "Hangout", mark = true},
+	# BizJob: the businesses bought at the property office, marked (by BizJob) once owned.
+	"biz_laundromat": {district = "old_town", kind = "shopfront", label = "Laundromat", mark = false},
+	"biz_pizzeria": {district = "suburbs", kind = "shopfront", label = "Pizzeria", mark = false},
+	"biz_taxi": {district = "docks", kind = "yard", label = "Taxi firm", mark = false},
+	"biz_nightclub": {district = "downtown", kind = "door", label = "Nightclub", mark = false},
 }
 
 
