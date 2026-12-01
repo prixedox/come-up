@@ -95,6 +95,8 @@ const BUS_STOPS_X: Array[float] = [45.0, 245.0, 365.0]
 const JUNCTION_CLEAR := 14.0
 ## Cars stand with their nose along +Z turned by the yaw, so PI/2 faces +X.
 const EAST_YAW := PI / 2.0
+## ExtraPlaces' pavement and kerb spots are this far apart (m) along a block's side.
+const EXTRA_STEP := 10.0
 
 static var _layout: EstateLayout
 static var _places: Places
@@ -198,7 +200,96 @@ static func _make_places() -> Places:
 		p.stolen_parking.append(Transform3D(Basis.IDENTITY, at))
 	p.printer = Transform3D(Basis(Vector3.UP, PI), Vector3(_roller_door_x() + 1.0, 0, GARAGE_FLOOR.end.y - 0.8))
 	p.unmarked = Transform3D(Basis(Vector3.UP, -EAST_YAW), UNMARKED_AT)
+	_place_extras(p)
 	return p
+
+
+## Every ExtraPlaces entry at a seeded pick among the spots of its kind in its district.
+static func _place_extras(p: Places) -> void:
+	for id in ExtraPlaces.ids():
+		var entry: Dictionary = ExtraPlaces.LIST[id]
+		ExtraPlaces.put(p, id, _extra_spots(entry.kind, entry.district))
+
+
+## Where an ExtraPlaces entry of `kind` can stand in `district`: a yard in one of the district's open lots
+## (or, where it has none, on a pavement), a kerb at a street's edge, a shopfront or a door on the pavement
+## in front of a block's facade. Built from the street grid alone: the layout is made from Places.
+static func _extra_spots(kind: String, district: String) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	if kind == "yard":
+		for at in _lots():
+			if district_at(at) == district:
+				spots.append(at)
+		if not spots.is_empty():
+			return spots
+	for at in _pavement_spots(kind == "kerb"):
+		if district_at(at) == district:
+			spots.append(at)
+	return spots
+
+
+## Spots every EXTRA_STEP along each block's sides that face a street, clear of the crossings: on the
+## pavement halfway between the facade and the road, or at the kerb (`kerb`). Parks have no facades.
+static func _pavement_spots(kerb: bool) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for c in COLUMNS.size():
+		for b in BANDS.size():
+			var cell := Vector2i(c, b)
+			if cell in PARKS and not kerb:
+				continue
+			var r := _cell(cell)
+			# Each side as [street middle or NAN, the side's own coordinate, +1/-1 from the street to the block, along x].
+			var sides := [
+				[(COLUMNS[c - 1].y + r.position.x) / 2.0 if c > 0 else NAN, r.position.x, 1.0, false],
+				[(r.end.x + COLUMNS[c + 1].x) / 2.0 if c < COLUMNS.size() - 1 else NAN, r.end.x, -1.0, false],
+				[(BANDS[b - 1].y + r.position.y) / 2.0 if b > 0 else NAN, r.position.y, 1.0, true],
+				[(r.end.y + BANDS[b + 1].x) / 2.0 if b < BANDS.size() - 1 else NAN, r.end.y, -1.0, true],
+			]
+			for side: Array in sides:
+				var street: float = side[0]
+				if is_nan(street):
+					continue
+				var along_x: bool = side[3]
+				var half := _street_half_width(street, along_x)
+				var out := half + 0.6 if kerb else (half + absf(float(side[1]) - street)) / 2.0
+				var across: float = street + out * float(side[2])
+				var first := r.position.x if along_x else r.position.y
+				var to := r.end.x if along_x else r.end.y
+				var d := first + EXTRA_STEP / 2.0
+				while d < to - EXTRA_STEP / 2.0:
+					if not _near_junction(d):
+						spots.append(Vector3(d, 0, across) if along_x else Vector3(across, 0, d))
+					d += EXTRA_STEP
+	return spots
+
+
+## Half the width of the street whose middle is at `at`: one along X (`along_x`) or along Z.
+static func _street_half_width(at: float, along_x: bool) -> float:
+	if along_x:
+		return (MAIN_WIDTH if is_equal_approx(at, MAIN_Z) else SIDE_WIDTH) / 2.0
+	return (AVENUE_WIDTH if is_equal_approx(at, AVENUE_X) or is_equal_approx(at, EAST_AVENUE_X) else SIDE_WIDTH) / 2.0
+
+
+## Open ground off the streets: the strip between the two industry sheds, behind each docks warehouse
+## (clear of the crane's legs and the containers) and along the mall's car park.
+static func _lots() -> Array[Vector3]:
+	var lots: Array[Vector3] = []
+	var industry := _cell(Vector2i(0, 2))
+	for dx in range(14, 57, 14):
+		lots.append(Vector3(industry.position.x + dx, 0, industry.position.y + 40))
+	for c in range(4, COLUMNS.size()):
+		for b in [2, 3]:
+			var yard := _cell(Vector2i(c, b))
+			var x := yard.position.x + 8.0
+			while x <= yard.end.x - 20.0:
+				lots.append(Vector3(x, 0, yard.position.y + 38.0))
+				x += 14.0
+	var mall := _cell(MALL_CELL)
+	var along := mall.position.x + 8.0
+	while along <= mall.end.x - 8.0:
+		lots.append(Vector3(along, 0, mall.position.y + 44.0))
+		along += 14.0
+	return lots
 
 
 ## Parking slots at both kerbs of the street along X (`along_x`) or Z at `at`, from span.x to

@@ -1,5 +1,5 @@
 class_name GalleryJob
-extends Node
+extends WorldJob
 ## The art gallery, by stealth (milestone 11). Prep "floor_plan": bought from the attendant at the
 ## gallery's door by day. Finale, at night: inside the gallery a guard walks his round; F by a painting
 ## lifts it. If the guard sees the player (within SIGHT, inside his cone) the alarm goes, the police come
@@ -16,7 +16,6 @@ const LOUD_CLEAN := 0.6
 const ROUND := 4.5
 const PACE := 1.3
 
-var main: Main
 var lifted := 0
 var loud := false
 var guard: Node3D
@@ -27,7 +26,7 @@ var _was_inside := false
 
 
 func setup(game: Main) -> void:
-	main = game
+	super(game)
 	name = "GalleryJob"
 	var room: Node3D = main.interiors.room("gallery")
 	var size: Vector2 = Interiors.ROOMS.gallery.size
@@ -82,6 +81,17 @@ func active() -> bool:
 	return lifted > 0
 
 
+## At the gallery's door outside, or by a painting inside.
+func spot(at: Vector3) -> String:
+	if near(at, main.places.gallery):
+		return "door"
+	return "painting" if painting_near(at) != null else ""
+
+
+func busy() -> bool:
+	return active()
+
+
 ## The painting within reach, or null.
 func painting_near(at: Vector3) -> Node3D:
 	for art in _paintings:
@@ -90,7 +100,7 @@ func painting_near(at: Vector3) -> Node3D:
 	return null
 
 
-func act() -> void:
+func act(_spot_id := "") -> void:
 	var next: String = main.view.get("heist_next", {}).get("gallery", "")
 	var night := ShipmentJob.is_night(main.view.minute)
 	if next == "floor_plan":
@@ -133,7 +143,7 @@ func _finish() -> void:
 		art.visible = true
 
 
-func prompt() -> String:
+func prompt(_spot_id := "") -> String:
 	if main.view.get("heist_next", {}).get("gallery", "") == "floor_plan":
 		return "F  Buy the floor plan from the attendant ($%d, by day)" % Heists.PREPS.floor_plan.price
 	if painting_near(main.player.global_position) != null:

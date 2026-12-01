@@ -64,6 +64,8 @@ var race := Vector3.ZERO
 var mall := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
+## ExtraPlaces' entries where this world put them (id -> where), for activities added after the places above.
+var extra := {}
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].
 var drops: Array[Vector3] = []
 ## Where street cars park; a car taken from a slot is replaced in the same slot.
@@ -79,3 +81,25 @@ var unmarked := Transform3D.IDENTITY
 
 func in_garage(at: Vector3) -> bool:
 	return garage_floor.has_point(Vector2(at.x, at.z))
+
+
+## Where ExtraPlaces entry `id` is in this world, or ZERO when it has none.
+func extra_at(id: String) -> Vector3:
+	return extra.get(id, Vector3.ZERO)
+
+
+## Every address this world has a mark or a person at (fronts, drops and extras too), for keeping new
+## places clear of them.
+func points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for prop: Dictionary in get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.type == TYPE_VECTOR3:
+			var at: Vector3 = get(prop.name)
+			if at != Vector3.ZERO:
+				out.append(at)
+	for at: Vector3 in fronts.values():
+		out.append(at)
+	out.append_array(drops)
+	for at: Vector3 in extra.values():
+		out.append(at)
+	return out
