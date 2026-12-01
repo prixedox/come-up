@@ -1,8 +1,9 @@
 class_name ClothesJob
 extends WorldJob
 ## Outfits in the world (Wardrobe): the clothes shop downtown (ExtraPlaces "clothes", marked CLOTHES)
-## where G shows the next outfit and F buys it, and the motel (or a safehouse) where G changes into the
-## next outfit the player owns. F at the motel still rents a room or sleeps. The host stamps where the
+## where G shows the next outfit and F buys it, and the motel where G changes into the next outfit the
+## player owns. F at the motel still rents a room or sleeps. At an owned safehouse SafehouseJob holds F, G
+## and H, so the change is an entry of its stash menu there (it sends the same wear). The host stamps where the
 ## asking player stands on buy_outfit (at_shop) and wear (at_bed), so a guest can't buy or change
 ## anywhere else. The HUD names the outfit worn and warns when the police have its description.
 ##
@@ -28,17 +29,15 @@ func setup(game: Main) -> void:
 func spot(at: Vector3) -> String:
 	if near(at, main.places.extra_at(SHOP)):
 		return AT_SHOP
-	return AT_BED if _bed_near(at) else ""
+	return AT_BED if _at_motel(at) else ""
 
 
 func act(spot_id := "") -> void:
 	if spot_id == AT_SHOP:
 		Net.request_op({op = "buy_outfit", id = _shown_id()})
-	elif _at_motel(main.player.global_position):
+	elif spot_id == AT_BED:
 		# The motel's own F, as Main has it: a room first, then sleep.
 		Net.request_op({op = "sleep" if main.view.get("has_motel_room", false) else "rent_motel"})
-	else:
-		_change()
 
 
 func second(spot_id := "") -> bool:
@@ -63,11 +62,8 @@ func prompt(spot_id := "") -> String:
 		var have := id in Wardrobe.owned_in(main.view, main.my_profile_id)
 		return "F  %s   G  Next outfit" % ("%s: yours already" % Wardrobe.OUTFITS[id].name if have
 			else "Buy the %s ($%d)" % [String(Wardrobe.OUTFITS[id].name).to_lower(), Wardrobe.OUTFITS[id].price])
-	var change := _change_line()
-	if _at_motel(main.player.global_position):
-		var motel := "Sleep" if main.view.get("has_motel_room", false) else "Rent a room ($%d a night)" % main.config.motel_rent_per_day
-		return "F  %s   G  %s" % [motel, change]
-	return "F  %s   G  %s" % [change, change]
+	var motel := "Sleep" if main.view.get("has_motel_room", false) else "Rent a room ($%d a night)" % main.config.motel_rent_per_day
+	return "F  %s   G  %s" % [motel, _change_line()]
 
 
 ## Host: where the asking player stands decides whether they may buy or change.

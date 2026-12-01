@@ -68,6 +68,8 @@ func act(id := "") -> void:
 		Net.request_op({op = "stash_take", id = id, product = product, units = maxi(1, int(place.stash.get(product, {units = 1}).units))})
 	elif entry.begins_with("up:"):
 		Net.request_op({op = "property_upgrade", id = id, what = entry.trim_prefix("up:")})
+	elif entry.begins_with("wear:"):
+		Net.request_op({op = "wear", id = entry.trim_prefix("wear:")})
 
 
 ## G: the next entry of the stash menu.
@@ -218,7 +220,7 @@ func _bodies() -> Array[Vector3]:
 
 
 ## The stash menu of owned safehouse `id`: sleep, stash each product in hand, take each one stashed,
-## and the upgrades not bought yet.
+## the upgrades not bought yet, and a change into each other outfit the player owns (Wardrobe).
 func _entries(id: String) -> Array[String]:
 	var place := _owned(id)
 	var out: Array[String] = ["sleep"]
@@ -232,6 +234,10 @@ func _entries(id: String) -> Array[String]:
 	for what: String in Properties.UPGRADES:
 		if not place.get(what, false):
 			out.append("up:" + what)
+	var worn := Wardrobe.worn_in(main.view, main.my_profile_id)
+	for outfit: String in Wardrobe.owned_in(main.view, main.my_profile_id):
+		if outfit != worn:
+			out.append("wear:" + outfit)
 	return out
 
 
@@ -244,6 +250,8 @@ func _entry_text(id: String, entry: String) -> String:
 	if entry.begins_with("take:"):
 		var product := entry.trim_prefix("take:")
 		return "Take the %s (%d stashed)" % [Drugs.name_of(product), int(_owned(id).stash.get(product, {units = 0}).units)]
+	if entry.begins_with("wear:"):
+		return "Change into the %s" % String(Wardrobe.OUTFITS[entry.trim_prefix("wear:")].name).to_lower()
 	var upgrade: Dictionary = Properties.UPGRADES.get(entry.trim_prefix("up:"), {})
 	return "Put in %s, $%d: %s" % [String(upgrade.get("name", "?")).to_lower(), int(upgrade.get("price", 0)), upgrade.get("brief", "")]
 
