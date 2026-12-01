@@ -803,3 +803,32 @@ Run the whole test suite and record the count.
 
 Touches: `docs/TASKS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/LOOP_PROMPT.md`, `docs/plans/9-full-game.md`, `docs/plans/15-boss.md`, `docs/plans/17-release.md`
 Depends on: story-act-two, career-endgame, heist-board, big-scores, hud-compact, settings-title, traffic-density, balance-pass
+
+## Progress
+
+2026-12-01: waves 0-2 built by parallel agents (one git worktree and `feat/<id>` branch per task, merged
+one at a time into main, then a static integration sweep per wave). 40 of 49 coding tasks are merged; main
+was at `a2d9e82` after the wave 2 sweep, then `e770555` fixed a parse error in `scripts/sim/customers.gd`.
+Martin asked for code only in this pass: no tests were written or run.
+
+- Wave 0 (frameworks): sim-modules, world-job-registry.
+- Wave 1: district-heat, player-profiles, street-rep, director-deck, heist-approaches, rival-ai-moves,
+  host-enemies, stealth-kit, city-map, objective-tracker, phone-apps, crew-bodies.
+- Wave 2: customers, player-skills, crew-roles, safehouses, lab-upgrades, business-depth, driving-gigs,
+  case-file, informant-hunt, rival-bosses, turf-war, protection-loans, arms-trafficking, pharmacy-heist,
+  truck-hijack, bank-finale, jewel-club-finales, docks-depth, garage-mods, wardrobe, fight-ring,
+  street-cons, onboarding, notifications, gps-route, drug-market.
+- Dropped: coop-check-fix (test tooling only).
+- Not started (wave 3): story-act-two, career-endgame, heist-board, big-scores, hud-compact,
+  settings-title, traffic-density, balance-pass, docs-tasks.
+
+Checked so far: `godot --headless --import` reports no script errors, and the main scene runs headless and
+starts in a window. Not checked: gameplay of the new features, the GUT suite, `tools/balance.gd`, co-op.
+
+Notes for the next run:
+- street-rep, objective-tracker and rival-ai-moves were coded before the SimModule registry was merged
+  (their worktrees forked from `origin/main`); worktrees must branch from the local main.
+- A git guard hook blocks `git add -A`; agents stage by path.
+- `docs/plans/18-build-workflow.js` is the orchestration script (waves, worktree agents, serial merges,
+  sweeps). To run wave 3, set `DONE` to every merged id and keep only the wave 3 run and the docs step.
+- Run it first: `tools/test.sh res://tests` and `godot --headless -s tools/balance.gd`, then fix what fails.
