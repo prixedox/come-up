@@ -16,6 +16,11 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# CollectJob: each held district's row of shops paying protection (marked only while it is held).
+	"payers_old_town": {district = "old_town", kind = "shopfront", label = "Protection", mark = false},
+	"payers_downtown": {district = "downtown", kind = "shopfront", label = "Protection", mark = false},
+	"payers_docks": {district = "docks", kind = "shopfront", label = "Protection", mark = false},
+	"payers_suburbs": {district = "suburbs", kind = "shopfront", label = "Protection", mark = false},
 }
 
 
