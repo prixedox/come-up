@@ -80,6 +80,12 @@ func track_next() -> void:
 	main._say("Tracking: %s." % _picked)
 
 
+## Tracks the objective labelled `label` from the next refresh (the phone's Track buttons pick the pin).
+func track_label(label: String) -> void:
+	_picked = label
+	_refresh_s = 0.0
+
+
 func _process(delta: float) -> void:
 	if main == null or main.player == null:
 		return

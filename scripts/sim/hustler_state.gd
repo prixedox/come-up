@@ -119,6 +119,8 @@ var bribed_day := -1
 var ext := {}
 ## Every player who has played this game, by profile id (Profile): {name, joined_day}.
 var profiles := {}
+## The phone's saved inbox (Inbox): {minute, sender, text}, oldest first. Saves from before it start empty.
+var inbox: Array = []
 
 
 func day() -> int:
@@ -147,6 +149,7 @@ func to_dict() -> Dictionary:
 		contract = contract.duplicate(), export_done_day = export_done_day, ext = ext.duplicate(true), rep = rep,
 		heat_by = heat_by.duplicate(), crime_in = crime_in.duplicate(),
 		profiles = profiles.duplicate(true),
+		inbox = inbox.duplicate(true),
 	}
 
 
@@ -319,6 +322,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		push_error("HustlerState: save field rep is %s, expected a number" % str(d.get("rep")))
 		return null
 	s.rep = maxi(0, int(d.get("rep", 0)))
+	s.inbox = Inbox.read(d.get("inbox", []))
 	var hit: Variant = d.get("contract")
 	if not (hit is Dictionary and (hit.is_empty() or (_numbers(hit, ["due", "pay", "seed"]) and hit.get("district") in Districts.LIST))):
 		push_error("HustlerState: save field contract is %s, expected {} or {district, due, pay, seed}" % str(hit))
