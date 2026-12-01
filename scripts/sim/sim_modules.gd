@@ -18,6 +18,7 @@ static func all() -> Array[SimModule]:
 			Customers.new(),
 			Biz.new(),
 			Lab.new(),
+			Properties.new(),
 		])
 	return _all
 

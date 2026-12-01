@@ -109,6 +109,7 @@ var race_job: RaceJob
 var mall_job: MallJob
 ## The flat's plants, lab kit and fires as they look (GrowRoom).
 var grow_room: GrowRoom
+var safehouse_job: SafehouseJob
 ## Activities registered with register_job, asked in this order before Main's own places.
 var jobs: Array[WorldJob] = []
 ## District.house_doors(), or none in the greybox.
@@ -311,6 +312,7 @@ func _ready() -> void:
 	register_job(CustomerJob.new())
 	register_job(BizJob.new())
 	grow_room = register_job(GrowRoom.new()) as GrowRoom
+	safehouse_job = register_job(SafehouseJob.new()) as SafehouseJob
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -404,6 +406,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_start_cook()
 	elif event.is_action_pressed("hire") and seat.car == null and _spot() == "guns":
 		Net.request_op({op = "buy_armour"})
+	elif event.is_action_pressed("hire") and seat.car == null and _job_third():
+		pass
 	elif event.is_action_pressed("hire") and seat.car == null:
 		hire_action()
 	elif event.is_action_pressed("second") and seat.car == null:
@@ -1180,8 +1184,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 		Net.tell(peer, {ev = "chase"})
 		Net.tell(peer, {ev = "done", text = "The yard's alarm is ringing. Get the truck to your garage and leave it there."})
 		return
-	if op.get("op") == "sleep" and not _everyone_at_the_motel():
-		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
+	if op.get("op") in ["sleep", "property_sleep"] and not safehouse_job.everyone_at_a_bed():
+		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at a bed to sleep: the motel or a safehouse of yours.", op = op})
 		return
 	if not op.get("district") is String:
 		op.district = district_of((puppets[peer].body as Node3D).global_position if puppets.has(peer) else player.global_position)
@@ -1386,7 +1390,7 @@ func _show_sim_events() -> void:
 				_emit({ev = "done", cue = CrimeSounds.THREAT, text = boss_desk.news(e)})
 			"raid_coming":
 				_emit({ev = "done", cue = CrimeSounds.THREAT, text = "Word is %s are sending men to your %s. Be there before %s, or they take what they find." % [
-					Empire.RIVALS[e.rival].name, e.target, _clock(e.due)]})
+					Empire.RIVALS[e.rival].name, Properties.target_name(e.target), _clock(e.due)]})
 			"raid_beaten":
 				_emit({ev = "done", cue = "sting_won", text = "The raid's broken: $%d off them, and %s think twice now." % [e.take, Empire.RIVALS[e.rival].name]})
 			"burglar_seen":
@@ -1452,16 +1456,6 @@ func _show_sim_events() -> void:
 			_:
 				_show_job_event(e)
 	_inbox_event = outer
-
-
-## Host: sleeping skips everyone's time, so every player must be there.
-func _everyone_at_the_motel() -> bool:
-	if _flat(player.global_position, places.motel) > Places.REACH * 2.0:
-		return false
-	for puppet: Dictionary in puppets.values():
-		if _flat((puppet.body as Node3D).global_position, places.motel) > Places.REACH * 2.0:
-			return false
-	return true
 
 
 func _car_of_sim(id: int) -> Car:
@@ -2131,7 +2125,7 @@ func phone_jobs() -> Array[String]:
 		jobs.append("Fixer: has work for you (F at the fixer).")
 	var raid: Dictionary = view.get("raid", {})
 	if not raid.is_empty():
-		jobs.append("Raid: %s on your %s by %s." % [Empire.RIVALS[raid.rival].name.capitalize(), raid.target, _clock(raid.due)])
+		jobs.append("Raid: %s on your %s by %s." % [Empire.RIVALS[raid.rival].name.capitalize(), Properties.target_name(raid.target), _clock(raid.due)])
 	if view.get("export", "") != "":
 		jobs.append("Dorn's buyer: a %s today, whole, at the export quay." % CarSpecs.get_spec(StringName(view.export)).name.to_lower())
 	var hit: Dictionary = view.get("contract", {})
@@ -2385,6 +2379,12 @@ func _job_spot(at: Vector3) -> String:
 		if id != "":
 			return "job:%d:%s" % [i, id]
 	return ""
+
+
+## H on foot at a registered job's spot: true when the job used it.
+func _job_third() -> bool:
+	var job_spot := _job_spot(player.global_position)
+	return job_spot != "" and _job_of(job_spot).third(_job_spot_id(job_spot))
 
 
 ## The job a "job:<index>:<id>" spot is of.

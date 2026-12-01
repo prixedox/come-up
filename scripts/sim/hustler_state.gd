@@ -374,7 +374,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 			s.contraband.truck = true
 	var raid: Variant = d.get("raid")
 	if not (raid is Dictionary and (raid.is_empty() or (raid.get("rival") in Empire.RIVALS
-			and raid.get("target") in ["flat", "garage"] and _numbers(raid, ["due"])))):
+			and (raid.get("target") in ["flat", "garage"] or Properties.is_target(str(raid.get("target")))) and _numbers(raid, ["due"])))):
 		push_error("HustlerState: save field raid is %s, expected {} or {rival, target, due}" % str(raid))
 		return null
 	if not raid.is_empty():

@@ -48,7 +48,7 @@ static func candidates(main: Main, view: Dictionary) -> Array[Dictionary]:
 		_add(out, _hit_spots[seed], "Do the contract in %s" % Districts.name_of(contract.district), "hit", int(contract.get("due", -1)))
 	var raid: Dictionary = view.get("raid", {})
 	if not raid.is_empty() and main.raid_job != null:
-		_add(out, main.raid_job.spot(raid.target), "Meet the raid on your %s" % raid.target, "hit", int(raid.get("due", -1)))
+		_add(out, main.raid_job.spot(raid.target), "Meet the raid on your %s" % Properties.target_name(raid.target), "hit", int(raid.get("due", -1)))
 	for o: Variant in view.get("opportunities", []):
 		if o is Dictionary and o.get("pos") is Vector3:
 			_add(out, o.pos, String(o.get("name", o.get("brief", "Opportunity"))), "job", int(o.get("due", -1)))

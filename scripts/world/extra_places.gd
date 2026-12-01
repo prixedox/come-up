@@ -26,6 +26,12 @@ const LIST := {
 	"biz_pizzeria": {district = "suburbs", kind = "shopfront", label = "Pizzeria", mark = false},
 	"biz_taxi": {district = "docks", kind = "yard", label = "Taxi firm", mark = false},
 	"biz_nightclub": {district = "downtown", kind = "door", label = "Nightclub", mark = false},
+	# SafehouseJob: the doors of Properties.LIST's safehouses (Properties.PLACE_PREFIX + id). It marks them
+	# itself, for sale or owned.
+	"safehouse_bedsit": {district = "old_town", kind = "door", label = "Bedsit", mark = false},
+	"safehouse_container_loft": {district = "docks", kind = "door", label = "Container loft", mark = false},
+	"safehouse_house": {district = "suburbs", kind = "door", label = "House", mark = false},
+	"safehouse_apartment": {district = "downtown", kind = "door", label = "Apartment", mark = false},
 }
 
 
