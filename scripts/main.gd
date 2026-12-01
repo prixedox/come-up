@@ -314,6 +314,8 @@ func _ready() -> void:
 	grow_room = register_job(GrowRoom.new()) as GrowRoom
 	safehouse_job = register_job(SafehouseJob.new()) as SafehouseJob
 	register_job(EvidenceJob.new())
+	register_job(StashJob.new())
+	register_job(BossJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)

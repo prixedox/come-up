@@ -99,7 +99,7 @@ static func on_op(sim: HustlerSim, op: Dictionary) -> void:
 
 ## The street price's share in `district`: undercut where a rival holds it.
 static func street_mult(sim: HustlerSim, district: String) -> float:
-	return RIVAL_GROUND_PRICE if rival_holds(sim, district) else 1.0
+	return Rivals.price_mult(sim, DISTRICTS[district].rival) if rival_holds(sim, district) else 1.0
 
 
 ## A gun on a rival front's manager: their cash, their ground, their anger.
@@ -204,12 +204,14 @@ static func _lieutenant_night(sim: HustlerSim, district: String, t: Dictionary) 
 ## Each rival, once a day: sue for peace when beaten back everywhere (RivalMoves), hit the crew when
 ## angry, else push: into held ground nobody of ours runs when sore, or into its weakest-held district.
 static func _rival_turn(sim: HustlerSim, rival: String) -> void:
+	if Rivals.broken(sim, rival):
+		return
 	var r: Dictionary = sim.state.rivals[rival]
 	if r.truce_until >= sim.state.day():
 		return
 	if RivalMoves.offer_truce(sim, rival):
 		return
-	if r.anger >= 50 and sim._roll(1, 100) <= r.anger:
+	if r.anger >= Rivals.hit_anger(sim, rival) and sim._roll(1, 100) <= r.anger:
 		r.anger = maxi(0, r.anger - 30)
 		_hit(sim, rival)
 		return

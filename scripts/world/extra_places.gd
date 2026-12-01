@@ -36,6 +36,9 @@ const LIST := {
 	"precinct_back": {district = "downtown", kind = "door", label = "Precinct, back door", mark = true},
 	# EvidenceJob: the task force's witness lives here; no mark, the tracker points at it while they're a threat.
 	"witness_door": {district = "suburbs", kind = "door", label = "Witness", mark = false},
+	# StashJob: each rival's stash house, a yard in their home district (Empire.RIVALS home).
+	"stash_varga": {district = "docks", kind = "yard", label = "Stash house", mark = true},
+	"stash_kings": {district = "downtown", kind = "yard", label = "Stash house", mark = true},
 }
 
 
