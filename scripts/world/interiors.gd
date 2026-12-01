@@ -5,8 +5,9 @@ extends Node3D
 ## mark, centred on it, so everything the mark offers (Main._spot measures flat distance) works inside too.
 ## Wanted players can't go in: the police would only wait outside. A heist can start inside (the store,
 ## the jeweller, the club's counting room), but once it's over a wanted player is put back on the street
-## after EJECT_S: a room is no place to wait out the police. The bank has no room, so its siege is
-## fought where the police can get at you.
+## after EJECT_S: a room is no place to wait out the police. The bank's lobby is a room too (BankJob runs
+## its finale in it): its front door is locked out of hours unless BankJob says otherwise, and while a bank
+## job is on, wanted players may come and go.
 
 const DEPTH := 40.0
 const HEIGHT := 3.0
@@ -16,7 +17,7 @@ const DOOR_IN := 1.2
 ## below, light: lamp colour, keeper: the seed of whoever works there (HustleDressing.PEOPLE's), when someone
 ## does, extras: an ExtraPlaces id prefix: no Places field of its own, but one room like it under each extra
 ## place whose id starts with it, named by that id, its door open only to its owner (open()), job_only: no E
-## door from the street (its world job lets the player in)}
+## door from the street (its world job lets the player in), height: the ceiling, when not HEIGHT}
 const ROOMS := {
 	# The motel room's copy, under each of Properties' safehouses.
 	"safehouse": {size = Vector2(7, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffe6c0"), extras = "safehouse_"},
@@ -28,7 +29,14 @@ const ROOMS := {
 	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0"), keeper = 53},
 	"gallery": {size = Vector2(12, 9), floor = &"planks", wall = &"wallpaper", light = Color("fffaf0")},
 	"club": {size = Vector2(8, 7), floor = &"planks", wall = &"block", light = Color("ffb070")},
+	"bank": {size = Vector2(20, 14), floor = &"tiles", wall = &"block", light = Color("f4f0e4"), height = 4.5},
 }
+## The bank's lobby, in room coordinates (x across, z from the back wall at -7 to the front door at +7):
+## the counter's middle on the lobby side, the vault door in the back wall behind the counter and the
+## staff door at the back of the office. BankJob works from these.
+const BANK_COUNTER := Vector3(-4.5, 0, 0.0)
+const BANK_VAULT := Vector3(6.5, 0, -6.5)
+const BANK_STAFF_DOOR := Vector3(-8.0, 0, -7.0)
 ## Seconds a wanted player may stay in a room with no heist going on in it.
 const EJECT_S := 2.0
 
@@ -124,8 +132,11 @@ func use() -> bool:
 	var door := door_outside(at)
 	if door == "":
 		return false
-	if main.wanted != null and main.wanted.stars > 0:
+	if main.wanted != null and main.wanted.stars > 0 and not (door == "bank" and heist_on(door)):
 		main._say("Not with the police on you: lose them first.")
+		return true
+	if door == "bank" and main.bank_job != null and main.bank_job.front_refusal() != "":
+		main._say(main.bank_job.front_refusal())
 		return true
 	main.player.teleport(door_inside(door) - Vector3(0, 0, 0.8))
 	return true
@@ -154,6 +165,7 @@ func heist_on(id: String) -> bool:
 		"club": return main.club_job.drilling()
 		"gallery": return main.gallery_job.active()
 		"pharmacy": return main.pharmacy_job != null and main.pharmacy_job.robbing()
+		"bank": return main.bank_job != null and main.bank_job.busy()
 	return false
 
 
@@ -167,24 +179,31 @@ func _build(id: String, spec: Dictionary) -> Node3D:
 	var room := Node3D.new()
 	room.name = "Room_" + id
 	var size: Vector2 = spec.size
+	var height: float = spec.get("height", HEIGHT)
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	room.add_child(body)
 	var t := 0.3
 	# Floor, ceiling and four walls, each a box: solid to walk on and to keep the camera in.
 	_slab(room, body, Vector3(size.x, t, size.y), Vector3(0, -t / 2.0, 0), _material(spec.floor, Vector3(size.x / 2.0, size.y / 2.0, 1)))
-	_slab(room, body, Vector3(size.x, t, size.y), Vector3(0, HEIGHT + t / 2.0, 0), _material(&"ceiling", Vector3.ONE))
-	var wall := _material(spec.wall, Vector3(size.x / 2.0, HEIGHT / 2.0, 1))
-	_slab(room, body, Vector3(size.x, HEIGHT, t), Vector3(0, HEIGHT / 2.0, -size.y / 2.0 - t / 2.0), wall)
-	_slab(room, body, Vector3(size.x, HEIGHT, t), Vector3(0, HEIGHT / 2.0, size.y / 2.0 + t / 2.0), wall)
-	_slab(room, body, Vector3(t, HEIGHT, size.y), Vector3(-size.x / 2.0 - t / 2.0, HEIGHT / 2.0, 0), wall)
-	_slab(room, body, Vector3(t, HEIGHT, size.y), Vector3(size.x / 2.0 + t / 2.0, HEIGHT / 2.0, 0), wall)
+	_slab(room, body, Vector3(size.x, t, size.y), Vector3(0, height + t / 2.0, 0), _material(&"ceiling", Vector3.ONE))
+	var wall := _material(spec.wall, Vector3(size.x / 2.0, height / 2.0, 1))
+	_slab(room, body, Vector3(size.x, height, t), Vector3(0, height / 2.0, -size.y / 2.0 - t / 2.0), wall)
+	_slab(room, body, Vector3(size.x, height, t), Vector3(0, height / 2.0, size.y / 2.0 + t / 2.0), wall)
+	_slab(room, body, Vector3(t, height, size.y), Vector3(-size.x / 2.0 - t / 2.0, height / 2.0, 0), wall)
+	_slab(room, body, Vector3(t, height, size.y), Vector3(size.x / 2.0 + t / 2.0, height / 2.0, 0), wall)
 	# The door: a dark panel on the +Z wall.
 	_box(room, Vector3(1.0, 2.1, 0.06), Vector3(0, 1.05, size.y / 2.0 - 0.03), MeshKit.flat(Color("4a3424")))
 	for item: Array in _furniture(id, size):
 		var piece: Vector3 = item[0]
 		var at: Vector3 = item[1]
-		_slab(room, body, piece, at + Vector3(0, piece.y / 2.0, 0), MeshKit.flat(item[2]))
+		var mat := MeshKit.flat(item[2])
+		if item.size() > 3 and item[3]:
+			# A lit piece (the vault door's rim): it glows in its own colour.
+			mat.emission_enabled = true
+			mat.emission = item[2]
+			mat.emission_energy_multiplier = 1.5
+		_slab(room, body, piece, at + Vector3(0, piece.y / 2.0, 0), mat)
 	if spec.has("keeper"):
 		# The one who works here, behind the counter, facing the door.
 		HustleDressing.stand(room, spec.keeper, Vector3(0, 0, -size.y / 2.0 + 0.9), Vector3(0, 0, size.y / 2.0))
@@ -193,17 +212,18 @@ func _build(id: String, spec: Dictionary) -> Node3D:
 	lamp.light_energy = 1.6
 	lamp.omni_range = maxf(size.x, size.y) * 1.1
 	lamp.shadow_enabled = false
-	lamp.position = Vector3(0, HEIGHT - 0.4, 0)
+	lamp.position = Vector3(0, height - 0.4, 0)
 	room.add_child(lamp)
 	var bulb := Vector3(0.3, 0.15, 0.3)
 	var glow := MeshKit.flat(spec.light)
 	glow.emission_enabled = true
 	glow.emission = spec.light
-	_box(room, bulb, Vector3(0, HEIGHT - 0.1, 0), glow)
+	_box(room, bulb, Vector3(0, height - 0.1, 0), glow)
 	return room
 
 
-## [size, where (floor centre), colour] for each piece of furniture in room `id`.
+## [size, where (floor centre), colour, lit (optional: glows in its colour)] for each piece of furniture in
+## room `id`.
 static func _furniture(id: String, size: Vector2) -> Array:
 	var back := -size.y / 2.0
 	var left := -size.x / 2.0
@@ -265,12 +285,52 @@ static func _furniture(id: String, size: Vector2) -> Array:
 			for shelf: Array in PharmacyJob.SHELVES:
 				out.append([shelf[1], shelf[0], Color("d6dade")])
 			return out
+		"bank":
+			return _bank_furniture(size)
 		"gallery":
 			# Benches down the middle; the walls are for the paintings (GalleryJob).
 			return [[Vector3(1.6, 0.45, 0.5), Vector3(-2.0, 0, 2.6), Color("3a3a3e")],
 				[Vector3(1.6, 0.45, 0.5), Vector3(2.0, 0, 2.6), Color("3a3a3e")]]
 	push_error("Interiors._furniture: no furniture for room %s" % id)
 	return []
+
+
+## The bank: a public lobby at the front, the tellers' counter across the middle (a row of boxes with a
+## gap to walk through), a glass screen from the counter to the right-hand wall, and behind them the office
+## with its desks, the staff door at the back on the left and the vault door in the back wall on the right,
+## a big grey box with a lit rim.
+static func _bank_furniture(size: Vector2) -> Array:
+	var back := -size.y / 2.0
+	var right := size.x / 2.0
+	var wood := Color("5a4030")
+	var out := []
+	# The counter: five boxes from the left wall, a gap (x 0..1.6) and one more.
+	for i in 5:
+		out.append([Vector3(1.8, 1.1, 0.8), Vector3(-8.1 + i * 1.8, 0, -1.0), wood])
+	out.append([Vector3(1.8, 1.1, 0.8), Vector3(2.5, 0, -1.0), wood])
+	# The glass screen from the counter's end to the right wall.
+	out.append([Vector3(right - 3.4, 2.2, 0.08), Vector3((3.4 + right) / 2.0, 0, -1.0), Color(0.75, 0.88, 0.92)])
+	# The office: two desks, filing cabinets by the left wall.
+	out.append([Vector3(1.6, 0.75, 0.8), Vector3(-5.5, 0, -4.0), Color("6e5a46")])
+	out.append([Vector3(1.6, 0.75, 0.8), Vector3(-1.5, 0, -4.0), Color("6e5a46")])
+	out.append([Vector3(0.6, 1.3, 1.6), Vector3(-size.x / 2.0 + 0.35, 0, -3.5), Color("7a7e84")])
+	# The staff door, flat on the back wall.
+	out.append([Vector3(1.0, 2.1, 0.06), Vector3(BANK_STAFF_DOOR.x, 0, back + 0.03), Color("3a2a1e")])
+	# The vault door, its lit rim and its wheel.
+	var vault := BANK_VAULT
+	out.append([Vector3(2.8, 2.8, 0.5), Vector3(vault.x, 0, back + 0.25), Color("8a8c90")])
+	out.append([Vector3(3.1, 0.12, 0.06), Vector3(vault.x, 2.8, back + 0.53), Color("ffd27a"), true])
+	out.append([Vector3(0.12, 2.9, 0.06), Vector3(vault.x - 1.5, 0, back + 0.53), Color("ffd27a"), true])
+	out.append([Vector3(0.12, 2.9, 0.06), Vector3(vault.x + 1.5, 0, back + 0.53), Color("ffd27a"), true])
+	out.append([Vector3(0.8, 0.8, 0.1), Vector3(vault.x, 1.0, back + 0.55), Color("4a4c50")])
+	# The lobby: two benches, four pillars, a plant by the door.
+	out.append([Vector3(1.8, 0.45, 0.5), Vector3(-5.0, 0, 3.6), Color("3a3a3e")])
+	out.append([Vector3(1.8, 0.45, 0.5), Vector3(5.0, 0, 3.6), Color("3a3a3e")])
+	for x in [-7.0, 7.0]:
+		for z in [2.2, 5.6]:
+			out.append([Vector3(0.6, 4.5, 0.6), Vector3(x, 0, z), Color("d8d4ca")])
+	out.append([Vector3(0.5, 0.9, 0.5), Vector3(right - 0.6, 0, size.y / 2.0 - 0.6), Color("3e6b2a")])
+	return out
 
 
 func _slab(room: Node3D, body: StaticBody3D, size: Vector3, at: Vector3, mat: Material) -> void:
