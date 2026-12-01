@@ -312,9 +312,7 @@ func _ready() -> void:
 	club_job = ClubJob.new()
 	club_job.setup(self)
 	add_child(club_job)
-	bank_job = BankJob.new()
-	bank_job.setup(self)
-	add_child(bank_job)
+	bank_job = register_job(BankJob.new()) as BankJob
 	boss_desk = BossDesk.new()
 	boss_desk.setup(self)
 	add_child(boss_desk)
