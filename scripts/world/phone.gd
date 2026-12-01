@@ -197,6 +197,9 @@ func show_app(id: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	# The pad's Select is the map's too: with the phone up it is left for CityMap, which swaps the phone for the map.
+	if event is InputEventJoypadButton and event.is_action_pressed("map"):
+		return
 	if event.is_action_pressed("phone") or event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
