@@ -73,6 +73,10 @@ const CARDS := {
 	"flagged_car": {name = "Stolen car flagged", weight = 5, min_day = 1, cooldown_days = 3, needs = "stolen_car",
 		kind = "opportunity", watch = "car", loss = 0.2, hours = 24,
 		brief = "One of your stolen cars is on a police list: sell it, chop it, ship it or strip it, or it loses a fifth of its value."},
+	# Dealt, it also opens the hijack gig (Cargo.offered) and the truck takes to the road (HijackJob).
+	"cargo_tip": {name = "Cargo tip", weight = 6, min_day = 2, cooldown_days = 4, needs = "story:kovac", kind = "opportunity",
+		op = "gig_finish", when = {gig = "hijack"}, pay = 1000, hours = 24, proof_ev = "gig_done",
+		brief = "A driver who talks too much: a loaded box truck is on the road today (the beacon). Stop it, take it, sell the load to a buyer."},
 }
 
 

@@ -10,9 +10,15 @@ extends SimModule
 ## worth, carried on gig_done), racket (the earnings it counts to: one of SAVED_RACKETS), needs
 ## (optional: a HustlerState bool field such as "has_flat", "business:<id>", "story:<contact>"
 ## or a HustlerSim method name returning bool), needs_text (optional refusal), minutes (optional:
-## how long it may run before it fails as late, default DEFAULT_MINUTES)}. Later systems add their
-## gigs here.
-const LIST := {}
+## how long it may run before it fails as late, default DEFAULT_MINUTES), pay_by (optional: the
+## class_name of a script whose static pay(extra: Dictionary, clean: float) -> int pays the gig instead
+## of the pay range; below 0 refuses the finish)}. `needs` may also be "<ClassName>.<static method>",
+## called with the sim. Later systems add their gigs here.
+const LIST := {
+	"hijack": {name = "Cargo truck hijack", pay_min = 0, pay_max = 0, pay_clean = false, heat = 14,
+		cooldown_minutes = 720, rep = 50, racket = "heists", needs = "Cargo.offered", minutes = 300, pay_by = "Cargo",
+		needs_text = "Nobody's tipped you off about a truck. Kovac knows drivers, once you've done his armoured van."},
+}
 ## How long an active gig may run when its entry doesn't say: a gig left behind (a player gone, a
 ## save loaded mid-run) fails late instead of blocking every other gig.
 const DEFAULT_MINUTES := 240
@@ -23,6 +29,8 @@ const SAVED_RACKETS: Array[String] = ["cars", "fake_cash", "jobs", "drugs", "hei
 ## Gigs used instead of LIST while not empty: tests put their own here (e.g. a "test_gig"), so
 ## no test data ships in LIST.
 static var list_override := {}
+## Scripts named by class_name (pay_by, "<Class>.<method>" needs), looked up once each.
+static var _scripts := {}
 
 
 ## The gigs in play.
@@ -77,7 +85,7 @@ func apply(sim: HustlerSim, name: String, op: Dictionary) -> String:
 				return "gig_finish needs how clean it went, 0..1, got %s" % str(clean)
 			if not op.get("extra", {}) is Dictionary:
 				return "gig_finish's extra must be a dictionary, got %s" % str(op.get("extra"))
-			return _finish(sim, g, id, float(clean))
+			return _finish(sim, g, id, float(clean), op.get("extra", {}))
 		_:
 			if g.active.get("gig") != id:
 				return "%s isn't under way." % list()[id].name
@@ -108,7 +116,7 @@ func view(sim: HustlerSim) -> Dictionary:
 	if not g.active.is_empty():
 		active = g.active.gig
 		due = g.active.started + int(list().get(active, {}).get("minutes", DEFAULT_MINUTES))
-	return {active = active, due = due, list = gigs}
+	return {active = active, due = due, started = int(g.active.get("started", -1)), list = gigs}
 
 
 ## Why gig `id` can't start now, or "".
@@ -128,15 +136,22 @@ func _start(sim: HustlerSim, g: Dictionary, id: String) -> String:
 	if why != "":
 		return why
 	g.active = {gig = id, started = sim.state.minute}
-	sim.events.append({ev = "gig_started", gig = id, name = list()[id].name})
+	sim.events.append({ev = "gig_started", gig = id, name = list()[id].name, started = sim.state.minute})
 	return ""
 
 
-func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float) -> String:
+func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float, extra: Dictionary) -> String:
 	if g.active.get("gig") != id:
 		return "%s isn't under way." % list()[id].name
 	var entry: Dictionary = list()[id]
-	var pay := roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean)
+	var pay := 0
+	var pay_by := script_of(str(entry.get("pay_by", "")))
+	if pay_by != null:
+		pay = int(pay_by.call("pay", extra, clean))
+		if pay < 0:
+			return "Nobody there buys that."
+	else:
+		pay = roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean)
 	var racket: String = entry.get("racket", "jobs")
 	if not racket in SAVED_RACKETS:
 		racket = "jobs"
@@ -150,8 +165,9 @@ func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float) -> String
 	g.active = {}
 	g.cooldown_until[id] = sim.state.minute + int(entry.get("cooldown_minutes", 0))
 	g.done[id] = int(g.done.get(id, 0)) + 1
+	Rep.add(sim, int(entry.get("rep", 0)))
 	sim.events.append({ev = "gig_done", gig = id, name = entry.name, pay = pay, clean_cash = entry.get("pay_clean", false),
-		rep = int(entry.get("rep", 0))})
+		rep = int(entry.get("rep", 0)), extra = extra.duplicate(true)})
 	return ""
 
 
@@ -163,6 +179,10 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 		return needs.trim_prefix("business:") in sim.state.businesses
 	if needs.begins_with("story:"):
 		return sim.story_met(needs.trim_prefix("story:"))
+	if needs.contains("."):
+		var by := script_of(needs.get_slice(".", 0))
+		if by != null:
+			return by.call(needs.get_slice(".", 1), sim) == true
 	var field: Variant = sim.state.get(needs)
 	if field is bool:
 		return field
@@ -170,6 +190,21 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 		return sim.call(needs) == true
 	push_error("Gigs: unknown need %s" % needs)
 	return false
+
+
+## The script whose class_name is `class_id`, or null ("" or no such class).
+static func script_of(class_id: String) -> Script:
+	if class_id == "":
+		return null
+	if not _scripts.has(class_id):
+		_scripts[class_id] = null
+		for c: Dictionary in ProjectSettings.get_global_class_list():
+			if String(c["class"]) == class_id:
+				_scripts[class_id] = load(String(c["path"]))
+				break
+		if _scripts[class_id] == null:
+			push_error("Gigs: no class called %s" % class_id)
+	return _scripts[class_id]
 
 
 static func _clock(minute: int) -> String:
