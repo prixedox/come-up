@@ -3,16 +3,18 @@ extends Node
 ## A contract (a hit) in the world: while the host's view has one, a red beacon stands over the target's
 ## corner in its part of town; within ARRIVE the target and BODYGUARDS appear, the guards fight, and the
 ## target dead asks the host for contract_done. Only in the city: the greybox has no walk graph.
-## shortcut: like RaidJob, each player meets their own target and guards; shared fights come with 9.5.
+## The beacon shows on every machine; the host runs the mark and his guards through HostEnemies (group
+## "hit"), so every co-op player meets the same men and any of them can finish the job.
 
 const BODYGUARDS := 2
 const ARRIVE := 60.0
 const BEACON_COLOUR := Color(1.0, 0.15, 0.1, 0.4)
+const GROUP := "hit"
 
 var main: Main
 var _walk: WalkGraph
+## Host: the mark, once he's out.
 var target: Pedestrian
-var _guards: Array[Pedestrian] = []
 ## The contract (its seed) the beacon and people are for.
 var _for_seed := -1
 var _reported := false
@@ -51,7 +53,9 @@ func _physics_process(_delta: float) -> void:
 		_for_seed = contract.seed
 		_reported = false
 		_show_beacon(spot(contract))
-	if target == null and Main._flat(main.player.global_position, _beacon.global_position) <= ARRIVE:
+	if not Net.is_host_or_offline() or main.enemies == null:
+		return
+	if target == null and main.enemies.nearest_distance(_beacon.global_position) <= ARRIVE:
 		_arrive(contract)
 	if target != null and not _reported and (not is_instance_valid(target) or target.is_dead()):
 		_reported = true
@@ -60,29 +64,23 @@ func _physics_process(_delta: float) -> void:
 
 func _arrive(contract: Dictionary) -> void:
 	var at := spot(contract)
-	var node := _walk.nearest(Vector2(at.x, at.z))
-	target = Pedestrian.spawn(_walk, node, contract.seed)
-	target.name = "HitTarget"
-	main.add_child(target)
-	target.global_position = at + Vector3(0, 0.05, 0)
+	target = main.enemies.spawn({id = "hit:%d:mark" % contract.seed, seed = contract.seed, at = at + Vector3(0, 0.05, 0),
+		weapon = &"", tough = false, health = 100.0, group = GROUP})
+	if target == null:
+		return
 	for i in BODYGUARDS:
-		var g := Pedestrian.spawn(_walk, node, contract.seed + 7 + i * 13)
-		g.name = "Bodyguard_%d" % i
-		g.tough = true
-		g.arm(&"pistol")
-		main.add_child(g)
-		g.global_position = at + Vector3((i * 2 - 1) * 1.8, 0.05, 1.5)
-		g.attack(main.player)
-		_guards.append(g)
-	target.flee_from(main.player.global_position)
-	main._say("That's the mark, and he's not alone. Make it quick.")
+		var g := main.enemies.spawn({id = "hit:%d:%d" % [contract.seed, i], seed = contract.seed + 7 + i * 13,
+			at = at + Vector3((i * 2 - 1) * 1.8, 0.05, 1.5), weapon = &"pistol", tough = true, health = 100.0, group = GROUP})
+		if g != null:
+			main.enemies.engage(g)
+	var near := main.enemies.nearest_body(at)
+	target.flee_from(near.global_position if near != null else main.player.global_position)
+	main._emit({ev = "done", text = "That's the mark, and he's not alone. Make it quick."})
 
 
 func _clear() -> void:
-	for g in _guards + ([target] if target != null else []):
-		if is_instance_valid(g):
-			g.queue_free()
-	_guards.clear()
+	if main.enemies != null and Net.is_host_or_offline() and (target != null or not main.enemies.group(GROUP).is_empty()):
+		main.enemies.clear(GROUP)
 	target = null
 	_for_seed = -1
 	if _beacon != null:

@@ -100,6 +100,8 @@ var front_guards: FrontGuards
 var raid_job: RaidJob
 ## Contracts' targets and bodyguards; null in the greybox (no walk graph).
 var hit_job: HitJob
+## Host-run enemies every co-op player fights (9.5); null in the greybox (no walk graph).
+var enemies: HostEnemies
 var interiors: Interiors
 var race_job: RaceJob
 var mall_job: MallJob
@@ -278,6 +280,9 @@ func _ready() -> void:
 		van_job = VanJob.new()
 		van_job.setup(self)
 		add_child(van_job)
+		enemies = HostEnemies.new()
+		add_child(enemies)
+		enemies.setup(self, walk)
 		front_guards = FrontGuards.new()
 		add_child(front_guards)
 		front_guards.setup(self, walk)
@@ -943,7 +948,8 @@ static func _crowd(xz: Vector2) -> float:
 
 
 ## A shot fired here, for the other players to see and hear (9.5). Only what it looked like travels:
-## each player's townspeople, guards and police are their own, so the hit stays on the shooter's machine.
+## each player's townspeople and police are their own, so those hits stay on the shooter's machine. A hit
+## on a host enemy's puppet asks the host for a 'hit' from the puppet's take_damage (HostEnemies).
 func _on_fired(weapon: StringName, result: Dictionary) -> void:
 	if Net.role == Net.Role.OFFLINE or not result.has("point"):
 		return
@@ -1112,6 +1118,8 @@ func witnessed(car: Car) -> bool:
 ## Host: a player (peer 1 is the host) asks for a change.
 func host_op(op: Dictionary, peer: int) -> void:
 	Net.stamp(op, peer)
+	if enemies != null and enemies.host_op(op, peer):
+		return
 	if op.get("op") == "shot":
 		_relay_shot(op, peer)
 		return
@@ -1546,7 +1554,7 @@ func snapshot() -> Dictionary:
 			parts_off = car.get_meta("parts_off"), hacked = car.has_meta("hacked"), revinned = car.has_meta("revinned"),
 			traffic = car.has_meta("carjack"), driven_by_town = car.has_meta("traffic"), armoured = car.has_meta("armoured"),
 			shipment = car.has_meta("shipment"), manager = car.has_meta("manager"), stopped = car.has_meta("stopped"), bus = car.has_meta("bus")})
-	return {cars = list, view = _sim_view()}
+	return {cars = list, view = _sim_view(), enemies = enemies.snapshot() if enemies != null else []}
 
 
 func on_peer_left(peer: int) -> void:
@@ -1753,6 +1761,8 @@ func load_snapshot(world: Dictionary) -> void:
 	for entry: Dictionary in world.cars:
 		_spawn_car(entry)
 	view = world.view
+	if enemies != null:
+		enemies.load_snapshot(world.get("enemies", []))
 	_arm_from_view()
 	_show_printer()
 	_show_watchers()
@@ -1860,6 +1870,8 @@ func apply_event(event: Dictionary) -> void:
 			if event.has("cue"):
 				Sfx.ui(StringName(event.cue))
 		_:
+			if enemies != null and enemies.on_net_event(event):
+				return
 			for job in jobs:
 				if job.on_net_event(event):
 					return
