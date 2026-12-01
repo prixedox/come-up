@@ -34,7 +34,7 @@ const PEOPLE: Array[PackedScene] = [
 ## other offer (push the fence, buy from the fixer).
 ## A van counts as at a yard or a bay this near it.
 const VAN_REACH := 14.0
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB, &"track": KEY_T}
 ## The phone keeps this many messages.
 const INBOX := 12
 ## The car radio's dial, the same in every car; &"" is off.
@@ -180,6 +180,9 @@ static var chosen_save := ""
 var _shown_candidate := -1
 var _message := ""
 var _message_s := 0.0
+## Which of Objective.candidates the waypoint and beacon show (T cycles it); -1 for the first.
+var tracked_index := -1
+var waypoint: WaypointMarker
 
 
 func _ready() -> void:
@@ -308,6 +311,9 @@ func _ready() -> void:
 	add_child(overlay)
 	hud = Hud.new()
 	overlay.add_child(hud)
+	waypoint = WaypointMarker.new()
+	overlay.add_child(waypoint)
+	waypoint.setup(self)
 	phone = Phone.new()
 	overlay.add_child(phone)
 	pause_menu = PauseMenu.new()
@@ -357,6 +363,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("radio") and seat.car != null:
 		_station = (_station + 1) % STATIONS.size()
 		_say(STATION_NAMES[STATIONS[_station]])
+	elif waypoint.takes(event):
+		waypoint.track_next()
 	elif event.is_action_pressed("crew") and seat.car == null:
 		crew_action()
 	elif event.is_action_pressed("hire") and seat.car == null and _flat(player.global_position, places.flat) <= Places.REACH:

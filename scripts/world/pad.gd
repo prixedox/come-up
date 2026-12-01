@@ -10,6 +10,8 @@ const BUTTONS := {
 	&"prev_weapon": JOY_BUTTON_LEFT_SHOULDER, &"reload": JOY_BUTTON_DPAD_DOWN, &"radio": JOY_BUTTON_DPAD_UP,
 	&"crew": JOY_BUTTON_DPAD_LEFT, &"hire": JOY_BUTTON_DPAD_RIGHT, &"phone": JOY_BUTTON_BACK, &"pause": JOY_BUTTON_START,
 	&"toggle_view": JOY_BUTTON_RIGHT_STICK,
+	# Shares d-pad right with hire: WaypointMarker.takes tracks with it only where hire has nothing to do.
+	&"track": JOY_BUTTON_DPAD_RIGHT,
 }
 ## [axis, direction]
 const AXES := {
