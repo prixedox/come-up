@@ -31,6 +31,7 @@ static func all() -> Array[SimModule]:
 			FightRing.new(),
 			Garage.new(),
 			Cons.new(),
+			Recipes.new(),
 		])
 	return _all
 

@@ -72,6 +72,8 @@ const LIST := {
 	"loan_collected": "{name} found the ${owed} once they saw the gun.",
 	"loan_written_off": "{name} skipped town with your ${amount}. Word gets round you can be stiffed.",
 	"loan_dead": "{name} won't be paying anyone now. ${amount} gone, and the street says you're bad for business.",
+	"recipe_named": "Recipe kept: {name}, {product_name} with {mixes_text} ({traits_text}).",
+	"recipe_mixed": "{name}: {units} {product_name} mixed for ${cost}. It hits {traits_text}.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {

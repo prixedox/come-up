@@ -1175,29 +1175,27 @@ func _finish_cook() -> void:
 ## A fresh batch dilutes a mixed lot back to plain product.
 func _add_stock(product: String, units: int, quality: float) -> void:
 	var lot: Dictionary = state.stock.get(product, {units = 0, quality = 0.0})
-	lot.erase("mix")
+	Drugs.clear_mix(lot)
 	lot.quality = (lot.quality * lot.units + quality * units) / (lot.units + units)
 	lot.units += units
 	state.stock[product] = lot
 
 
-## Mixes `mix` (a Drugs.MIXES id) into the whole lot of `product`, bought at the corner shop.
+## Stacks `mix` (a Drugs.MIXES id) into the whole lot of `product`, bought at the corner shop: up to
+## Drugs.MAX_MIXES different ones a lot, each turning and adding traits (Drugs.add_mix).
 func mix_drug(product: String, mix: String) -> String:
 	if not mix in Drugs.MIXES:
 		return "The shop has no %s." % mix
 	var lot: Dictionary = state.stock.get(product, {})
 	if lot.is_empty():
 		return "You've no %s on you to mix." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
-	if lot.has("mix"):
-		return "That lot's mixed already."
+	if Drugs.mix_refusal(lot, mix) != "":
+		return Drugs.mix_refusal(lot, mix)
 	var spec: Dictionary = Drugs.MIXES[mix]
 	var cost := Drugs.mix_cost(product, mix, lot.units)
 	if not _try_pay(cost):
 		return "%s for %d units is $%d." % [spec.name, lot.units, cost]
-	var units := roundi(lot.units * spec.stretch)
-	lot.quality = lot.quality * lot.units / units
-	lot.units = units
-	lot.mix = mix
+	Drugs.add_mix(product, lot, mix)
 	return ""
 
 
@@ -1205,8 +1203,8 @@ func mix_drug(product: String, mix: String) -> String:
 func _best_stock() -> String:
 	var best := ""
 	for product: String in state.stock:
-		if best == "" or Drugs.unit_price(product, state.stock[product].quality) * Drugs.mix_price(state.stock[product]) \
-				> Drugs.unit_price(best, state.stock[best].quality) * Drugs.mix_price(state.stock[best]):
+		if best == "" or Drugs.unit_price(product, state.stock[product].quality) * Drugs.mix_price(state.stock[product], product) \
+				> Drugs.unit_price(best, state.stock[best].quality) * Drugs.mix_price(state.stock[best], best):
 			best = product
 	return best
 
@@ -1230,7 +1228,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 		return
 	lot.units -= 1
-	var price := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner) * Director.price_mult(self, product, person.corner))
+	var price := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot, product) * Recipes.sale_mult(self, person.corner, product, 1) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner) * Director.price_mult(self, product, person.corner))
 	if lot.units == 0:
 		state.stock.erase(product)
 	if CaseFile.seize(self, product, price):
@@ -1253,7 +1251,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 	if lot.is_empty() or lot.units < units or units <= 0:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
-	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district) * Director.price_mult(self, product, district))
+	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot, product) * Recipes.sale_mult(self, district, product, units) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district) * Director.price_mult(self, product, district))
 	if DistrictHeat.of(state, district) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover * Skills.undercover_mult(self) * Wardrobe.undercover_mult(self):
 		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine
