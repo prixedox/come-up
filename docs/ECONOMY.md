@@ -283,3 +283,13 @@ energy drink worth +66% on halo, above the heists). `tools/balance.gd` cooks and
 
 Cough syrup does little for a player dealing by hand (a halo deal's heat rounds to 2 either way in the
 suburbs); it's meant for corner dealers, whose per-unit heat it cuts. Not measured for crews yet.
+
+### Stacked mixes, traits and saturation (2026-12-01, drug-market)
+
+A lot now takes up to 3 different mixes, stacked in order, and carries traits (Drugs.TRAITS). Each
+product starts with its own (moss calm, chalk wired, neon euphoric, halo dreamy); every mix turns one
+trait into another and adds its own. A unit fetches the mixes' price multipliers times the traits'
+price_mults against the plain product's own trait, capped at x2.2. Best stacks found by hand: chalk +
+syrup + cocoa + menthol x1.77 for 22% of the list price a unit; halo + cocoa + menthol x1.49 for 18%.
+Saturation (Recipes) checks it: every unit sold in a district takes 1.5% off that product's price there
+(floor 60%), and a day gives 12% back. Not in `tools/balance.gd` yet; the balance pass should measure it.

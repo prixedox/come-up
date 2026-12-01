@@ -10,6 +10,8 @@ const LIST := {
 	"heist_hardened": "{heist_name}: word is they've tightened up after the last time. More to take, less heat they'll stand.",
 	"heist_eased": "{heist_name}: they've let their guard down a little.",
 	"crew_bolted": "{name} lost their nerve and ran before the job ({heist_name}). No cut for them.",
+	"recipe_named": "Recipe kept: {name}, {product_name} with {mixes_text} ({traits_text}).",
+	"recipe_mixed": "{name}: {units} {product_name} mixed for ${cost}. It hits {traits_text}.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {}
