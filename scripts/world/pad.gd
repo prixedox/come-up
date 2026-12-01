@@ -12,6 +12,8 @@ const BUTTONS := {
 	&"toggle_view": JOY_BUTTON_RIGHT_STICK,
 	# Shares d-pad right with hire: WaypointMarker.takes tracks with it only where hire has nothing to do.
 	&"track": JOY_BUTTON_DPAD_RIGHT,
+	# Shares Select with the phone: CityMap opens on it only while the phone is up (Select, Select).
+	&"map": JOY_BUTTON_BACK,
 }
 ## [axis, direction]
 const AXES := {

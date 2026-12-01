@@ -34,7 +34,7 @@ const PEOPLE: Array[PackedScene] = [
 ## other offer (push the fence, buy from the fixer).
 ## A van counts as at a yard or a bay this near it.
 const VAN_REACH := 14.0
-const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB, &"track": KEY_T}
+const GAME_KEYS := {&"act": KEY_F, &"second": KEY_G, &"quality": KEY_F8, &"crew": KEY_C, &"hire": KEY_H, &"phone": KEY_TAB, &"track": KEY_T, &"map": KEY_M}
 ## The car radio's dial, the same in every car; &"" is off.
 const STATIONS: Array[StringName] = [&"radio_pop", &"radio_brass", &""]
 const STATION_NAMES := {&"radio_pop": "Radio: Pop 101", &"radio_brass": "Radio: Brass FM", &"": "Radio off"}
@@ -168,7 +168,7 @@ var weather := Weather.new()
 var music: Music
 var pause_menu: PauseMenu
 var phone: Phone
-## The player's own pin on the map (the phone's Track buttons set it), Vector3.ZERO for none.
+## The player's own pin on the map (the phone's Track buttons or a click on the city map set it), Vector3.ZERO for none.
 var custom_pin := Vector3.ZERO
 ## Host: the simulation event _show_sim_events is putting into words; its "done" texts go to the inbox.
 var _inbox_event := {}
@@ -191,6 +191,8 @@ var _message_s := 0.0
 ## Which of Objective.candidates the waypoint and beacon show (T cycles it); -1 for the first.
 var tracked_index := -1
 var waypoint: WaypointMarker
+var minimap: Minimap
+var city_map: CityMap
 
 
 func _ready() -> void:
@@ -326,12 +328,18 @@ func _ready() -> void:
 	add_child(overlay)
 	hud = Hud.new()
 	overlay.add_child(hud)
+	minimap = Minimap.new()
+	overlay.add_child(minimap)
+	minimap.setup(self)
 	waypoint = WaypointMarker.new()
 	overlay.add_child(waypoint)
 	waypoint.setup(self)
 	phone = Phone.new()
 	overlay.add_child(phone)
 	phone.setup(self)
+	city_map = CityMap.new()
+	overlay.add_child(city_map)
+	city_map.setup(self)
 	pause_menu = PauseMenu.new()
 	overlay.add_child(pause_menu)
 	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)
