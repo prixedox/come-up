@@ -35,6 +35,10 @@ Simulation (GDScript, RefCounted, no nodes) Presentation (Godot scenes)
 
 - Save = serialised simulation state (JSON), with a `version` field from the first save.
 - Migrations by version number; never break old saves silently.
+- New systems are `SimModule`s (`scripts/sim/sim_module.gd`), listed once in `SimModules.all()`. Each keeps its
+  state in its own block of `state.ext` (read back with defaults, so old saves need no version bump), answers its
+  own requests through `HustlerOps.apply`, and hooks the minute, the new day and every applied request.
+  Side jobs run as gigs (`Gigs.LIST`).
 - In co-op, the host owns the save.
 
 ## Platforms

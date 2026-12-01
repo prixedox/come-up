@@ -1683,7 +1683,8 @@ func _sim_view() -> Dictionary:
 		has_flat = s.has_flat, stock = s.stock.duplicate(true), flat = {plants = s.plants.size(),
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
-			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)}}
+			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)},
+		ext = SimModules.view(sim)}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
