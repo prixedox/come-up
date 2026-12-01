@@ -81,6 +81,17 @@ func advance(minutes: int) -> void:
 			_start_new_day()
 
 
+## Player `id`'s profile ({name, joined_day}), made on first use; a non-empty `display_name`
+## renames it. Per-player systems keep their state under this id.
+func profile(id: String, display_name := "") -> Dictionary:
+	if not state.profiles.has(id):
+		state.profiles[id] = {name = Profile.default_name(id), joined_day = state.day()}
+	var shown := Profile.clean_name(display_name)
+	if shown != "":
+		state.profiles[id].name = shown
+	return state.profiles[id]
+
+
 ## A theft where no townspeople could look (the greybox, balance runs): it is seen by chance,
 ## witness_percent of the time.
 func steal_car(tier: HustlerConfig.CarTier, district := "old_town") -> String:

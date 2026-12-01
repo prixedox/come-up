@@ -23,6 +23,9 @@ Simulation (GDScript, RefCounted, no nodes) Presentation (Godot scenes)
   In the prototype: `Net` (autoload, `scripts/net/net.gd`) carries guest requests to `Main.host_op`,
   which checks them with `HustlerOps` and broadcasts events (`spawn`, `stolen`, `removed`, `view`);
   a joining guest gets `Main.snapshot()`.
+- Each install has a lasting player id and name (`Profile`, `[player]` in `user://settings.cfg`). A guest says
+  hello with them; `Net.profiles` maps peers to profiles and `Main.host_op` stamps every request with the
+  sender's id (`op.player`), so the simulation keeps per-player blocks in `HustlerState.profiles`.
 - Player movement and vehicles use owner authority; money, inventory and anything with value are host-only.
 - Every feature is tested with two players from the start.
 
