@@ -100,9 +100,13 @@ var crew_slots := 1
 var earned := {}
 var layer_won := false
 
-## The district's heat, 0..100, and whether a crime was done today (no crime: it decays faster).
+## The hottest district's heat, 0..100, and whether a crime was done today (no crime: it decays faster).
 var heat := 0
 var crime_today := false
+## Heat by part of town (DistrictHeat): heat above is the hottest of them. Districts a crime was
+## done in today (id -> true).
+var heat_by := DistrictHeat.filled(0)
+var crime_in := {}
 ## Investigation step: 0 none, 1 rumour, 2 surveillance, 3 informant (4, the raid, resets it).
 var investigation := 0
 ## In-game minute the police seal on the garage lifts.
@@ -137,6 +141,7 @@ func to_dict() -> Dictionary:
 		officials = officials.duplicate(), market = market.duplicate(true), contraband = contraband.duplicate(),
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
 		contract = contract.duplicate(), export_done_day = export_done_day, ext = ext.duplicate(true),
+		heat_by = heat_by.duplicate(), crime_in = crime_in.duplicate(),
 	}
 
 
@@ -277,6 +282,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	if s.heat < 0 or s.heat > 100 or s.investigation < 0 or s.investigation >= HustlerConfig.new().investigation_at.size():
 		push_error("HustlerState: save has heat %d / investigation %d out of range" % [s.heat, s.investigation])
 		return null
+	DistrictHeat.read(d, s)
 	if s.crew_slots < 1 or s.clean_cash < 0 or s.laundering < 0:
 		push_error("HustlerState: save has crew_slots %d, clean_cash %d, laundering %d; expected 1+, 0+, 0+" % [s.crew_slots, s.clean_cash, s.laundering])
 		return null
