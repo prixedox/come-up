@@ -51,14 +51,13 @@ const ATMS := {
 	"atm_6": "docks", "atm_7": "docks",
 	"atm_8": "suburbs", "atm_9": "suburbs",
 }
-## Counters a fake note can go over: the corner shop (Places.store), the newsstands (ExtraPlaces) and
-## the pharmacy when the city has one. Id -> the name the messages use.
+## Counters a fake note can go over: the corner shop (Places.store) and the newsstands (ExtraPlaces). Not
+## the pharmacy: PharmacyJob owns F at its door. Id -> the name the messages use.
 const SHOPS := {
 	"store": "the corner shop",
 	"kiosk_downtown": "the downtown newsstand",
 	"kiosk_docks": "the docks newsstand",
 	"kiosk_suburbs": "the suburbs newsstand",
-	"pharmacy": "the pharmacy",
 }
 
 

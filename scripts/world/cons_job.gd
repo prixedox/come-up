@@ -8,7 +8,7 @@ extends WorldJob
 ## - Mugging: a gun aimed at someone within MUG_REACH for MUG_S and they hand over their wallet.
 ## - Skimming: F at a cash machine fits a skimmer (INSTALL_S standing there, watched or not); after
 ##   Cons.SKIM_MINUTES F takes it off with the cards it read, and G at any machine cashes them.
-## - Fake notes: F at a counter (the corner shop when you carry no product, a newsstand, the pharmacy)
+## - Fake notes: F at a counter (the corner shop when you carry no product, a newsstand)
 ##   pays with a stack of the printer's notes.
 ## Skimmers come from the fence, bought on the phone's Cons app while standing at him.
 
