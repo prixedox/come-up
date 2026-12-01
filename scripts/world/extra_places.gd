@@ -16,6 +16,9 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# StashJob: each rival's stash house, a yard in their home district (Empire.RIVALS home).
+	"stash_varga": {district = "docks", kind = "yard", label = "Stash house", mark = true},
+	"stash_kings": {district = "downtown", kind = "yard", label = "Stash house", mark = true},
 }
 
 

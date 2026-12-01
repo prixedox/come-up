@@ -77,7 +77,7 @@ func appoint_here(worker: Dictionary) -> void:
 
 ## The phone's city page: each district's control, who holds it and who runs it.
 func city_lines() -> Array[String]:
-	var lines: Array[String] = []
+	var lines: Array[String] = BossJob.city_lines(main.view)
 	var territory: Dictionary = main.view.get("territory", {})
 	for district: String in territory:
 		var t: Dictionary = territory[district]
