@@ -13,7 +13,9 @@ const HEIGHT := 3.0
 ## Where the door stands in a room: this far in from its +Z wall.
 const DOOR_IN := 1.2
 ## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour, keeper: the
-## seed of whoever works there (HustleDressing.PEOPLE's), when someone does}
+## seed of whoever works there (HustleDressing.PEOPLE's), when someone does; extra: the ExtraPlaces id
+## whose spot the room is under, for a room that is no Places field; door: false when E at the street
+## mark doesn't go in (its world job lets players in)}
 const ROOMS := {
 	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
@@ -22,6 +24,8 @@ const ROOMS := {
 	"jewels": {size = Vector2(8, 7), floor = &"carpet", wall = &"wallpaper", light = Color("fff4e0"), keeper = 53},
 	"gallery": {size = Vector2(12, 9), floor = &"planks", wall = &"wallpaper", light = Color("fffaf0")},
 	"club": {size = Vector2(8, 7), floor = &"planks", wall = &"block", light = Color("ffb070")},
+	"basement": {size = Vector2(12, 12), floor = &"concrete", wall = &"block", light = Color("ffc890"), extra = "ring_door",
+		door = false},
 }
 ## Seconds a wanted player may stay in a room with no heist going on in it.
 const EJECT_S := 2.0
@@ -37,21 +41,32 @@ func setup(game: Main) -> void:
 	main = game
 	name = "Interiors"
 	for id: String in ROOMS:
+		if mark_of(id) == Vector3.ZERO:
+			continue
 		var room := _build(id, ROOMS[id])
 		add_child(room)
-		room.global_position = main.places.get(id) - Vector3(0, DEPTH, 0)
+		room.global_position = mark_of(id) - Vector3(0, DEPTH, 0)
 		_rooms[id] = room
 
 
-## The Node3D of room `id`, for a job to furnish.
+## The street mark room `id` is under: its Places field, or its ExtraPlaces spot (ZERO when this world
+## has none).
+func mark_of(id: String) -> Vector3:
+	var extra: String = ROOMS[id].get("extra", "")
+	return main.places.extra_at(extra) if extra != "" else main.places.get(id)
+
+
+## The Node3D of room `id`, for a job to furnish (null when this world has no spot for it).
 func room(id: String) -> Node3D:
-	return _rooms[id]
+	return _rooms.get(id)
 
 
 ## The place whose street door the player stands at, or "".
 func door_outside(at: Vector3) -> String:
-	for id: String in ROOMS:
-		var mark: Vector3 = main.places.get(id)
+	for id: String in _rooms:
+		if not ROOMS[id].get("door", true):
+			continue
+		var mark := mark_of(id)
 		if at.y > mark.y - DEPTH / 2.0 and Main._flat(at, mark) <= Places.REACH:
 			return id
 	return ""
@@ -59,8 +74,8 @@ func door_outside(at: Vector3) -> String:
 
 ## The room the player is in, or "".
 func room_at(at: Vector3) -> String:
-	for id: String in ROOMS:
-		var mark: Vector3 = main.places.get(id)
+	for id: String in _rooms:
+		var mark := mark_of(id)
 		var half: Vector2 = ROOMS[id].size / 2.0
 		if at.y < mark.y - DEPTH / 2.0 and absf(at.x - mark.x) <= half.x and absf(at.z - mark.z) <= half.y:
 			return id
@@ -78,7 +93,7 @@ func use() -> bool:
 	var at := main.player.global_position
 	var inside := room_at(at)
 	if inside != "":
-		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main.player.teleport(mark_of(inside) + Vector3(0, 0.1, 0))
 		return true
 	var door := door_outside(at)
 	if door == "":
@@ -101,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	_wanted_inside_s += delta
 	if _wanted_inside_s >= EJECT_S:
 		_wanted_inside_s = 0.0
-		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main.player.teleport(mark_of(inside) + Vector3(0, 0.1, 0))
 		main._say("Sirens at the door: you can't hide in here. Run.")
 
 
@@ -210,6 +225,24 @@ static func _furniture(id: String, size: Vector2) -> Array:
 			# Benches down the middle; the walls are for the paintings (GalleryJob).
 			return [[Vector3(1.6, 0.45, 0.5), Vector3(-2.0, 0, 2.6), Color("3a3a3e")],
 				[Vector3(1.6, 0.45, 0.5), Vector3(2.0, 0, 2.6), Color("3a3a3e")]]
+		"basement":
+			# The fight ring (FightJob): four low rope boxes round a square, low enough to step over, a post
+			# at each corner; crates at the back for the crowd and the bookie's table by the door.
+			var c := FightJob.RING_CENTRE
+			var span := FightJob.RING_HALF * 2.0
+			var low := FightJob.ROPE_HEIGHT
+			var rope := Color("b02a22")
+			var out := [[Vector3(span, low, 0.15), c + Vector3(0, 0, -FightJob.RING_HALF), rope],
+				[Vector3(span, low, 0.15), c + Vector3(0, 0, FightJob.RING_HALF), rope],
+				[Vector3(0.15, low, span), c + Vector3(-FightJob.RING_HALF, 0, 0), rope],
+				[Vector3(0.15, low, span), c + Vector3(FightJob.RING_HALF, 0, 0), rope]]
+			for x in [-1, 1]:
+				for z in [-1, 1]:
+					out.append([Vector3(0.22, 1.1, 0.22), c + Vector3(x * FightJob.RING_HALF, 0, z * FightJob.RING_HALF), Color("2a2a2c")])
+			out.append([Vector3(1.0, 0.8, 1.0), Vector3(left + 0.7, 0, back + 0.7), Color("6e5038")])
+			out.append([Vector3(1.0, 0.8, 1.0), Vector3(size.x / 2.0 - 0.7, 0, back + 0.7), Color("6e5038")])
+			out.append([Vector3(1.4, 0.8, 0.7), Vector3(left + 1.2, 0, size.y / 2.0 - 1.4), Color("4a3a2a")])
+			return out
 	push_error("Interiors._furniture: no furniture for room %s" % id)
 	return []
 
@@ -271,6 +304,8 @@ static func texture(kind: StringName) -> Image:
 					c = Color("6a6c70") if y % 16 == 0 or (x + (y / 16) * 16) % 32 == 0 else Color("a4a6a8")
 				&"ceiling":
 					c = Color("e6e2da")
+				&"concrete":
+					c = Color("4c4a46") if (x * 7 + y * 3) % 61 == 0 else Color("6c6a66").lightened(rng.randf_range(0.0, 0.08))
 				_:
 					push_error("Interiors.texture: no texture %s" % kind)
 					c = Color.MAGENTA

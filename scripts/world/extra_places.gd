@@ -16,6 +16,8 @@ const CLEAR := 12.0
 const LIST := {
 	# DirectorJob: crew family debts are wired from here.
 	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+	# FightJob: the fight ring's basement door; its BASEMENT mark is FightJob's own, lit at night only.
+	"ring_door": {district = "docks", kind = "door", label = "BASEMENT", mark = false},
 }
 
 

@@ -210,6 +210,7 @@ func _ready() -> void:
 	# The engine's sounds synthesise on a worker while the world builds; nothing plays before the wait.
 	WorkSounds.register()
 	CrimeSounds.register()
+	FightJob.register_sounds()
 	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
 	var score := WorkerThreadPool.add_task(SoundBank.warm_music)
 	_add_environment()
@@ -303,6 +304,7 @@ func _ready() -> void:
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
 	register_job(DirectorJob.new())
+	register_job(FightJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
