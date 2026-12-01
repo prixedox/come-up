@@ -9,12 +9,15 @@ extends SimModule
 ## when finished), cooldown_minutes (from finishing to the next start), rep (street rep it is
 ## worth, added and carried on gig_done), racket (the earnings it counts to: one of SAVED_RACKETS),
 ## needs (optional: a HustlerState bool field such as "has_flat", "business:<id>", "biz:<id>" (owned
-## and not torched, Biz.working), "story:<contact>", "case:<what>" (CaseFile.needs) or a HustlerSim
-## method name returning bool), needs_text (optional refusal), minutes (optional: how long it may run
-## before it fails as late, default DEFAULT_MINUTES), bonus_clean (optional: clean cash paid on top,
-## whatever the pay), max_mult (optional: the most a gig_finish's extra.mult may multiply the pay by,
-## default 1.0), clean_pay_needs (optional: a need as in `needs`; while it is met, gig_finish with
-## clean_pay true pays clean cash)}. Later systems add their gigs here.
+## and not torched, Biz.working), "story:<contact>", "case:<what>" (CaseFile.needs),
+## "<ClassName>.<static method>" (called with the sim) or a HustlerSim method name returning bool),
+## needs_text (optional refusal), minutes (optional: how long it may run before it fails as late,
+## default DEFAULT_MINUTES), bonus_clean (optional: clean cash paid on top, whatever the pay), max_mult
+## (optional: the most a gig_finish's extra.mult may multiply the pay by, default 1.0),
+## clean_pay_needs (optional: a need as in `needs`; while it is met, gig_finish with clean_pay true
+## pays clean cash), pay_by (optional: the class_name of a script whose static pay(extra: Dictionary,
+## clean: float) -> int pays the gig instead of the pay range; below 0 refuses the finish)}.
+## Later systems add their gigs here.
 const LIST := {
 	# BizJob: the pizzeria's special orders, a box to a drop within 8 minutes of play.
 	"pizza_drop": {name = "Pizza drop", pay_min = 250, pay_max = 600, pay_clean = false, bonus_clean = 120, heat = 2,
@@ -34,6 +37,10 @@ const LIST := {
 		needs_text = "Nobody trusts a nobody behind the wheel of a getaway. Get the shark off your back first."},
 	"fare": {name = "Hot fare", pay_min = 80, pay_max = 400, pay_clean = false, heat = 0, cooldown_minutes = 20, rep = 0,
 		racket = "jobs", minutes = 300, max_mult = 1.8, clean_pay_needs = "business:taxi"},
+	# HijackJob: stop Kovac's tipped box truck, take it, sell the load to a buyer (Cargo pays).
+	"hijack": {name = "Cargo truck hijack", pay_min = 0, pay_max = 0, pay_clean = false, heat = 14,
+		cooldown_minutes = 720, rep = 50, racket = "heists", needs = "Cargo.offered", minutes = 300, pay_by = "Cargo",
+		needs_text = "Nobody's tipped you off about a truck. Kovac knows drivers, once you've done his armoured van."},
 }
 ## How long an active gig may run when its entry doesn't say: a gig left behind (a player gone, a
 ## save loaded mid-run) fails late instead of blocking every other gig.
@@ -45,6 +52,8 @@ const SAVED_RACKETS: Array[String] = ["cars", "fake_cash", "jobs", "drugs", "hei
 ## Gigs used instead of LIST while not empty: tests put their own here (e.g. a "test_gig"), so
 ## no test data ships in LIST.
 static var list_override := {}
+## Scripts named by class_name (pay_by, "<Class>.<method>" needs), looked up once each.
+static var _scripts := {}
 
 
 ## The gigs in play.
@@ -106,7 +115,8 @@ func apply(sim: HustlerSim, name: String, op: Dictionary) -> String:
 			var entry: Dictionary = list()[id]
 			var clean_pay: bool = op.get("clean_pay", false) is bool and op.get("clean_pay", false) and entry.has("clean_pay_needs") \
 				and _needs_met(sim, str(entry.clean_pay_needs))
-			return _finish(sim, g, id, float(clean), clampf(float(mult), 1.0, maxf(1.0, float(entry.get("max_mult", 1.0)))), clean_pay)
+			return _finish(sim, g, id, float(clean), clampf(float(mult), 1.0, maxf(1.0, float(entry.get("max_mult", 1.0)))), clean_pay,
+				extra)
 		_:
 			if g.active.get("gig") != id:
 				return "%s isn't under way." % list()[id].name
@@ -137,7 +147,7 @@ func view(sim: HustlerSim) -> Dictionary:
 	if not g.active.is_empty():
 		active = g.active.gig
 		due = g.active.started + int(list().get(active, {}).get("minutes", DEFAULT_MINUTES))
-	return {active = active, due = due, list = gigs}
+	return {active = active, due = due, started = int(g.active.get("started", -1)), list = gigs}
 
 
 ## Why gig `id` can't start now, or "".
@@ -157,17 +167,26 @@ func _start(sim: HustlerSim, g: Dictionary, id: String) -> String:
 	if why != "":
 		return why
 	g.active = {gig = id, started = sim.state.minute}
-	sim.events.append({ev = "gig_started", gig = id, name = list()[id].name})
+	sim.events.append({ev = "gig_started", gig = id, name = list()[id].name, started = sim.state.minute})
 	return ""
 
 
-## Pays gig `id`: a roll between pay_min and pay_max, times `clean` and `mult` (a bonus up to the
-## entry's max_mult); in clean cash when the entry pays clean or `clean_pay` (its clean_pay_needs met).
-func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float, mult := 1.0, clean_pay := false) -> String:
+## Pays gig `id`: its pay_by script's pay(extra, clean), or a roll between pay_min and pay_max, times
+## `clean` and `mult` (a bonus up to the entry's max_mult); in clean cash when the entry pays clean or
+## `clean_pay` (its clean_pay_needs met).
+func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float, mult := 1.0, clean_pay := false,
+		extra := {}) -> String:
 	if g.active.get("gig") != id:
 		return "%s isn't under way." % list()[id].name
 	var entry: Dictionary = list()[id]
-	var pay := roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean * mult)
+	var pay := 0
+	var pay_by := script_of(str(entry.get("pay_by", "")))
+	if pay_by != null:
+		pay = int(pay_by.call("pay", extra, clean))
+		if pay < 0:
+			return "Nobody there buys that."
+	else:
+		pay = roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean * mult)
 	var paid_clean: bool = entry.get("pay_clean", false) or clean_pay
 	var racket: String = entry.get("racket", "jobs")
 	if not racket in SAVED_RACKETS:
@@ -186,7 +205,7 @@ func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float, mult := 1
 	g.done[id] = int(g.done.get(id, 0)) + 1
 	Rep.add(sim, int(entry.get("rep", 0)))
 	sim.events.append({ev = "gig_done", gig = id, name = entry.name, pay = pay, clean_cash = paid_clean,
-		rep = int(entry.get("rep", 0)), bonus_clean = bonus})
+		rep = int(entry.get("rep", 0)), bonus_clean = bonus, extra = extra.duplicate(true)})
 	return ""
 
 
@@ -202,6 +221,10 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 		return sim.story_met(needs.trim_prefix("story:"))
 	if needs.begins_with("case:"):
 		return CaseFile.needs(sim, needs.trim_prefix("case:"))
+	if needs.contains("."):
+		var by := script_of(needs.get_slice(".", 0))
+		if by != null:
+			return by.call(needs.get_slice(".", 1), sim) == true
 	var field: Variant = sim.state.get(needs)
 	if field is bool:
 		return field
@@ -209,6 +232,21 @@ static func _needs_met(sim: HustlerSim, needs: String) -> bool:
 		return sim.call(needs) == true
 	push_error("Gigs: unknown need %s" % needs)
 	return false
+
+
+## The script whose class_name is `class_id`, or null ("" or no such class).
+static func script_of(class_id: String) -> Script:
+	if class_id == "":
+		return null
+	if not _scripts.has(class_id):
+		_scripts[class_id] = null
+		for c: Dictionary in ProjectSettings.get_global_class_list():
+			if String(c["class"]) == class_id:
+				_scripts[class_id] = load(String(c["path"]))
+				break
+		if _scripts[class_id] == null:
+			push_error("Gigs: no class called %s" % class_id)
+	return _scripts[class_id]
 
 
 static func _clock(minute: int) -> String:

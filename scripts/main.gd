@@ -326,6 +326,7 @@ func _ready() -> void:
 	pharmacy_job = register_job(PharmacyJob.new()) as PharmacyJob
 	register_job(TailJob.new())
 	register_job(FenceDocksJob.new())
+	register_job(HijackJob.new())
 	# A world with streets follows hot crates with a tail car (TailJob); the greybox keeps the hidden roll.
 	config.tail_in_world = lanes != null
 	jewel_job = JewelJob.new()

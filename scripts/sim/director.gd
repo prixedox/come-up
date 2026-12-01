@@ -86,6 +86,10 @@ const CARDS := {
 		brief = "The payphone's ringing off the hook: a crew needs a driver today. Answer it (F at the payphone) and get them clear."},
 	"corner_contested": {name = "Corner contested", weight = 8, min_day = 1, cooldown_days = 2, needs = "turf", kind = "event",
 		ev = "turf_contested", flag = "corner_contested", scope = "turf", mult = 1.0, days = 1},
+	# Dealt, it also opens the hijack gig (Cargo.offered) and the truck takes to the road (HijackJob).
+	"cargo_tip": {name = "Cargo tip", weight = 6, min_day = 2, cooldown_days = 4, needs = "story:kovac", kind = "opportunity",
+		op = "gig_finish", when = {gig = "hijack"}, pay = 1000, hours = 24, proof_ev = "gig_done",
+		brief = "A driver who talks too much: a loaded box truck is on the road today (the beacon). Stop it, take it, sell the load to a buyer."},
 }
 
 
