@@ -24,7 +24,7 @@ const DUE_MINUTES := 240
 ## District -> its share of a crate's price; missing means 1.0.
 const DISTRICT_MULT := {"downtown": 1.1, "docks": 0.9}
 ## Selling on the ground of a rival that isn't broken: their buyers pay this much more, the rival is
-## this much angrier, and (with Rivals in play) this much stronger.
+## this much angrier, and this much stronger.
 const RIVAL_GROUND := 1.2
 const RIVAL_ANGER := 15
 const RIVAL_STRENGTH := 10
@@ -171,7 +171,7 @@ func _sell(sim: HustlerSim, a: Dictionary, op: Dictionary) -> String:
 	a.crate = {}
 	var rival_text := ""
 	if rival_ground:
-		rival_text = " %s won't like guns going round on their ground." % String(Empire.RIVALS[rival].name).capitalize()
+		rival_text = " %s won't like guns going round on their ground." % Rivals.name_of(sim, rival).capitalize()
 	sim.events.append({ev = "arms_sold", crate = c.crate, name = CRATES[c.crate].name,
 		what = String(CRATES[c.crate].name).to_lower(), pay = pay, district = district,
 		district_name = Districts.name_of(district), rival = rival if rival_ground else "", rival_text = rival_text})
@@ -192,33 +192,18 @@ static func _rival_of(district: String) -> String:
 	return String(Empire.DISTRICTS.get(district, {}).get("rival", ""))
 
 
-## Whether `district`'s rival is still standing (not broken by Rivals, when that system is in play).
+## Whether `district`'s rival is still standing (an outfit holds it, not broken by Rivals).
 static func _rival_standing(sim: HustlerSim, district: String) -> bool:
 	var rival := _rival_of(district)
-	if rival == "" or not sim.state.rivals.has(rival):
-		return false
-	var rivals := SimModules.by_key("rivals")
-	if rivals == null:
-		return true
-	if rivals.has_method("broken"):
-		return not rivals.call("broken", sim, rival)
-	var r: Variant = data(sim, "rivals").get(rival)
-	if r is Dictionary and _number(r.get("strength")):
-		return float(r.strength) > 0.0
-	return true
+	return rival != "" and sim.state.rivals.has(rival) and not Rivals.broken(sim, rival)
 
 
-## With Rivals in play, `rival` grows stronger on the guns.
+## `rival`'s outfit grows stronger on the guns.
 static func _strengthen(sim: HustlerSim, rival: String) -> void:
-	var rivals := SimModules.by_key("rivals")
-	if rivals == null:
+	if Rivals.broken(sim, rival):
 		return
-	if rivals.has_method("add_strength"):
-		rivals.call("add_strength", sim, rival, RIVAL_STRENGTH)
-		return
-	var r: Variant = data(sim, "rivals").get(rival)
-	if r is Dictionary and _number(r.get("strength")):
-		r.strength = mini(100, int(r.strength) + RIVAL_STRENGTH)
+	var o := Rivals.outfit(sim, rival)
+	o.strength = mini(Rivals.STRENGTH, int(o.strength) + RIVAL_STRENGTH)
 
 
 ## "14:00" for game minute `minute` (as the HUD's clock reads).

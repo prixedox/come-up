@@ -178,7 +178,8 @@ func _ambush(crate: Dictionary, meet: Vector3, key: int) -> void:
 		if p != null:
 			main.enemies.engage(p)
 	var rival: String = Empire.DISTRICTS.get(String(crate.buyer_district), {}).get("rival", "")
-	var who: String = String(Empire.RIVALS[rival].name).capitalize() if rival in Empire.RIVALS else "Somebody"
+	var outfit: Dictionary = main.view.get("ext", {}).get(Rivals.KEY, {}).get("outfits", {}).get(rival, {})
+	var who: String = String(outfit.get("display_name", Empire.RIVALS[rival].name)).capitalize() if rival in Empire.RIVALS else "Somebody"
 	main._emit({ev = "done", text = "It's a setup: %s knew about the crate. Put their men down, then hand it over." % who})
 
 
