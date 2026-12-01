@@ -7,12 +7,14 @@ extends SimModule
 
 ## Gig id -> {name, pay_min, pay_max, pay_clean: bool (pays clean cash, not dirty), heat (added
 ## when finished), cooldown_minutes (from finishing to the next start), rep (street rep it is
-## worth, carried on gig_done), racket (the earnings it counts to: one of SAVED_RACKETS), needs
-## (optional: a HustlerState bool field such as "has_flat", "business:<id>", "biz:<id>" (owned and
-## not torched, Biz.working), "story:<contact>", "case:<what>" (CaseFile.needs) or a HustlerSim method
-## name returning bool), needs_text (optional refusal), minutes (optional: how long it may run before
-## it fails as late, default DEFAULT_MINUTES), bonus_clean (optional: clean cash paid on top, whatever
-## the pay)}. Later systems add their gigs here.
+## worth, added and carried on gig_done), racket (the earnings it counts to: one of SAVED_RACKETS),
+## needs (optional: a HustlerState bool field such as "has_flat", "business:<id>", "biz:<id>" (owned
+## and not torched, Biz.working), "story:<contact>", "case:<what>" (CaseFile.needs) or a HustlerSim
+## method name returning bool), needs_text (optional refusal), minutes (optional: how long it may run
+## before it fails as late, default DEFAULT_MINUTES), bonus_clean (optional: clean cash paid on top,
+## whatever the pay), max_mult (optional: the most a gig_finish's extra.mult may multiply the pay by,
+## default 1.0), clean_pay_needs (optional: a need as in `needs`; while it is met, gig_finish with
+## clean_pay true pays clean cash)}. Later systems add their gigs here.
 const LIST := {
 	# BizJob: the pizzeria's special orders, a box to a drop within 8 minutes of play.
 	"pizza_drop": {name = "Pizza drop", pay_min = 250, pay_max = 600, pay_clean = false, bonus_clean = 120, heat = 2,
@@ -26,6 +28,12 @@ const LIST := {
 	"lose_evidence": {name = "Lose the evidence", pay_min = 0, pay_max = 0, pay_clean = false, heat = 5,
 		cooldown_minutes = 0, rep = 6, racket = "jobs", needs = "case:indicted",
 		needs_text = "No indictment, no file worth losing.", minutes = 90},
+	# Driving gigs (GetawayJob, FareJob). A game minute is a real second, so their minutes are generous.
+	"getaway": {name = "Getaway job", pay_min = 1500, pay_max = 4000, pay_clean = false, heat = 10, cooldown_minutes = 360,
+		rep = 30, racket = "jobs", needs = "layer_won", minutes = 600,
+		needs_text = "Nobody trusts a nobody behind the wheel of a getaway. Get the shark off your back first."},
+	"fare": {name = "Hot fare", pay_min = 80, pay_max = 400, pay_clean = false, heat = 0, cooldown_minutes = 20, rep = 0,
+		racket = "jobs", minutes = 300, max_mult = 1.8, clean_pay_needs = "business:taxi"},
 }
 ## How long an active gig may run when its entry doesn't say: a gig left behind (a player gone, a
 ## save loaded mid-run) fails late instead of blocking every other gig.
@@ -89,9 +97,16 @@ func apply(sim: HustlerSim, name: String, op: Dictionary) -> String:
 			var clean: Variant = op.get("clean", 1.0)
 			if not ((clean is float or clean is int) and clean >= 0.0 and clean <= 1.0):
 				return "gig_finish needs how clean it went, 0..1, got %s" % str(clean)
-			if not op.get("extra", {}) is Dictionary:
-				return "gig_finish's extra must be a dictionary, got %s" % str(op.get("extra"))
-			return _finish(sim, g, id, float(clean))
+			var extra: Variant = op.get("extra", {})
+			if not extra is Dictionary:
+				return "gig_finish's extra must be a dictionary, got %s" % str(extra)
+			var mult: Variant = extra.get("mult", 1.0)
+			if not ((mult is float or mult is int) and mult >= 0.0):
+				return "gig_finish's extra.mult must be a number, got %s" % str(mult)
+			var entry: Dictionary = list()[id]
+			var clean_pay: bool = op.get("clean_pay", false) is bool and op.get("clean_pay", false) and entry.has("clean_pay_needs") \
+				and _needs_met(sim, str(entry.clean_pay_needs))
+			return _finish(sim, g, id, float(clean), clampf(float(mult), 1.0, maxf(1.0, float(entry.get("max_mult", 1.0)))), clean_pay)
 		_:
 			if g.active.get("gig") != id:
 				return "%s isn't under way." % list()[id].name
@@ -146,15 +161,18 @@ func _start(sim: HustlerSim, g: Dictionary, id: String) -> String:
 	return ""
 
 
-func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float) -> String:
+## Pays gig `id`: a roll between pay_min and pay_max, times `clean` and `mult` (a bonus up to the
+## entry's max_mult); in clean cash when the entry pays clean or `clean_pay` (its clean_pay_needs met).
+func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float, mult := 1.0, clean_pay := false) -> String:
 	if g.active.get("gig") != id:
 		return "%s isn't under way." % list()[id].name
 	var entry: Dictionary = list()[id]
-	var pay := roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean)
+	var pay := roundi(sim._roll(int(entry.pay_min), maxi(int(entry.pay_min), int(entry.pay_max))) * clean * mult)
+	var paid_clean: bool = entry.get("pay_clean", false) or clean_pay
 	var racket: String = entry.get("racket", "jobs")
 	if not racket in SAVED_RACKETS:
 		racket = "jobs"
-	if entry.get("pay_clean", false):
+	if paid_clean:
 		sim.state.clean_cash += pay
 		sim.state.earned[racket] = sim.state.earned.get(racket, 0) + pay
 	else:
@@ -166,7 +184,8 @@ func _finish(sim: HustlerSim, g: Dictionary, id: String, clean: float) -> String
 	g.active = {}
 	g.cooldown_until[id] = sim.state.minute + int(entry.get("cooldown_minutes", 0))
 	g.done[id] = int(g.done.get(id, 0)) + 1
-	sim.events.append({ev = "gig_done", gig = id, name = entry.name, pay = pay, clean_cash = entry.get("pay_clean", false),
+	Rep.add(sim, int(entry.get("rep", 0)))
+	sim.events.append({ev = "gig_done", gig = id, name = entry.name, pay = pay, clean_cash = paid_clean,
 		rep = int(entry.get("rep", 0)), bonus_clean = bonus})
 	return ""
 

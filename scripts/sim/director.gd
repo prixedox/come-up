@@ -76,6 +76,10 @@ const CARDS := {
 		kind = "opportunity", watch = "car", loss = 0.2, hours = 24,
 		brief = "One of your stolen cars is on a police list: sell it, chop it, ship it or strip it, or it loses a fifth of its value."},
 	"business_torched": {name = "Business torched", weight = 5, min_day = 1, cooldown_days = 4, needs = "biz_target", kind = "damage"},
+	# The payphone rings for a driver (GetawayJob answers it with F at the payphone).
+	"getaway_call": {name = "Payphone ring", weight = 6, min_day = 2, cooldown_days = 3, needs = "layer_won", kind = "opportunity",
+		op = "gig_finish", when = {gig = "getaway"}, pay = 1000, hours = 12, proof_ev = "gig_done",
+		brief = "The payphone's ringing off the hook: a crew needs a driver today. Answer it (F at the payphone) and get them clear."},
 }
 
 
