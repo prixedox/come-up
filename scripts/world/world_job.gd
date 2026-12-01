@@ -57,6 +57,12 @@ func on_net_event(_e: Dictionary) -> bool:
 	return false
 
 
+## Host: a player's request (Net.request_op) before Main and HustlerOps see it: true when the job
+## answered it, false to pass it on (a job may only watch one, a "shot" say, and still pass it on).
+func host_op(_op: Dictionary, _peer: int) -> bool:
+	return false
+
+
 ## True when `at` is within Places.REACH of `place` on the ground, the reach of every mark.
 static func near(at: Vector3, place: Vector3) -> bool:
 	return place != Vector3.ZERO and Main._flat(at, place) <= Places.REACH
