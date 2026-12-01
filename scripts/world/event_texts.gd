@@ -10,6 +10,7 @@ const LIST := {
 	"heist_hardened": "{heist_name}: word is they've tightened up after the last time. More to take, less heat they'll stand.",
 	"heist_eased": "{heist_name}: they've let their guard down a little.",
 	"crew_bolted": "{name} lost their nerve and ran before the job ({heist_name}). No cut for them.",
+	"skill_up": "{name} got better at {skill_name}: level {level}, {perk}.",
 }
 ## ev name -> UI sound cue played with the line (Sfx.ui), for the events that want one.
 const CUES := {}

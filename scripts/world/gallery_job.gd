@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 func sees(at: Vector3) -> bool:
 	var to := at - guard.global_position
 	to.y = 0.0
-	if to.length() > SIGHT:
+	if to.length() > SIGHT - Skills.sight_cut_m(SkillEffects.my_level(main, "stealth")):
 		return false
 	return to.normalized().dot(Vector3(_dir, 0, 0)) >= SIGHT_COS
 

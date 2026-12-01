@@ -63,7 +63,8 @@ var pick_cameras := -1
 var layout := {}
 ## Lies the radio will still believe.
 var radio_answers := 2
-## Multiplies every guard's and camera's sight (skills, modifiers). Set before start().
+## Multiplies every guard's and camera's sight (modifiers). Set before start(). The players' stealth
+## skill (SkillEffects.crew_sight_mult) shortens it further each tick.
 var sight_mult := 1.0
 ## Host: (target: Node3D) -> bool, whether a player is crouched or in shadow. Unset: in shadow by night.
 var concealed := Callable()
@@ -328,11 +329,12 @@ func _physics_process(delta: float) -> void:
 		for g in guards:
 			if g.is_down():
 				seen_by_guards.append({pos = g.global_position, concealed = true, body = true})
+	var sight := sight_mult * SkillEffects.crew_sight_mult(main)
 	for g in guards:
-		g.sight_mult = sight_mult
+		g.sight_mult = sight
 		g.tick(delta, seen_by_guards, space)
 	for c in cameras:
-		c.sight_mult = sight_mult
+		c.sight_mult = sight
 		c.tick(delta, people, space)
 		if c.enabled and c.meter > StealthGuard.SUSPICIOUS_AT and not alarmed:
 			var near := _nearest_guard(c.last_seen, CALL_GUARD)

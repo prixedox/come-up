@@ -337,6 +337,7 @@ func _ready() -> void:
 	phone = Phone.new()
 	overlay.add_child(phone)
 	phone.setup(self)
+	Phone.add_app("me", "Me", SkillEffects.phone_rows)
 	city_map = CityMap.new()
 	overlay.add_child(city_map)
 	city_map.setup(self)
@@ -857,7 +858,7 @@ func _start_cook() -> void:
 	elif view.flat.cooking != "":
 		_say("The bench is busy.")
 	else:
-		_cooking = CookMinigame.new(_rng.randi())
+		_cooking = CookMinigame.new(_rng.randi(), Skills.cook_assist(SkillEffects.my_level(self, "cooking")))
 
 
 ## Whether the player stands at the money van's door: E there does nothing but say so.
@@ -925,6 +926,7 @@ func _arm_from_view() -> void:
 		if not arsenal.states.has(StringName(id)):
 			var spec := WeaponSpecs.get_spec(StringName(id))
 			arsenal.give(StringName(id), spec.get("mag", 0) + spec.get("pickup_ammo", 0))
+	SkillEffects.steady_aim(self)
 
 
 ## Killed: patched up at the motel with a hospital bill, no longer wanted.
