@@ -101,19 +101,11 @@ func view(sim: HustlerSim) -> Dictionary:
 	return {cars = cars, slots = slots(sim), getaway = has_getaway(sim)}
 
 
-## How many cars the crew may keep now: BASE_SLOTS with the garage rented, plus a slot for each
-## owned safehouse that has one (Properties, block "props", when that system is in the game).
+## How many cars the crew may keep now: BASE_SLOTS with the garage rented, plus each owned
+## safehouse's garage slots (Properties).
 static func slots(sim: HustlerSim) -> int:
 	var out := BASE_SLOTS if sim.state.has_garage else 0
-	var props := SimModules.by_key("props")
-	var owned: Variant = sim.state.ext.get("props", {}).get("owned", {}) if sim.state.ext.get("props") is Dictionary else {}
-	if props != null and owned is Dictionary:
-		var list: Variant = props.get_script().get_script_constant_map().get("LIST", {})
-		if list is Dictionary:
-			for id: Variant in owned:
-				var entry: Variant = list.get(id, {})
-				if entry is Dictionary:
-					out += int(entry.get("garage", entry.get("garage_slot", entry.get("garage_slots", 0))))
+	out += Properties.garage_slots(sim)
 	return mini(out, MAX_SLOTS)
 
 
