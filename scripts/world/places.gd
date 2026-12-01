@@ -64,6 +64,8 @@ var race := Vector3.ZERO
 var mall := Vector3.ZERO
 ## A car to be sold whole must stand within this of the dealer's mark.
 var dealer_lot := 9.0
+## Each district's dealing corner (Districts.LIST id -> where): crew dealing there stand at it (CrewBodies).
+var corners := {}
 ## ExtraPlaces' entries where this world put them (id -> where), for activities added after the places above.
 var extra := {}
 ## Package drops, taken in turn: the n-th job delivers to drops[n % drops.size()].
@@ -100,6 +102,8 @@ func points() -> Array[Vector3]:
 	for at: Vector3 in fronts.values():
 		out.append(at)
 	out.append_array(drops)
+	for at: Vector3 in corners.values():
+		out.append(at)
 	for at: Vector3 in extra.values():
 		out.append(at)
 	return out
