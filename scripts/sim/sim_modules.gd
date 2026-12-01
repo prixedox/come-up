@@ -30,6 +30,7 @@ static func all() -> Array[SimModule]:
 			HintsState.new(),
 			FightRing.new(),
 			Garage.new(),
+			Cons.new(),
 		])
 	return _all
 

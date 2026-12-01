@@ -340,6 +340,7 @@ func _ready() -> void:
 	config.tail_in_world = lanes != null
 	jewel_job = register_job(JewelJob.new()) as JewelJob
 	register_job(ModShopJob.new())
+	register_job(ConsJob.new())
 	shipment_job = ShipmentJob.new()
 	shipment_job.setup(self)
 	add_child(shipment_job)
