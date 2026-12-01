@@ -13,7 +13,10 @@ const KINDS: Array[String] = ["shopfront", "yard", "kerb", "door"]
 const CLEAR := 12.0
 ## id -> {district (a Districts.LIST key), kind (one of KINDS), label (the mark's text), mark: bool}.
 ## Later activities add their entries here.
-const LIST := {}
+const LIST := {
+	# DirectorJob: crew family debts are wired from here.
+	"wire": {district = "old_town", kind = "shopfront", label = "Money wire", mark = true},
+}
 
 
 ## LIST's ids in a fixed order, so every world places them the same way each time.

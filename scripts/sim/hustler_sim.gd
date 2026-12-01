@@ -1066,8 +1066,9 @@ func start_cook(product: String, quality: float) -> String:
 		return "Rent the flat first."
 	if not state.cook.is_empty():
 		return "The bench is busy."
-	if not _try_pay(spec.ingredients):
-		return "The ingredients cost $%d." % spec.ingredients
+	var ingredients := roundi(spec.ingredients * Director.cost_mult(self, "ingredients"))
+	if not _try_pay(ingredients):
+		return "The ingredients cost $%d." % ingredients
 	state.cook = {product = product, ready_at = state.minute + spec.cook_minutes, quality = quality}
 	return ""
 
@@ -1144,7 +1145,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 		return
 	lot.units -= 1
-	var price := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner))
+	var price := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * Districts.price_mult(person.corner, product) * Empire.market_mult(self, product) * Empire.street_mult(self, person.corner) * Director.price_mult(self, product, person.corner))
 	if lot.units == 0:
 		state.stock.erase(product)
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
@@ -1164,7 +1165,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 	if lot.is_empty() or lot.units < units or units <= 0:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
-	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district))
+	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district) * Director.price_mult(self, product, district))
 	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine

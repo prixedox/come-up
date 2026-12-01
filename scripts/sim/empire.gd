@@ -274,20 +274,9 @@ static func _loot(sim: HustlerSim, rival: String) -> void:
 	sim.events.append({ev = "rival_hit", rival = rival, what = "robbed you of $%d" % taken})
 
 
-## The director's daily card, after the Hustler layer: a market shift, a police operation or a quiet day.
+## The director's daily card, after the Hustler layer: one card from Director's deck.
 static func _director(sim: HustlerSim) -> void:
-	for product: String in sim.state.market.keys():
-		if sim.state.market[product].until < sim.state.day():
-			sim.state.market.erase(product)
-	var card := sim._roll(1, 100)
-	if card <= 20:
-		var product: String = Drugs.PRODUCTS.keys()[sim._roll(0, Drugs.PRODUCTS.size() - 1)]
-		var up := sim._roll(0, 1) == 1
-		sim.state.market[product] = {mult = 1.5 if up else 0.6, until = sim.state.day() + 3}
-		sim.events.append({ev = "market", product = product, up = up})
-	elif card <= 32:
-		sim._add_heat(8)
-		sim.events.append({ev = "police_operation"})
+	Director.deal(sim)
 
 
 ## What `product` sells for today against its usual street price.
