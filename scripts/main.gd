@@ -193,6 +193,8 @@ var tracked_index := -1
 var waypoint: WaypointMarker
 var minimap: Minimap
 var city_map: CityMap
+## HOSPITALISED / BUSTED: holds the keys until the player goes on (DownScreen).
+var down_screen: DownScreen
 
 
 func _ready() -> void:
@@ -343,6 +345,13 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	overlay.add_child(pause_menu)
 	pause_menu.setup(settings, _settings_path(), camera, _set_quality, _save_and_quit)
+	down_screen = DownScreen.new()
+	overlay.add_child(down_screen)
+	down_screen.setup(self)
+	hud.watch_phone(phone)
+	var morning := MorningReport.new()
+	add_child(morning)
+	morning.setup(self)
 	PauseMenu.apply_all(settings, camera)
 	for action: StringName in GAME_KEYS:
 		if not InputMap.has_action(action):
@@ -937,6 +946,7 @@ func _on_died() -> void:
 		wanted.clear()
 	_load_around(places.motel)
 	player.respawn_at(places.motel)
+	down_screen.start(DownScreen.HOSPITAL)
 
 
 ## One line on a crew member: their best and worst sides and their record.
@@ -1176,6 +1186,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if not op.get("district") is String:
 		op.district = district_of((puppets[peer].body as Node3D).global_position if puppets.has(peer) else player.global_position)
 	var cash_before := sim.state.dirty_cash
+	var heat_before := int(sim.state.heat_by.get(op.district, sim.state.heat))
 	var job_before := sim.current_job()
 	var err := HustlerOps.apply(sim, op, target)
 	if err != "":
@@ -1239,6 +1250,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 			var fine: int = cash_before - sim.state.dirty_cash
 			Net.tell(peer, {ev = "done", text = "BUSTED. A night in the cells, a $%d fine%s." % [fine,
 				" and the car impounded" if target.has("id") else ""]})
+			Net.tell(peer, DownScreen.result(DownScreen.BUSTED, fine, CarSpecs.get_spec(StringName(car.kind)).name if target.has("id") else "",
+				int(sim.state.heat_by.get(op.district, sim.state.heat)) - heat_before, op.district))
 		"bribe":
 			Net.tell(peer, {ev = "done", text = "Shark: my cop will lose some paperwork. Cost you $%d." % (cash_before - sim.state.dirty_cash)})
 		"buy_front":
@@ -1278,6 +1291,7 @@ func host_op(op: Dictionary, peer: int) -> void:
 		"hospital":
 			var bill: int = cash_before - sim.state.dirty_cash
 			Net.tell(peer, {ev = "done", text = "You wake up at the motel. The doctor who doesn't ask questions took $%d." % bill})
+			Net.tell(peer, DownScreen.result(DownScreen.HOSPITAL, bill, "", 0, op.district))
 		"bail":
 			Net.tell(peer, {ev = "done", text = "Bail paid: %s is out, and owes you." % sim.crew_member(int(op.crew)).name})
 		"give_raise":
@@ -1322,7 +1336,7 @@ func _show_sim_events() -> void:
 				if car != null:
 					Sfx.at(&"impact_metal", car.global_position)
 					_emit({ev = "part_off", car = String(car.name), parts_off = e.parts_off})
-				_emit({ev = "done", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
+				_emit({ev = "done", kind = "tick", text = "Off: the %s, $%d of parts." % [e.part, e.value]})
 			"layer_won":
 				_emit({ev = "layer_won", day = e.day, earned = e.earned})
 			"story_end":
@@ -1587,6 +1601,7 @@ func on_peer_left(peer: int) -> void:
 func _emit(event: Dictionary) -> void:
 	if event.ev == "done" and not _inbox_event.is_empty():
 		_log(Inbox.sender_of(_inbox_event, event.text), event.text)
+		ToastFeed.stamp(event, _inbox_event)
 	apply_event(event)
 	Net.broadcast(event)
 
@@ -1626,6 +1641,7 @@ func _on_busted() -> void:
 	wanted.clear()
 	_load_around(places.spawn)
 	player.teleport(places.spawn)
+	down_screen.start(DownScreen.BUSTED)
 
 
 ## Host: TRAFFIC cars in the main road's mix on the district's lanes, each driven by the engine's
@@ -1857,6 +1873,8 @@ func apply_event(event: Dictionary) -> void:
 			_show_printer()
 			_show_watchers()
 			_sync_sky()
+		"down_result":
+			down_screen.take_result(event)
 		"refused":
 			_say("Can't: %s" % event.reason)
 			if event.op.get("op") == "strip" and event.op.get("car") == _working_car:
@@ -1880,7 +1898,9 @@ func apply_event(event: Dictionary) -> void:
 				wanted.report(Wanted.Crime.CARJACK)
 				_say("Someone called it in: police on the way. Lose them.")
 		"done":
-			_say(event.text)
+			_say(event.text, String(event.get("sender", "")), String(event.get("kind", "info")))
+			if event.get("banner") is String:
+				hud.banner(event.banner)
 			if event.has("cue"):
 				Sfx.ui(StringName(event.cue))
 		_:
@@ -2096,10 +2116,13 @@ func _cars_in_garage() -> int:
 	return cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("stolen") and places.in_garage(c.global_position)).size()
 
 
-## Messages arriving together (a sale and the job it completed) are shown together.
-func _say(text: String) -> void:
+## Messages arriving together (a sale and the job it completed) are shown together: each a toast
+## from `sender` of `kind` (ToastFeed; "tick" for a small step of work on the status line).
+func _say(text: String, sender := "", kind := "info") -> void:
 	_message = text if _message_s <= 0.0 else _message + "\n" + text
 	_message_s = MESSAGE_S
+	if hud != null:
+		hud.toast(text, sender, kind)
 
 
 ## Host: a message for the phone's saved inbox (Inbox), replicated with the view.
@@ -2233,6 +2256,7 @@ func _hud_sections() -> Dictionary:
 		heat_text = "Heat %d (%s): %s%s" % [heat_here, Districts.name_of(here), INVESTIGATION[view.investigation], sealed],
 		weapon = weapon, status = status, action = action,
 		message = _message if _message_s > 0.0 else "",
+		cash = int(view.cash), clean = int(view.get("clean", 0)),
 	}
 
 

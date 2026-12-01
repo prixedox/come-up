@@ -2,7 +2,8 @@ class_name Hud
 extends Control
 ## The on-screen HUD (milestone 7.2): money top left, clock, wanted stars, heat and the weapon in hand
 ## top right, what the player has going on down the left, and what to do right now (a minigame, a
-## holdup, the last message) at the bottom middle. Main fills it from show() with its sections.
+## holdup) at the bottom middle, and messages as toasts down the right (ToastFeed). Main fills it from
+## refresh() with its sections and sends messages through toast().
 
 const MONEY := Color("7ee08a")
 const DANGER := Color("ff5a4e")
@@ -18,7 +19,12 @@ var _heat_text: Label
 var _weapon: Label
 var _status: Label
 var _action: Label
-var _message: Label
+## Messages down the right, and the money counter's roll, popups and banner.
+var feed: ToastFeed
+var money_feed: MoneyFeed
+## A small step of work (a part off a car) shown under the status lines instead of as a toast.
+var _tick: Label
+var _tick_until := 0
 
 
 func _init() -> void:
@@ -31,6 +37,8 @@ func _init() -> void:
 	_money = _label(left, 34, MONEY)
 	_debt = _label(left, 17, DIM)
 	_status = _label(left, 16, DIM)
+	_tick = _label(left, 15, Color("ffe08a"))
+	_tick.visible = false
 	var right := _panel(Control.PRESET_TOP_RIGHT, Vector2(-20, 18))
 	_clock = _label(right, 26, Color.WHITE)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -51,16 +59,20 @@ func _init() -> void:
 	_action = _label(bottom, 20, Color.WHITE)
 	_action.add_theme_font_override("font", mono)
 	_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message = _label(bottom, 20, Color("ffe08a"))
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.custom_minimum_size.x = 900
+	feed = ToastFeed.new()
+	add_child(feed)
+	money_feed = MoneyFeed.new(_money)
+	add_child(money_feed)
 
 
 ## sections: {money, debt, clock, wanted (stars), heat (0..100), heat_text, weapon, status: [lines],
-## action: [lines], message}
+## action: [lines], message, cash and clean (numbers, missing while joining)}. The message is shown as
+## toasts (toast()), not here.
 func refresh(sections: Dictionary) -> void:
 	_money.text = sections.money
+	if sections.has("cash"):
+		money_feed.set_money(int(sections.cash), int(sections.get("clean", 0)))
+		_money.text = "$%d" % money_feed.shown_cash
 	_debt.text = sections.debt
 	_clock.text = sections.clock
 	_wanted.text = "★".repeat(sections.wanted)
@@ -72,10 +84,29 @@ func refresh(sections: Dictionary) -> void:
 	_status.text = "\n".join(sections.status)
 	_action.text = "\n".join(sections.action)
 	_action.visible = not sections.action.is_empty()
-	_message.text = sections.message
-	_message.visible = sections.message != ""
-	# The bottom panel hides when there's nothing to do or say.
-	_action.get_parent().get_parent().visible = _action.visible or _message.visible
+	_tick.visible = Time.get_ticks_msec() < _tick_until
+	# The bottom panel hides when there's nothing to do.
+	_action.get_parent().get_parent().visible = _action.visible
+
+
+## A message: a toast from `sender` of `kind` (see ToastFeed), or with kind "tick" a short line under
+## the status lines for a small step of work.
+func toast(text: String, sender := "", kind := "info") -> void:
+	if kind == "tick":
+		_tick.text = text
+		_tick_until = Time.get_ticks_msec() + 2500
+		return
+	feed.push(text, sender, kind)
+
+
+## A big take's banner across the middle of the screen.
+func banner(text: String) -> void:
+	money_feed.banner(text)
+
+
+## Opening `phone` clears the pinned threats.
+func watch_phone(phone: Control) -> void:
+	feed.phone = phone
 
 
 func _panel(preset: Control.LayoutPreset, offset: Vector2) -> PanelContainer:
