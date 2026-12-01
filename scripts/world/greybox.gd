@@ -33,6 +33,14 @@ const DORN_AT := Vector3(55, 0, 0)
 const CHOP_AT := Vector3(55, 0, -15)
 const MALL_AT := Vector3(-55, 0, -15)
 const DEALER_AT := Vector3(22, 0, 30)
+## The dealing corners, one per district (the greybox is one district), CORNER_FROM_FIXER m round the fixer.
+const CORNER_FROM_FIXER := 25.0
+const CORNERS := {
+	old_town = FIXER_AT + Vector3(0, 0, 1) * CORNER_FROM_FIXER,
+	downtown = FIXER_AT + Vector3(-1, 0, 0) * CORNER_FROM_FIXER,
+	docks = FIXER_AT + Vector3(0, 0, -1) * CORNER_FROM_FIXER,
+	suburbs = FIXER_AT + Vector3(0.7071, 0, -0.7071) * CORNER_FROM_FIXER,
+}
 const DROPS: Array[Vector3] = [Vector3(66, 0, -62), Vector3(-68, 0, 60), Vector3(64, 0, 58)]
 ## Where cars stolen before a save are parked again on loading, one after another along z.
 const LOADED_STOLEN_AT := Vector3(-20, 0.6, -24)
@@ -81,6 +89,7 @@ static func places() -> Places:
 	p.mall = MALL_AT
 	p.dealer = DEALER_AT
 	p.drops = DROPS.duplicate()
+	p.corners = CORNERS.duplicate()
 	for at in SLOTS:
 		p.slots.append(Transform3D(Basis(Vector3.UP, CAR_YAW), at))
 		p.slot_mix.append(PackedFloat32Array(Places.MIXED))

@@ -94,6 +94,8 @@ var club_job: ClubJob
 var gallery_job: GalleryJob
 var bank_job: BankJob
 var boss_desk: BossDesk
+## The crew standing at their work (CrewBodies), on every player.
+var crew_bodies: CrewBodies
 ## Armed men at the rivals' fronts; null in the greybox (no walk graph).
 var sleeper: CarSleeper
 var front_guards: FrontGuards
@@ -304,6 +306,9 @@ func _ready() -> void:
 	boss_desk = BossDesk.new()
 	boss_desk.setup(self)
 	add_child(boss_desk)
+	crew_bodies = CrewBodies.new()
+	add_child(crew_bodies)
+	crew_bodies.setup(self)
 	work_sounds = WorkSounds.new()
 	add_child(work_sounds)
 	work_sounds.setup(self)
@@ -449,6 +454,8 @@ func _spot() -> String:
 	var job_spot := _job_spot(at)
 	if job_spot != "":
 		return job_spot
+	if crew_bodies.index_at(at) >= 0:
+		return "crew_body"
 	if van_job != null and van_job.at_back_doors():
 		return "van"
 	if jewel_job.at_window():
@@ -515,6 +522,9 @@ func act() -> void:
 		boss_desk.act(where)
 		return
 	match where:
+		"crew_body":
+			_shown_worker = crew_bodies.index_at(at)
+			_say(crew_bodies.line(_shown_worker))
 		"van":
 			van_job.act()
 		"jewels":
@@ -616,6 +626,7 @@ func _prompt() -> String:
 	if where.begins_with("front:") or where == "city_hall":
 		return boss_desk.prompt(where)
 	match where:
+		"crew_body": return "F  Talk to %s   C  Next order" % String(view.crew[crew_bodies.index_at(player.global_position)].name).get_slice(" ", 0)
 		"van": return "F  Crack the van's back doors"
 		"warehouse": return shipment_job.prompt()
 		"club": return club_job.prompt()
@@ -737,6 +748,7 @@ func crew_action() -> void:
 	if crew.is_empty():
 		_say("No crew yet. The fixer finds people once you've made it (C at the fixer).")
 		return
+	_shown_worker = crew_bodies.index_at(player.global_position, _shown_worker)
 	var worker: Dictionary = crew[_shown_worker % crew.size()]
 	if worker.jailed:
 		Net.request_op({op = "bail", crew = worker.id})
@@ -1665,7 +1677,7 @@ func _sim_view() -> Dictionary:
 		jobs_done = s.jobs_done, job_active = s.job_active, package_due = s.package_due,
 		job_title = sim.current_job().title, job_brief = sim.current_job().brief, working = _working_view(),
 		offer = sim.offer() if s.haggle_pushes >= 0 else -1, fence_closed_until = s.fence_closed_until,
-		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
+		crew = s.crew.map(func(p: Dictionary) -> Dictionary: return {id = p.id, seed = p.seed, name = p.name, task = p.task, corner = p.corner, progress = p.progress,
 			jailed = p.jailed_until >= 0, raise_asked = p.raise_asked, wage = p.wage, benched = RivalMoves.benched(sim, p)}),
 		candidates = s.candidates.duplicate(true), signing_fee = config.crew_signing_fee,
 		clean = s.clean_cash, has_front = s.has_front, laundering = s.laundering, weapons = s.weapons.duplicate(), businesses = s.businesses.duplicate(), wash = sim.wash_capacity(), contract = s.contract.duplicate(), export = String(sim.export_kind()) if sim.story_met("dorn") else "",

@@ -201,7 +201,25 @@ static func _make_places() -> Places:
 	p.printer = Transform3D(Basis(Vector3.UP, PI), Vector3(_roller_door_x() + 1.0, 0, GARAGE_FLOOR.end.y - 0.8))
 	p.unmarked = Transform3D(Basis(Vector3.UP, -EAST_YAW), UNMARKED_AT)
 	_place_extras(p)
+	_place_corners(p)
 	return p
+
+
+## Each district's dealing corner: the pavement spot nearest its middle (the busiest streets), clear of every place.
+static func _place_corners(p: Places) -> void:
+	var middles := {old_town = Vector2(EAST_X / 2.0, SOUTH_Z / 2.0), downtown = Vector2((EAST_X + WIDTH) / 2.0, MAIN_Z / 2.0),
+		docks = Vector2((EAST_X + WIDTH) / 2.0, (MAIN_Z + SOUTH_Z) / 2.0), suburbs = Vector2(WIDTH / 2.0, (SOUTH_Z + SIZE) / 2.0)}
+	var spots := _pavement_spots(false)
+	for district: String in Districts.LIST:
+		var middle: Vector2 = middles.get(district, Vector2.ZERO)
+		var mine := spots.filter(func(at: Vector3) -> bool: return district_at(at) == district)
+		mine.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+			return Vector2(a.x, a.z).distance_to(middle) < Vector2(b.x, b.z).distance_to(middle))
+		var taken := p.points()
+		for at: Vector3 in mine:
+			if ExtraPlaces.clear(at, taken):
+				p.corners[district] = at
+				break
 
 
 ## Every ExtraPlaces entry at a seeded pick among the spots of its kind in its district.
