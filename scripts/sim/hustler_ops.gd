@@ -38,6 +38,7 @@ static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 	if not (name is String and (OPS.has(name) or module != null)):
 		return "unknown request %s, expected one of %s" % [str(name), OPS + SimModules.ops()]
 	var rep := Rep.before(sim)
+	sim.op_district = op.district if op.get("district") is String and op.district in Districts.LIST else ""
 	var err := _apply(sim, name, op, car) if module == null else module.apply(sim, name, op)
 	if err == "":
 		sim.job_event(name)

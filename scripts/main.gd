@@ -914,6 +914,11 @@ static func _describe(p: Dictionary) -> String:
 	return "%s (%s; %s; %d arrests)" % [p.name, ", ".join(skills), ", ".join(traits), p.record]
 
 
+## The part of town at `at` (a Districts.LIST id); the greybox is all Old Town.
+func district_of(at: Vector3) -> String:
+	return District.district_at(at) if city != null else "old_town"
+
+
 ## The car whose door the player stands at, when it is still locked to them: not stolen, not yet
 ## picked by this player, and (premium) not hacked. null when E can just open a door.
 ## How busy the streets at `xz` are (Population's density): downtown crowds, quiet docks and suburbs.
@@ -1130,6 +1135,8 @@ func host_op(op: Dictionary, peer: int) -> void:
 	if op.get("op") == "sleep" and not _everyone_at_the_motel():
 		Net.tell(peer, {ev = "refused", reason = "Everyone has to be at the motel to sleep.", op = op})
 		return
+	if not op.get("district") is String:
+		op.district = district_of((puppets[peer].body as Node3D).global_position if puppets.has(peer) else player.global_position)
 	var cash_before := sim.state.dirty_cash
 	var job_before := sim.current_job()
 	var err := HustlerOps.apply(sim, op, target)
@@ -1555,7 +1562,9 @@ func _add_police(walk: WalkGraph) -> void:
 	var police := Node3D.new()
 	police.name = "PoliceCars"
 	add_child(police)
-	wanted = Wanted.new()
+	var stars := DistrictWanted.new()
+	stars.where = func() -> String: return district_of(player.global_position)
+	wanted = stars
 	population.wanted = wanted
 	crime_log.crime.connect(func(kind: Wanted.Crime, _at: Vector3) -> void: wanted.report(kind))
 	dispatch = PoliceDispatch.new()
@@ -1694,7 +1703,7 @@ func _sim_view() -> Dictionary:
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
 			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)},
-		ext = SimModules.view(sim)}
+		ext = SimModules.view(sim), heat_by = s.heat_by.duplicate()}
 
 
 ## Stolen cars someone is taking a part off: car name -> {part, until (in-game minute)}.
@@ -2136,6 +2145,11 @@ func _hud_sections() -> Dictionary:
 	if view.offer >= 0:
 		action.append("Fence offers $%d for the parts   F: deal   G: push for more" % view.offer)
 	var sealed: String = "   GARAGE SEALED until day %d" % (view.sealed_until / HustlerConfig.MINUTES_PER_DAY + 1) if view.sealed_until > view.minute else ""
+	var here := district_of(player.global_position)
+	var heat_here := int(view.get("heat_by", {}).get(here, view.heat))
+	var elsewhere := DistrictHeat.elsewhere(view.get("heat_by", {}), here)
+	if elsewhere != "":
+		status.append(elsewhere)
 	if view.investigation > 0:
 		status.append("The shark's cop can lose paperwork: $%d (G at the shark, once a day)" % view.bribe_price)
 	if view.job_active:
@@ -2158,8 +2172,8 @@ func _hud_sections() -> Dictionary:
 		clock = "Day %d  %s%s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute),
 			"" if city == null else "\n%s" % Districts.name_of(District.district_at(player.global_position))],
 		wanted = wanted.stars if wanted != null else 0,
-		heat = view.heat,
-		heat_text = "Heat %d: %s%s" % [view.heat, INVESTIGATION[view.investigation], sealed],
+		heat = heat_here,
+		heat_text = "Heat %d (%s): %s%s" % [heat_here, Districts.name_of(here), INVESTIGATION[view.investigation], sealed],
 		weapon = weapon, status = status, action = action,
 		message = _message if _message_s > 0.0 else "",
 	}

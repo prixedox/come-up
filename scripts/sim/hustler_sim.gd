@@ -23,6 +23,9 @@ var state: HustlerState
 ## is wanted), {ev: "busted", fine, car_id}. Presentation
 ## empties it; not saved.
 var events: Array[Dictionary] = []
+## The part of town the request being applied was made in (HustlerOps.apply sets it from op.district,
+## "" without one): where a crime with no district of its own heats (DistrictHeat). Not saved.
+var op_district := ""
 
 var _rng := RandomNumberGenerator.new()
 
@@ -185,9 +188,9 @@ func _after_theft(tier: HustlerConfig.CarTier, seen: bool, district: String) -> 
 	var heat := roundi(config.heat_per_theft[tier] * Districts.LIST[district].heat)
 	if seen:
 		heat += heat * config.witness_extra_percent / 100
-		events.append({ev = "seen", heat = heat})
-	var hot := state.heat + heat >= config.chase_heat
-	_add_heat(heat)
+		events.append({ev = "seen", heat = DistrictHeat.scaled(heat, district)})
+	var hot := DistrictHeat.of(state, district) + DistrictHeat.scaled(heat, district) >= config.chase_heat
+	_add_heat(heat, district)
 	if seen and hot:
 		events.append({ev = "chase"})
 	while config.thefts_for_lockpick.has(state.lockpick_level + 1) \
@@ -492,7 +495,7 @@ func contraband_drop() -> String:
 		return "No crate to drop."
 	var crate: Dictionary = state.contraband
 	state.contraband = {}
-	if state.heat >= config.contraband_stop_heat and _roll(1, 100) <= config.contraband_stop_percent:
+	if DistrictHeat.of(state, DistrictHeat.where(self)) >= config.contraband_stop_heat and _roll(1, 100) <= config.contraband_stop_percent:
 		_add_heat(config.heat_busted)
 		events.append({ev = "contraband_seized"})
 		return ""
@@ -523,9 +526,10 @@ func contract_done() -> String:
 	if state.contract.is_empty():
 		return "No job on."
 	var pay: int = state.contract.pay
+	var district: String = state.contract.district
 	state.contract = {}
 	_earn("contracts", pay)
-	_add_heat(config.contract_heat)
+	_add_heat(config.contract_heat, district)
 	events.append({ev = "contract_paid", pay = pay})
 	return ""
 
@@ -632,10 +636,8 @@ func pay_debt(amount: int) -> String:
 
 
 func _start_new_day() -> void:
-	if state.heat > 0:
-		var percent := config.heat_decay_percent if state.crime_today else config.heat_lie_low_percent
-		state.heat -= maxi(1, state.heat * percent / 100)
-		_ease_investigation()
+	DistrictHeat.decay(self)
+	_ease_investigation()
 	state.crime_today = false
 	_launder()
 	_pay_crew()
@@ -655,6 +657,7 @@ func _start_new_day() -> void:
 			events.append({ev = "rent_unpaid", what = "garage"})
 	Empire.new_day(self)
 	SimModules.new_day(self)
+	DistrictHeat.sync(state)
 	if state.day() % HustlerConfig.DAYS_PER_WEEK == 0:
 		_collect_installment()
 		if state.layer_won:
@@ -720,16 +723,17 @@ func bribe() -> String:
 		return "His cop has done enough for you today."
 	if not _try_pay(bribe_price()):
 		return "His cop wants $%d." % bribe_price()
-	state.heat = maxi(0, state.heat - config.bribe_heat)
+	DistrictHeat.lower_all(state, config.bribe_heat)
 	state.bribed_day = state.day()
 	_ease_investigation()
 	return ""
 
 
-## A crime: heat goes up, and the investigation with it, as far as a raid.
-func _add_heat(amount: int) -> void:
+## A crime: heat goes up in `district` (DistrictHeat.where: "" is where the request was made), and
+## the investigation with it, on the hottest district, as far as a raid.
+func _add_heat(amount: int, district := "") -> void:
 	state.crime_today = true
-	state.heat = mini(100, state.heat + amount)
+	DistrictHeat.add(self, amount, district)
 	var steps := config.investigation_at
 	while state.investigation < steps.size() and state.heat >= steps[state.investigation]:
 		state.investigation += 1
@@ -750,7 +754,7 @@ func _raid() -> void:
 	state.parts_value = 0
 	state.haggle_pushes = -1
 	state.garage_sealed_until = taken.until
-	state.heat = config.heat_after_raid
+	DistrictHeat.set_all(state, config.heat_after_raid)
 	state.investigation = 0
 	while state.heat >= config.investigation_at[state.investigation]:
 		state.investigation += 1
@@ -823,7 +827,7 @@ func _work(person: Dictionary) -> void:
 				if seen and _roll(1, 100) <= caught_chance:
 					person.jailed_until = state.minute + config.bail_hours * 60
 					person.record += 1
-					_add_heat(config.heat_per_theft[HustlerConfig.CarTier.JUNKER])
+					_add_heat(config.heat_per_theft[HustlerConfig.CarTier.JUNKER], "old_town")
 					events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 					return
 				var id := _add_stolen_car(HustlerConfig.CarTier.JUNKER)
@@ -894,7 +898,7 @@ func give_raise(id: int) -> String:
 func _talk(person: Dictionary) -> void:
 	state.crew.erase(person)
 	events.append({ev = "crew_talked", crew = person.id, name = person.name})
-	_add_heat(config.talk_heat)
+	_add_heat(config.talk_heat, person.get("corner", "old_town"))
 
 
 ## The crew's night: wages (oldest hire first; whoever isn't paid trusts you less), a raise asked
@@ -1139,13 +1143,13 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 	if _roll(1, 100) <= robbed:
 		RivalMoves.rob(self, person, product)
 		return
-	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
+	if DistrictHeat.of(state, person.corner) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		person.jailed_until = state.minute + config.bail_hours * 60
 		person.record += 1
 		lot.units -= 1
 		if lot.units == 0:
 			state.stock.erase(product)
-		_add_heat(Drugs.PRODUCTS[product].heat)
+		_add_heat(Drugs.PRODUCTS[product].heat, person.corner)
 		events.append({ev = "crew_arrested", crew = person.id, bail = config.bail_price})
 		return
 	lot.units -= 1
@@ -1154,7 +1158,7 @@ func _corner_sale(person: Dictionary, product: String) -> void:
 		state.stock.erase(product)
 	_earn("drugs", price - price * config.dealer_cut_percent / 100)
 	var held := 0.7 if Empire.holds(self, person.corner) else 1.0
-	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot)))
+	_add_heat(roundi(Drugs.PRODUCTS[product].heat * where.heat * held * Drugs.mix_heat(lot)), person.corner)
 	Empire.gain(self, person.corner, Empire.PER_UNIT)
 
 
@@ -1170,10 +1174,10 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
 	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district))
-	if state.heat >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
+	if DistrictHeat.of(state, district) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
 		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine
-		_add_heat(config.heat_busted)
+		_add_heat(config.heat_busted, district)
 		if lot.units == 0:
 			state.stock.erase(product)
 		events.append({ev = "undercover", product = product, units = units, fine = fine})
@@ -1182,7 +1186,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 	# Held ground looks after its own: deals there bring less heat.
 	var held := 0.7 if Empire.holds(self, district) else 1.0
 	if _roll(1, 100) <= config.drug_heat_percent:
-		_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held * Drugs.mix_heat(lot)))
+		_add_heat(roundi(Drugs.PRODUCTS[product].heat * units * where.heat * held * Drugs.mix_heat(lot)), district)
 	if lot.units == 0:
 		state.stock.erase(product)
 	return ""
