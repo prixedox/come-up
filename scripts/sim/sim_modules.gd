@@ -12,6 +12,7 @@ static func all() -> Array[SimModule]:
 		_all.assign([
 			Gigs.new(),
 			RivalMoves.new(),
+			Director.new(),
 		])
 	return _all
 

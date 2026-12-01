@@ -293,6 +293,7 @@ func _ready() -> void:
 	add_child(race_job)
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
+	register_job(DirectorJob.new())
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -1709,6 +1710,7 @@ func _sim_view() -> Dictionary:
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
 			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)},
 		players = Net.players(),
+		opportunities = Director.opportunities(sim),
 		ext = SimModules.view(sim), heat_by = s.heat_by.duplicate()}
 
 
@@ -2163,6 +2165,8 @@ func _hud_sections() -> Dictionary:
 		status.append("Job: %s%s" % [view.job_title, due])
 	else:
 		status.append("The fixer has work for you (F at the fixer)")
+	for o: Dictionary in view.get("opportunities", []):
+		status.append("Tip: %s%s by %s (Tab)" % [o.name, " %d/%d" % [o.progress, o.count] if o.count > 1 else "", _clock(o.due)])
 	if view.has_printer:
 		var printing: String = "printing, ready at %s" % _clock(view.printing_until) if view.printing_until >= 0 else "idle"
 		status.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
