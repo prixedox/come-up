@@ -27,7 +27,7 @@ Godot 4.7 (standard build) · GDScript · GUT tests · shared engine in `addons/
 tools/test.sh res://tests                  # unit and integration tests
 tools/coop_check.sh                        # co-op over real ENet: host, a guest playing the loop, a late joiner
 godot --headless --fixed-fps 60 -s tools/car_check.gd   # test-drives each car: acceleration, top speed, braking, rollover
-godot --path . -- --host                   # play, hosting co-op; others add -- --join=<address>
+godot --path . -- --host                   # play, hosting co-op; others add -- --join=<address> (and --name=<shown name>)
 godot --headless -s tools/balance.gd       # checks docs/ECONOMY.md targets, exit code 1 if any fail
 git subtree pull --prefix=addons/engine ../engine addon --squash   # update the engine
 ```

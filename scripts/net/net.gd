@@ -22,9 +22,23 @@ var role := Role.OFFLINE
 var joined := false
 var _send_timer := 0.0
 var _traffic_timer := 0.0
+## This install's player (Profile): its id and display name, kept in the settings file.
+var me: Profile
+## Host and offline: who plays on which peer, {peer_id: {id, name}}; peer 1 is the host itself.
+## A guest's entry arrives with its hello.
+var profiles := {}
+## This player's profile id as the host knows it (a guest learns it from the host's welcome: a
+## second copy of one install gets an id of its own).
+var my_id := ""
+var _keep_timer := 0.0
 
 
 func _ready() -> void:
+	me = Profile.load_or_create()
+	_reset_profiles()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--name="):
+			rename(arg.trim_prefix("--name="))
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--host":
 			host()
@@ -32,14 +46,26 @@ func _ready() -> void:
 			join(arg.trim_prefix("--join="))
 	multiplayer.peer_connected.connect(_patient)
 	multiplayer.peer_connected.connect(_on_peer_connected)
-	multiplayer.peer_disconnected.connect(func(id: int) -> void: _call_main("on_peer_left", [id]))
+	multiplayer.peer_disconnected.connect(func(id: int) -> void:
+		profiles.erase(id)
+		_call_main("on_peer_left", [id]))
+	multiplayer.connected_to_server.connect(_say_hello)
 	multiplayer.server_disconnected.connect(func() -> void:
 		if role == Role.OFFLINE:
 			return
 		push_error("Lost the connection to the host; playing on alone.")
 		role = Role.OFFLINE
 		joined = false
+		_reset_profiles()
 		multiplayer.multiplayer_peer = null)
+
+
+## Now and then: puts the profile back into the settings file if Settings rewrote it without.
+func _process(delta: float) -> void:
+	_keep_timer -= delta
+	if _keep_timer <= 0.0:
+		_keep_timer = Profile.KEEP_EVERY
+		me.keep()
 
 
 func host(port: int = PORT) -> Error:
@@ -50,6 +76,7 @@ func host(port: int = PORT) -> Error:
 		return err
 	multiplayer.multiplayer_peer = peer
 	role = Role.HOST
+	_reset_profiles()
 	return OK
 
 
@@ -67,6 +94,7 @@ func join(address: String, port: int = PORT) -> Error:
 ## Closing the game says goodbye, so the others drop our body and car now, not after ENet's
 ## timeout of half a minute or more.
 func _exit_tree() -> void:
+	me.keep()
 	leave()
 
 
@@ -75,6 +103,7 @@ func leave() -> void:
 		return
 	role = Role.OFFLINE
 	joined = false
+	_reset_profiles()
 	multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 
@@ -188,6 +217,74 @@ func send_parked(car_name: String, xform: Transform3D) -> void:
 func _parked(car_name: String, xform: Transform3D) -> void:
 	if xform.is_finite() and xform.origin.length() <= MAX_COORD:
 		_call_main("on_peer_parked", [multiplayer.get_remote_sender_id(), car_name, xform])
+
+
+# --- player profiles ----------------------------------------------------------------
+
+## Back to this player alone: the host's (or offline player's) own entry as peer 1.
+func _reset_profiles() -> void:
+	profiles = {1: me.entry()}
+	my_id = me.id
+
+
+## Changes this player's display name and keeps it. A guest tells the host; the host's own entry
+## reaches the others through the next view.
+func rename(new_name: String) -> void:
+	me.rename(new_name)
+	if role == Role.GUEST:
+		if joined:
+			_say_hello()
+	else:
+		profiles[1] = me.entry()
+
+
+## Host and offline: {profile id: name} for everyone connected, this player included.
+func players() -> Dictionary:
+	var out := {}
+	for peer: int in profiles:
+		out[profiles[peer].id] = profiles[peer].name
+	return out
+
+
+## Host: marks request `op` with the profile of the peer that sent it, overwriting whatever the
+## request claims; a peer whose hello hasn't arrived sends an unmarked request.
+func stamp(op: Dictionary, peer: int) -> void:
+	op.erase("player")
+	op.erase("player_name")
+	var entry: Dictionary = profiles.get(peer, {})
+	if not entry.is_empty():
+		op.player = entry.id
+		op.player_name = entry.name
+
+
+## Guest: tells the host who plays here, on connecting and after a rename.
+func _say_hello() -> void:
+	if role == Role.GUEST:
+		_hello.rpc_id(1, me.id, me.name)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _hello(id: Variant, display_name: Variant) -> void:
+	if role != Role.HOST:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if not Profile.valid_id(id):
+		push_warning("Net: peer %d said hello with an unusable id %s" % [peer, str(id)])
+		return
+	# A second copy of one install (two windows on one machine) shares its id: it gets one derived
+	# from it, the same each time, so the two stay apart.
+	var unique: String = id
+	while profiles.keys().any(func(p: int) -> bool: return p != peer and profiles[p].id == unique):
+		unique = unique.sha256_text().left(Profile.ID_BYTES * 2)
+	var shown := Profile.clean_name(display_name)
+	profiles[peer] = {id = unique, name = shown if shown != "" else Profile.default_name(unique)}
+	_welcome.rpc_id(peer, unique)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _welcome(id: Variant) -> void:
+	if Profile.valid_id(id):
+		my_id = id
 
 
 func _call_main(method: String, args: Array) -> void:

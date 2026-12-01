@@ -117,6 +117,8 @@ var garage_sealed_until := 0
 var bribed_day := -1
 ## SimModules' blocks by module key (SimModules.read_ext checks them on load).
 var ext := {}
+## Every player who has played this game, by profile id (Profile): {name, joined_day}.
+var profiles := {}
 
 
 func day() -> int:
@@ -144,6 +146,7 @@ func to_dict() -> Dictionary:
 		raid = raid.duplicate(), businesses = businesses.duplicate(),
 		contract = contract.duplicate(), export_done_day = export_done_day, ext = ext.duplicate(true), rep = rep,
 		heat_by = heat_by.duplicate(), crime_in = crime_in.duplicate(),
+		profiles = profiles.duplicate(true),
 	}
 
 
@@ -244,6 +247,7 @@ static func from_dict(d: Dictionary) -> HustlerState:
 	var s := HustlerState.new()
 	if d.ext is Dictionary:
 		s.ext = SimModules.read_ext(d.ext)
+	s.profiles = Profile.read_saved(d.get("profiles", {}))
 	for key in ["minute", "dirty_cash", "debt_balance", "debt_paid_this_week", "missed_payments",
 			"lockpick_level", "thefts", "parts_value", "jobs_done", "package_due", "job_taken_day", "next_car_id", "haggle_pushes",
 			"fence_closed_until", "heat", "investigation", "garage_sealed_until", "bribed_day", "next_crew_id", "clean_cash", "laundering", "crew_slots", "cooks_done"]:

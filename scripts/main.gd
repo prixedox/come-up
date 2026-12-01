@@ -116,6 +116,10 @@ var save_path := DEFAULT_SAVE
 var sim: HustlerSim
 ## What the HUD shows, kept on every player: the host fills it from the simulation.
 var view := {}
+## This player's lasting profile id (Profile, through Net): per-player views pick their part by it.
+var my_profile_id: String:
+	get:
+		return Net.my_id
 var cars: Node3D
 ## Cars another player is driving: out of `cars` so our CarSeat can't take them, and frozen
 ## so only that player's updates move them.
@@ -1095,6 +1099,7 @@ func witnessed(car: Car) -> bool:
 
 ## Host: a player (peer 1 is the host) asks for a change.
 func host_op(op: Dictionary, peer: int) -> void:
+	Net.stamp(op, peer)
 	if op.get("op") == "shot":
 		_relay_shot(op, peer)
 		return
@@ -1703,6 +1708,7 @@ func _sim_view() -> Dictionary:
 			ripe = s.plants.filter(func(p: Dictionary) -> bool: return s.minute - p.planted >= config.grow_minutes).size(),
 			thirsty = s.plants.filter(func(p: Dictionary) -> bool: return p.dry_at - s.minute < config.water_minutes / 2).size(),
 			cooking = s.cook.get("product", ""), ready_at = s.cook.get("ready_at", -1)},
+		players = Net.players(),
 		ext = SimModules.view(sim), heat_by = s.heat_by.duplicate()}
 
 
@@ -2161,7 +2167,7 @@ func _hud_sections() -> Dictionary:
 		var printing: String = "printing, ready at %s" % _clock(view.printing_until) if view.printing_until >= 0 else "idle"
 		status.append("Printer %s   Fake cash $%d face value" % [printing, view.fake_cash])
 	if Net.role != Net.Role.OFFLINE:
-		status.append("%s, %d other player(s)" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", puppets.size()])
+		status.append("%s, %s" % ["Hosting" if Net.role == Net.Role.HOST else "Guest", Profile.partners(view.get("players", {}), my_profile_id, puppets.size())])
 	if action.is_empty() and seat.car == null:
 		var prompt := "   ".join([_prompt(), interiors.prompt(player.global_position)]).strip_edges()
 		if prompt != "":
