@@ -10,7 +10,7 @@ extends RefCounted
 const PREP_PLACES := {
 	"van_route": "bank", "casing": "jewels", "inside_info": "warehouse", "disguise": "club", "keycard": "club",
 	"alarm_code": "mall", "box_van": "mall", "floor_plan": "gallery", "getaway_car": "garage",
-	"inside_man": "bank", "thermal_drill": "bank",
+	"inside_man": "bank", "thermal_drill": "bank", "photos": "jewels", "back_door": "bank", "inspector_papers": "bank",
 }
 ## Which Places field each contact's missions are done round (Story.CONTACTS ids).
 const STORY_PLACES := {"ruth": "flat", "kovac": "payphone", "dorn": "dorn"}

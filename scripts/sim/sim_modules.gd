@@ -13,6 +13,7 @@ static func all() -> Array[SimModule]:
 			Gigs.new(),
 			RivalMoves.new(),
 			Director.new(),
+			HeistPlans.new(),
 		])
 	return _all
 
