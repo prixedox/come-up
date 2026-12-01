@@ -26,6 +26,9 @@ var events: Array[Dictionary] = []
 ## The part of town the request being applied was made in (HustlerOps.apply sets it from op.district,
 ## "" without one): where a crime with no district of its own heats (DistrictHeat). Not saved.
 var op_district := ""
+## The profile id of the player whose request is being applied (HustlerOps.apply sets it, "" for
+## none): their skills (Skills) shade the fence and the street. Not saved.
+var op_player := ""
 
 var _rng := RandomNumberGenerator.new()
 
@@ -324,7 +327,7 @@ func push_fence() -> String:
 	if state.haggle_pushes == config.haggle_walk_percent.size():
 		return "He won't go any higher."
 	_rng.state = state.rng_state
-	var walks := _rng.randi_range(1, 100) <= config.haggle_walk_percent[state.haggle_pushes]
+	var walks := _rng.randi_range(1, 100) <= config.haggle_walk_percent[state.haggle_pushes] * Skills.walk_mult(self)
 	state.rng_state = _rng.state
 	if walks:
 		state.haggle_pushes = -1
@@ -342,7 +345,7 @@ func haggle() -> float:
 
 ## What the open offer pays for the parts in hand.
 func offer() -> int:
-	return roundi(state.parts_value * config.fence_payout_percent / 100.0 * (1.0 + haggle() * config.haggle_range_percent / 100.0))
+	return roundi(state.parts_value * config.fence_payout_percent / 100.0 * (1.0 + haggle() * config.haggle_range_percent / 100.0) * Skills.offer_mult(self))
 
 
 ## Takes the open offer for the parts, and sells any fake cash with them.
@@ -366,7 +369,7 @@ func sell_parts(haggle: float) -> String:
 		return "Invalid haggle."
 	if state.parts_value == 0:
 		return "No parts to sell."
-	var rate := config.fence_payout_percent / 100.0 * (1.0 + haggle * config.haggle_range_percent / 100.0)
+	var rate := config.fence_payout_percent / 100.0 * (1.0 + haggle * config.haggle_range_percent / 100.0) * Skills.offer_mult(self)
 	_earn("cars", roundi(state.parts_value * rate))
 	state.parts_value = 0
 	return ""
@@ -1190,7 +1193,7 @@ func sell_drug(product: String, units: int, district := "old_town") -> String:
 		return "You have no %s to sell." % Drugs.name_of(product) if product in Drugs.PRODUCTS else "Nothing by that name."
 	lot.units -= units
 	var value := roundi(Drugs.unit_price(product, lot.quality) * Drugs.mix_price(lot) * units * Districts.price_mult(district, product) * Empire.market_mult(self, product) * Empire.street_mult(self, district) * Director.price_mult(self, product, district))
-	if DistrictHeat.of(state, district) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover:
+	if DistrictHeat.of(state, district) >= config.undercover_heat and _roll(1, 100) <= config.undercover_percent * where.undercover * Skills.undercover_mult(self):
 		var fine := mini(_bust_fine(), value * config.undercover_fine_deals)
 		state.dirty_cash -= fine
 		_add_heat(config.heat_busted, district)

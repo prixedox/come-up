@@ -39,6 +39,7 @@ static func apply(sim: HustlerSim, op: Dictionary, car: Dictionary) -> String:
 		return "unknown request %s, expected one of %s" % [str(name), OPS + SimModules.ops()]
 	var rep := Rep.before(sim)
 	sim.op_district = op.district if op.get("district") is String and op.district in Districts.LIST else ""
+	sim.op_player = op.player if Profile.valid_id(op.get("player")) else ""
 	if Profile.valid_id(op.get("player")):
 		sim.profile(op.player, str(op.get("player_name", "")))
 	var err := _apply(sim, name, op, car) if module == null else module.apply(sim, name, op)

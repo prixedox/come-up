@@ -38,7 +38,7 @@ func begin() -> void:
 	clock_s = 0.0
 	_wait_s = 0.0
 	_show_ring()
-	main._say("Race booked. Get a car to the start line (the ring) within %d s. Beat %d s round the block." % [SHOW_UP_S, TARGET_S])
+	main._say("Race booked. Get a car to the start line (the ring) within %d s. Beat %s s round the block." % [SHOW_UP_S, Skills.num(target_s())])
 
 
 func _physics_process(delta: float) -> void:
@@ -59,13 +59,18 @@ func _physics_process(delta: float) -> void:
 		return
 	next += 1
 	if next == ROUTE.size():
-		if clock_s <= TARGET_S:
+		if clock_s <= target_s():
 			Net.request_op({op = "race_won"})
 			_end("")
 		else:
 			_end("%.1f s: too slow, the stake's gone." % clock_s)
 		return
 	_show_ring()
+
+
+## The time to beat: TARGET_S, plus this player's driving skill (Skills.race_bonus_s).
+func target_s() -> float:
+	return TARGET_S + Skills.race_bonus_s(SkillEffects.my_level(main, "driving"))
 
 
 func _end(message: String) -> void:
@@ -101,7 +106,7 @@ func _show_ring() -> void:
 
 
 func prompt() -> String:
-	return "F  Race round the block: stake $%d, win $%d under %d s" % [main.config.race_stake, main.config.race_stake * 2, TARGET_S]
+	return "F  Race round the block: stake $%d, win $%d under %s s" % [main.config.race_stake, main.config.race_stake * 2, Skills.num(target_s())]
 
 
 func hud_line() -> String:
@@ -109,4 +114,4 @@ func hud_line() -> String:
 		return ""
 	if next == 0:
 		return "RACE: to the start line, %d s" % ceili(SHOW_UP_S - _wait_s)
-	return "RACE: checkpoint %d/%d  %.1f s (beat %d)" % [next, ROUTE.size() - 1, clock_s, TARGET_S]
+	return "RACE: checkpoint %d/%d  %.1f s (beat %s)" % [next, ROUTE.size() - 1, clock_s, Skills.num(target_s())]

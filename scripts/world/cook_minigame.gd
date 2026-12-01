@@ -13,13 +13,16 @@ var step := 0
 var marker := 0.0
 var target := 0.5
 var scores: Array[float] = []
+## How far from the mark still scores something: MISS, widened by the cook's skill (Skills.cook_assist).
+var miss := MISS
 
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 
 
-func _init(seed: int) -> void:
+func _init(seed: int, assist := 0.0) -> void:
 	_rng.seed = seed
+	miss = MISS * (1.0 + assist)
 	target = _rng.randf_range(0.2, 0.8)
 
 
@@ -32,7 +35,7 @@ func tick(delta: float) -> void:
 func press() -> void:
 	if done():
 		return
-	scores.append(clampf(1.0 - absf(marker - target) / MISS, 0.0, 1.0))
+	scores.append(clampf(1.0 - absf(marker - target) / miss, 0.0, 1.0))
 	step += 1
 	target = _rng.randf_range(0.2, 0.8)
 
