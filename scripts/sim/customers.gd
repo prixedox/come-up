@@ -245,7 +245,7 @@ func _deal(sim: HustlerSim, b: Dictionary, c: Dictionary, product: String, units
 	if lot.is_empty() or lot.units < units:
 		return "You haven't %d %s on you." % [units, Drugs.name_of(product)]
 	var quality: float = lot.quality
-	var mult := PAY_BASE + PAY_TRUST * c.trust if product == c.fav else 1.0
+	var mult: float = PAY_BASE + PAY_TRUST * c.trust if product == c.fav else 1.0
 	if not order.is_empty():
 		mult *= ORDER_MULT
 	var pay := roundi(Drugs.unit_price(product, quality) * Drugs.mix_price(lot, product) * Recipes.customer_mult(c, product, lot) * units * Districts.price_mult(district, product)
@@ -259,8 +259,8 @@ func _deal(sim: HustlerSim, b: Dictionary, c: Dictionary, product: String, units
 	if sim._roll(1, 100) <= sim.config.drug_heat_percent:
 		var held := 0.7 if Empire.holds(sim, district) else 1.0
 		sim._add_heat(roundi(Drugs.PRODUCTS[product].heat * units * Districts.LIST[district].heat * held * heat_mix), district)
-	var pleased := quality >= c.min_quality
-	var met := not c.regular
+	var pleased: bool = quality >= c.min_quality
+	var met: bool = not c.regular
 	c.regular = true
 	c.deals += 1
 	c.craving = snappedf(minf(1.0, c.craving + CRAVING_PER_DEAL), 0.01)
@@ -329,7 +329,7 @@ func _check_lost(sim: HustlerSim, b: Dictionary, c: Dictionary, why: String) -> 
 func _check_referral(sim: HustlerSim, b: Dictionary, c: Dictionary) -> void:
 	if c.referred or c.trust < REFER_TRUST or c.deals < REFER_DEALS:
 		return
-	var options := b.customers.filter(func(o: Dictionary) -> bool: return not o.known and o.district != c.district)
+	var options: Array = b.customers.filter(func(o: Dictionary) -> bool: return not o.known and o.district != c.district)
 	if options.is_empty():
 		return
 	var friend: Dictionary = options[sim._roll(0, options.size() - 1)]
