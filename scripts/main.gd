@@ -105,6 +105,7 @@ var enemies: HostEnemies
 var interiors: Interiors
 var race_job: RaceJob
 var mall_job: MallJob
+var pharmacy_job: PharmacyJob
 ## Activities registered with register_job, asked in this order before Main's own places.
 var jobs: Array[WorldJob] = []
 ## District.house_doors(), or none in the greybox.
@@ -303,6 +304,7 @@ func _ready() -> void:
 	race_job.setup(self)
 	mall_job = register_job(MallJob.new()) as MallJob
 	register_job(DirectorJob.new())
+	pharmacy_job = register_job(PharmacyJob.new()) as PharmacyJob
 	jewel_job = JewelJob.new()
 	jewel_job.setup(self)
 	add_child(jewel_job)
@@ -857,6 +859,7 @@ func _start_cook() -> void:
 	elif view.flat.cooking != "":
 		_say("The bench is busy.")
 	else:
+		PharmacyJob.arm_cook(self)
 		_cooking = CookMinigame.new(_rng.randi())
 
 

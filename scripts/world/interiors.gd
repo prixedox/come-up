@@ -12,9 +12,11 @@ const DEPTH := 40.0
 const HEIGHT := 3.0
 ## Where the door stands in a room: this far in from its +Z wall.
 const DOOR_IN := 1.2
-## place id -> {size: room's floor (x, z), floor, wall: texture names below, light: lamp colour, keeper: the
-## seed of whoever works there (HustleDressing.PEOPLE's), when someone does}
+## place id (a Places field or an ExtraPlaces id) -> {size: room's floor (x, z), floor, wall: texture names
+## below, light: lamp colour, keeper: the seed of whoever works there (HustleDressing.PEOPLE's), when someone
+## does, job_only: no E door from the street (its world job lets the player in)}
 const ROOMS := {
+	"pharmacy": {size = Vector2(8, 6), floor = &"tiles", wall = &"block", light = Color("e6fff4"), job_only = true},
 	"flat": {size = Vector2(9, 8), floor = &"planks", wall = &"wallpaper", light = Color("ffd9a0")},
 	"motel": {size = Vector2(7, 8), floor = &"carpet", wall = &"wallpaper", light = Color("fff0d0")},
 	"guns": {size = Vector2(8, 7), floor = &"tiles", wall = &"block", light = Color("e8f0ff"), keeper = 37},
@@ -39,7 +41,7 @@ func setup(game: Main) -> void:
 	for id: String in ROOMS:
 		var room := _build(id, ROOMS[id])
 		add_child(room)
-		room.global_position = main.places.get(id) - Vector3(0, DEPTH, 0)
+		room.global_position = mark_of(id) - Vector3(0, DEPTH, 0)
 		_rooms[id] = room
 
 
@@ -48,10 +50,19 @@ func room(id: String) -> Node3D:
 	return _rooms[id]
 
 
+## Room `id`'s mark on the street: its Places field, or its ExtraPlaces spot.
+func mark_of(id: String) -> Vector3:
+	if ExtraPlaces.LIST.has(id):
+		return main.places.extra_at(id)
+	return main.places.get(id)
+
+
 ## The place whose street door the player stands at, or "".
 func door_outside(at: Vector3) -> String:
 	for id: String in ROOMS:
-		var mark: Vector3 = main.places.get(id)
+		if ROOMS[id].get("job_only", false):
+			continue
+		var mark: Vector3 = mark_of(id)
 		if at.y > mark.y - DEPTH / 2.0 and Main._flat(at, mark) <= Places.REACH:
 			return id
 	return ""
@@ -60,7 +71,7 @@ func door_outside(at: Vector3) -> String:
 ## The room the player is in, or "".
 func room_at(at: Vector3) -> String:
 	for id: String in ROOMS:
-		var mark: Vector3 = main.places.get(id)
+		var mark: Vector3 = mark_of(id)
 		var half: Vector2 = ROOMS[id].size / 2.0
 		if at.y < mark.y - DEPTH / 2.0 and absf(at.x - mark.x) <= half.x and absf(at.z - mark.z) <= half.y:
 			return id
@@ -78,7 +89,7 @@ func use() -> bool:
 	var at := main.player.global_position
 	var inside := room_at(at)
 	if inside != "":
-		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main.player.teleport(mark_of(inside) + Vector3(0, 0.1, 0))
 		return true
 	var door := door_outside(at)
 	if door == "":
@@ -101,7 +112,7 @@ func _physics_process(delta: float) -> void:
 	_wanted_inside_s += delta
 	if _wanted_inside_s >= EJECT_S:
 		_wanted_inside_s = 0.0
-		main.player.teleport(main.places.get(inside) + Vector3(0, 0.1, 0))
+		main.player.teleport(mark_of(inside) + Vector3(0, 0.1, 0))
 		main._say("Sirens at the door: you can't hide in here. Run.")
 
 
@@ -112,6 +123,7 @@ func heist_on(id: String) -> bool:
 		"jewels": return main.jewel_job.robbing()
 		"club": return main.club_job.drilling()
 		"gallery": return main.gallery_job.active()
+		"pharmacy": return main.pharmacy_job != null and main.pharmacy_job.robbing()
 	return false
 
 
@@ -206,6 +218,13 @@ static func _furniture(id: String, size: Vector2) -> Array:
 				[Vector3(1.8, 0.8, 1.0), Vector3(0.6, 0, -0.6), Color("4a3a2a")],
 				[Vector3(0.5, 0.12, 0.3), Vector3(0.6, 0.8, -0.6), Color("5a8a4a")],
 				[Vector3(2.0, 0.7, 0.8), Vector3(size.x / 2.0 - 1.1, 0, 1.2), Color("5a2a30")]]
+		"pharmacy":
+			# The back room: the stock shelves (PharmacyJob.SHELVES, whose boxes the job puts on them) and a
+			# packing table by the door.
+			var out := [[Vector3(1.4, 0.85, 0.6), Vector3(2.0, 0, 2.4), Color("9a9ea6")]]
+			for shelf: Array in PharmacyJob.SHELVES:
+				out.append([shelf[1], shelf[0], Color("d6dade")])
+			return out
 		"gallery":
 			# Benches down the middle; the walls are for the paintings (GalleryJob).
 			return [[Vector3(1.6, 0.45, 0.5), Vector3(-2.0, 0, 2.6), Color("3a3a3e")],
