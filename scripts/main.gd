@@ -339,6 +339,7 @@ func _ready() -> void:
 	# A world with streets follows hot crates with a tail car (TailJob); the greybox keeps the hidden roll.
 	config.tail_in_world = lanes != null
 	jewel_job = register_job(JewelJob.new()) as JewelJob
+	register_job(ModShopJob.new())
 	shipment_job = ShipmentJob.new()
 	shipment_job.setup(self)
 	add_child(shipment_job)

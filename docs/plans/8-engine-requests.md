@@ -22,6 +22,8 @@ requests, don't edit `addons/engine/` here. Pull with
 | Modern car silhouettes (SUV, hatch) beyond the 1980s box | 7 | new shape parameters |
 | Outfits on the player's own body (wardrobe, plan 18) | 18 | `Player.set_body(seed)` or `Player.set_person(scene: PackedScene)` that rebuilds `_body` (today it is built once from `BODY_SEED`, private): Come Up would pick a `Main.PEOPLE` spec per outfit. Until then the outfit shows on the HUD only |
 | Enemies with a melee weapon in hand (the club's bouncers with bats) | 18 (jewel-club-finales) | `Pedestrian.arm` accepts melee weapons (an `enemy` use for `bat`, swung instead of punching); ClubJob's fists-only bouncers switch to `&"bat"` |
+| Car tuning for kept cars (engine, grip, armour) | 18 | `Car.tuning` {engine, grip, damage} multipliers read by `CarDrive` and `CarDamage`. For now `CarMods` writes the per-car `spec.engine_force`, the wheels' `wheel_friction_slip`, and swaps `Car.damage` for a subclass that scales hits |
+| Car damage multiplier | 18 | a `CarDamage.scale` (or `Car.damage_mult`) property, so armour needs no `CarDamage` subclass |
 
 ## Not needed (for now)
 - Weapons, view model, dodge/patch poses: Come Up is not a shooter (DESIGN.md scope cuts).
