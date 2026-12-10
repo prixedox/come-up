@@ -90,11 +90,12 @@ func test_a_worker_steals_at_most_sixty_percent_of_the_players_pace() -> void:
 	sim.config.skim_percent = 0
 	sim.config.raise_after_days = 1000
 	sim.state.dirty_cash = 1000000
-	_worker(sim, "steal")
+	# At the skill cap, so the skill a worker gains with days at a task (CrewRoles.day_worked) doesn't move the pace.
+	_worker(sim, "steal", CrewRoles.SKILL_CAP)
 	var hours := 8
 	sim.advance(HustlerConfig.real_minutes(60) * hours)
 	var player_cars := hours * 60.0 / (sim.config.player_steal_minutes / HustlerConfig.GAME_MINUTES_PER_REAL_MINUTE)
-	assert_eq(sim.state.stolen_cars.size(), floori(player_cars * sim.pace(0.9)))
+	assert_eq(sim.state.stolen_cars.size(), floori(player_cars * sim.pace(CrewRoles.SKILL_CAP)))
 	assert_lt(sim.pace(1.0), sim.config.worker_pace + 0.001, "never above 60% of the player")
 	assert_eq(sim.state.thefts, 0, "a worker's thefts are no lockpick practice for the player")
 	assert_gt(sim.state.heat, 0, "their thefts bring heat all the same")
@@ -156,6 +157,7 @@ func test_the_car_wash_washes_dirty_cash_into_clean_at_midnight_up_to_its_capaci
 
 func test_clean_money_buys_room_for_another_worker() -> void:
 	var sim := _won()
+	sim.state.rep = Rep.RANKS.keys()[Rep.unlock_rank("crew_slot_2")]
 	assert_ne(sim.buy_crew_slot(), "", "no clean money")
 	sim.state.clean_cash = sim.config.crew_slot_price
 	assert_eq(HustlerOps.apply(sim, {op = "buy_crew_slot"}, {}), "")

@@ -125,7 +125,7 @@ func minute(sim: HustlerSim) -> void:
 			var c := _customer(b, o.customer)
 			if c.is_empty():
 				continue
-			c.trust = clampf(c.trust + TRUST_ORDER_MISSED, 0.0, 1.0)
+			c.trust = snappedf(clampf(c.trust + TRUST_ORDER_MISSED, 0.0, 1.0), 0.01)
 			sim.events.append({ev = "customer_missed", customer = c.id, name = c.name, units = o.units,
 				product_name = Drugs.name_of(o.product), trust = snappedf(c.trust, 0.01)})
 			_check_lost(sim, b, c, "missed")
@@ -367,11 +367,16 @@ static func _read_customer(c: Variant) -> Dictionary:
 		if not c.get(field) is bool:
 			return {}
 	return {id = int(c.id), seed = int(c.seed), name = String(c.name), district = String(c.district), fav = String(c.fav),
-		min_quality = clampf(float(c.min_quality), 0.0, 1.0), budget = maxi(1, int(c.budget)),
-		craving = clampf(float(c.craving), 0.0, 1.0), trust = clampf(float(c.trust), 0.0, 1.0), known = c.known,
+		min_quality = _hundredths(c.min_quality), budget = maxi(1, int(c.budget)),
+		craving = _hundredths(c.craving), trust = _hundredths(c.trust), known = c.known,
 		regular = c.regular, lost = c.lost, deals = maxi(0, int(c.deals)), referred = c.referred, assigned = int(c.assigned),
 		next_order_minute = int(c.next_order_minute)}
 
 
 static func _number(v: Variant) -> bool:
 	return v is int or v is float
+
+
+## A 0..1 share kept to hundredths, snapped as it was made, so it reads back the same after JSON.
+static func _hundredths(v: Variant) -> float:
+	return snappedf(clampf(float(v), 0.0, 1.0), 0.01)

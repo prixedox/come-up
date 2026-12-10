@@ -497,14 +497,17 @@ func _route(s: Dictionary) -> Array[Vector3]:
 	return out
 
 
-## The walk graph's nodes in `district`.
+## The walk graph's nodes in `district` (in the City, not the county that district_at folds into it).
 func _nodes(district: String) -> Array[int]:
 	if _nodes_in.is_empty():
 		for id: String in Districts.LIST:
 			var list: Array[int] = []
 			_nodes_in[id] = list
+		var city := District.RECT.grow(District.CITY_FRINGE)
 		for i in _walk.points.size():
 			var p := _walk.points[i]
+			if not city.has_point(p):
+				continue
 			var d := District.district_at(Vector3(p.x, 0, p.y))
 			if _nodes_in.has(d):
 				_nodes_in[d].append(i)

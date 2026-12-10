@@ -99,8 +99,12 @@ func test_a_corner_dealer_sells_product_slower_than_the_player_and_keeps_a_cut()
 	var cash := sim.state.dirty_cash
 	sim.advance(ceili(sim.config.deal_minutes / sim.pace(1.0)) * 5 + 5)
 	assert_false(sim.state.stock.has("chalk"), "all five sold")
-	var price := Drugs.unit_price("chalk", 1.0)
-	assert_eq(sim.state.dirty_cash - cash, 5 * (price - price * sim.config.dealer_cut_percent / 100))
+	# Each unit sold on the corner saturates the street a little more (Recipes.sale_mult).
+	var take := 0
+	for i in 5:
+		var price := roundi(Drugs.unit_price("chalk", 1.0) * (1.0 - Recipes.PER_UNIT * i))
+		take += price - price * sim.config.dealer_cut_percent / 100
+	assert_eq(sim.state.dirty_cash - cash, take)
 
 
 func test_a_corner_dealer_can_be_robbed() -> void:
@@ -209,6 +213,7 @@ func test_each_district_wants_its_own_product() -> void:
 
 func test_halo_needs_eight_cooks_and_pays_most() -> void:
 	var sim := _sim(100000)
+	sim.state.rep = Rep.RANKS.keys()[Rep.unlock_rank("halo")]
 	sim.rent_flat()
 	assert_ne(sim.start_cook("halo", 1.0), "", "halo takes practice")
 	for i in Drugs.PRODUCTS.halo.unlock_cooks:

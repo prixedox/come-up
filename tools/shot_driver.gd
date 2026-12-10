@@ -26,6 +26,42 @@ const VIEWS := {
 	"gallery_room": [Vector3(494.5, -38.4, 190.5), Vector3(490, -39.0, 183)],
 	"club_room": [Vector3(122, -38.4, 316.2), Vector3(119, -39.2, 311)],
 }
+## Island views (WorldMap), in world metres; y is height over the ground at each point.
+const ISLAND_VIEWS := {
+	"isl_overview": [Vector3(2560, 1700, 5100), Vector3(2560, 0, 2300)],
+	"isl_spire": [Vector3(2150, 40, 1950), Vector3(2033, 160, 800)],
+	"isl_volcano": [Vector3(1120, 40, 4800), Vector3(833, 150, 4705)],
+	"isl_coast": [Vector3(2950, 80, 1350), Vector3(2930, 0, 650)],
+	"isl_city_land": [Vector3(3750, 60, 3820), Vector3(4500, 10, 4450)],
+	"isl_dam": [Vector3(3583, 15, 1420), Vector3(3583, 55, 1100)],
+	"isl_desert": [Vector3(1180, 40, 3420), Vector3(700, 10, 3800)],
+	"isl_gorge": [Vector3(3720, 30, 2150), Vector3(3590, 20, 1600)],
+	"isl_kettle": [Vector3(3583, 300, 1750), Vector3(3583, 40, 700)],
+	"isl_monk": [Vector3(1560, 25, 1900), Vector3(1358, 2, 1758)],
+	"isl_ford": [Vector3(1020, 12, 3700), Vector3(1085, 2, 3545)],
+	"isl_bay_road": [Vector3(3010, 30, 1330), Vector3(3090, 0, 1180)],
+	"isl_serpentine": [Vector3(2330, 200, 1330), Vector3(2060, 0, 960)],
+	"isl_summit": [Vector3(2330, 290, 1330), Vector3(2050, 235, 785)],
+	"isl_bridge": [Vector3(3270, 15, 3285), Vector3(3326, 3, 3229)],
+	"isl_junction": [Vector3(2240, 40, 2420), Vector3(2172, 0, 2332)],
+	"isl_gullhaven": [Vector3(1720, 60, 880), Vector3(1500, 5, 580)],
+	"isl_mirage": [Vector3(1480, 50, 3000), Vector3(1660, 5, 3300)],
+	"isl_city_edge": [Vector3(3820, 45, 3900), Vector3(4200, 5, 4200)],
+	"isl_highcliff": [Vector3(4130, 70, 2150), Vector3(4310, 15, 1800)],
+	"isl_airport": [Vector3(4200, 60, 3540), Vector3(4450, 10, 3200)],
+	"isl_airport_lot": [Vector3(4300, 22, 3485), Vector3(4345, 0, 3375)],
+	"isl_speedway": [Vector3(3330, 45, 3640), Vector3(3440, 5, 3503)],
+	"isl_stones": [Vector3(2565, 6, 2625), Vector3(2591, 2, 2596)],
+	"isl_power": [Vector3(4000, 50, 2420), Vector3(4147, 25, 2257)],
+	"isl_raceway": [Vector3(1330, 45, 4110), Vector3(1462, 10, 3939)],
+	"isl_drive_in": [Vector3(3650, 30, 3370), Vector3(3740, 8, 3270)],
+	"isl_truck_stop": [Vector3(2880, 30, 3750), Vector3(2953, 12, 3667)],
+	"isl_lighthouse": [Vector3(4800, 45, 390), Vector3(4945, 20, 242)],
+}
+
+## Frames to wait at start for island views: one far land chunk a frame for every land cell.
+const FAR_LAND_FRAMES := 480
+
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60
 
@@ -33,18 +69,32 @@ const NIGHT_MINUTE := 23 * 60
 func _ready() -> void:
 	var quality := Settings.Quality.HIGH
 	var out := "user://shots"
+	var only_views: PackedStringArray = []
+	var times: PackedStringArray = ["day", "night", "rain"]
+	# The print pass keeps colour back till the crew's street rank rises; -1 leaves it to the game.
+	var rank := -1
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality="):
 			quality = Settings.Quality[arg.trim_prefix("--quality=")]
 		elif arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--views="):
+			only_views = arg.trim_prefix("--views=").split(",")
+		elif arg.begins_with("--times="):
+			times = arg.trim_prefix("--times=").split(",")
+		elif arg.begins_with("--rank="):
+			rank = int(arg.trim_prefix("--rank="))
 	DirAccess.make_dir_recursive_absolute(out)
 	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.save_path = SAVE
 	get_tree().root.add_child(main)
-	await _frames(120)
-	GraphicsQuality.apply(quality, get_viewport(), main.environment, main.sun)
-	for time: String in ["day", "night", "rain"]:
+	# The far land (IslandLook) comes in a chunk a frame: island views wait for all of it.
+	var island := only_views.is_empty() or Array(only_views).any(func(v: String) -> bool: return v.begins_with("isl_"))
+	await _frames(FAR_LAND_FRAMES if island else 120)
+	main._set_quality(quality)
+	if rank >= 0:
+		main.print_pass.rank = func() -> int: return rank
+	for time: String in times:
 		if time == "night" and main.shipment_job.truck() == null:
 			main.shipment_job.spawn()
 			main.club_job.spawn_manager_car()
@@ -55,19 +105,34 @@ func _ready() -> void:
 		main.weather.overcast = wet
 		main.weather.rain = wet
 		main.day_cycle.clock.minutes = fposmod(main.sim.state.minute, GameClock.DAY)
+		var all := {}
 		for view: String in VIEWS:
-			var spot: Array = VIEWS[view]
+			var city := Vector3(District.OX, 0, District.OZ)
+			all[view] = [VIEWS[view][0] + city, VIEWS[view][1] + city]
+		var layout := District.layout()
+		for view: String in ISLAND_VIEWS:
+			var at: Array = ISLAND_VIEWS[view]
+			all[view] = at.map(func(v: Vector3) -> Vector3:
+				var xz := Vector2(clampf(v.x, 0, layout.size.x - 1), clampf(v.z, 0, layout.size.y - 1))
+				return Vector3(v.x, layout.height_at(xz) + v.y - 1.8, v.z))
+		for view: String in all:
+			if not only_views.is_empty() and view not in only_views:
+				continue
+			var spot: Array = all[view]
 			main._load_around(spot[0])
 			main.player.teleport(spot[0])
 			main.camera.global_position = spot[0] + Vector3(0, 1.8, 0)
 			await _frames(45)
 			var cam := get_viewport().get_camera_3d()
+			# The rig follows the player, who falls from an aerial view's spot: hold it still to shoot.
+			main.camera.process_mode = Node.PROCESS_MODE_DISABLED
 			cam.global_position = spot[0] + Vector3(0, 1.8, 0)
 			cam.look_at(spot[1])
 			await _frames(3)
 			var file := "%s/%s_%s.png" % [out, view, time]
 			get_viewport().get_texture().get_image().save_png(file)
 			print("SHOT ", ProjectSettings.globalize_path(file))
+			main.camera.process_mode = Node.PROCESS_MODE_INHERIT
 	main.hud.visible = true
 	main.queue_free()
 	await _frames(2)

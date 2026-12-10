@@ -123,12 +123,21 @@ func test_the_boss_layer_survives_a_save_and_old_saves_start_it_fresh() -> void:
 	assert_push_error("malformed district")
 
 
+## Nights with Varga furious until the hit he picks (RivalMoves.pick_hit) is a raid.
+func _raid_night(sim: HustlerSim) -> void:
+	for i in 20:
+		sim.state.rivals.varga.anger = 100
+		_night(sim)
+		if not sim.state.raid.is_empty():
+			return
+
+
 func test_an_angry_rival_raids_the_flat_and_is_beaten_there_or_takes_its_loot_when_due() -> void:
 	var sim := _sim()
 	sim.state.has_flat = true
 	sim.state.rivals.varga.anger = 100
 	sim.state.rivals.kings.truce_until = 99
-	_night(sim)
+	_raid_night(sim)
 	assert_eq(sim.state.raid.get("target"), "flat")
 	assert_true(sim.events.any(func(e: Dictionary) -> bool: return e.ev == "raid_coming"))
 	var cash := sim.state.dirty_cash
@@ -136,8 +145,7 @@ func test_an_angry_rival_raids_the_flat_and_is_beaten_there_or_takes_its_loot_wh
 	assert_gt(sim.state.dirty_cash, cash, "their pockets")
 	assert_eq(sim.state.raid, {})
 	assert_ne(HustlerOps.apply(sim, {op = "raid_beaten"}, {}), "", "beaten once")
-	sim.state.rivals.varga.anger = 100
-	_night(sim)
+	_raid_night(sim)
 	cash = sim.state.dirty_cash
 	sim.advance(Empire.RAID_MINUTES + 1)
 	assert_eq(sim.state.raid, {})

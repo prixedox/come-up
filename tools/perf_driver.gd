@@ -5,8 +5,10 @@ extends Node
 const SAVE := "user://perf_save.json"
 const SETTLE_FRAMES := 240
 const FRAMES := 300
-## Where the camera looks over the square and the main road: the busiest view.
-const STAND_AT := Vector3(200, 0.5, 210)
+## Where the camera looks over the square and the main road: the busiest view (city-local, from District's corner).
+const STAND_AT := Vector3(District.OX + 200, 0.5, District.OZ + 210)
+## How far along Route 1 (0..1) the county case stands: the open road north of the City.
+const COUNTY_ALONG := 0.1
 
 
 func _ready() -> void:
@@ -45,6 +47,18 @@ func _ready() -> void:
 		if car.has_meta("traffic"):
 			car.process_mode = Node.PROCESS_MODE_DISABLED
 	print("PERF without townspeople and traffic: %.1f ms" % await _measure())
+	for p: Pedestrian in main.population.pedestrians:
+		p.visible = true
+		p.process_mode = Node.PROCESS_MODE_INHERIT
+	for car: Car in main.cars.get_children():
+		car.process_mode = Node.PROCESS_MODE_INHERIT
+	var road: Vector2 = WorldMap.route1[int(WorldMap.route1.size() * COUNTY_ALONG)]
+	var county := Vector3(road.x, District.layout().height_at(road) + 0.5, road.y)
+	main._load_around(county)
+	main.player.teleport(county)
+	await _frames(60)
+	GraphicsQuality.apply(Settings.Quality.HIGH, get_viewport(), main.environment, main.sun)
+	print("PERF county on Route 1 at %s: %.1f ms, %d draw calls" % [county, await _measure(), _draw_calls()])
 	main.queue_free()
 	await _frames(2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))

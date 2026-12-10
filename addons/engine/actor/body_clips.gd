@@ -356,6 +356,18 @@ const HABIT_PUFF := {
 	B.L_UPPER_ARM: Vector3(0.15, -0.6, -0.1), B.L_FOREARM: Vector3(1.5, 0, 0),
 	B.R_UPPER_ARM: Vector3(0.6, 0.95, 0.2), B.R_FOREARM: Vector3(2.45, 0, 0), B.R_HAND: Vector3(0.2, 0, 0),
 }
+## Thumbing a phone held at the chest in the right hand, the head bowed over it; on the phone, its
+## hand at the right ear.
+const HABIT_TEXT := {
+	B.L_UPPER_ARM: Vector3(0.05, -0.15, -0.05), B.L_FOREARM: Vector3(0.25, 0, 0),
+	B.R_UPPER_ARM: Vector3(0.2, 0.45, -0.1), B.R_FOREARM: Vector3(1.95, 0, 0), B.R_HAND: Vector3(-0.5, 0, 0),
+}
+const TEXT_NECK := Vector3(-0.55, 0, 0)
+const TEXT_HEAD := Vector3(-0.45, 0, 0)
+const HABIT_CALL := {
+	B.L_UPPER_ARM: Vector3(0.05, -0.15, -0.05), B.L_FOREARM: Vector3(0.25, 0, 0),
+	B.R_UPPER_ARM: Vector3(0.55, 1.15, 0.35), B.R_FOREARM: Vector3(2.65, 0, 0), B.R_HAND: Vector3(0.1, 0, 0),
+}
 const HABIT_WATCH := {
 	B.L_UPPER_ARM: Vector3(0.35, -0.5, -0.2), B.L_FOREARM: Vector3(1.85, 0, 0), B.L_HAND: Vector3(0, 0.9, 0),
 	B.R_UPPER_ARM: Vector3(0, 0, 0.09), B.R_FOREARM: Vector3(0.18, 0, 0),
@@ -448,6 +460,49 @@ const PATCH := {
 	B.R_UPPER_ARM: Vector3(0.45, 0.6, -0.1), B.R_FOREARM: Vector3(1.5, 0, 0), B.R_HAND: Vector3(0.2, 0, 0),
 }
 
+## Eating and drinking: the right hand holds the food or cup at the chest (BITE_DOWN) and brings it
+## up to the mouth (BITE_UP), or higher with the head tipped back for a drink (SIP_UP).
+const BITE_DOWN := {
+	B.NECK: Vector3(-0.15, 0, 0),
+	B.R_UPPER_ARM: Vector3(0.35, 0.3, -0.05), B.R_FOREARM: Vector3(1.5, 0, 0), B.R_HAND: Vector3(0.2, 0, 0),
+}
+const BITE_UP := {
+	B.NECK: Vector3(-0.1, 0, 0), B.HEAD: Vector3(-0.05, 0, 0),
+	B.R_UPPER_ARM: Vector3(0.9, 0.7, -0.2), B.R_FOREARM: Vector3(2.1, 0, 0), B.R_HAND: Vector3(0.3, 0, 0),
+}
+const SIP_UP := {
+	B.NECK: Vector3(0.2, 0, 0), B.HEAD: Vector3(0.25, 0, 0),
+	B.R_UPPER_ARM: Vector3(1.3, 0.7, -0.3), B.R_FOREARM: Vector3(2.0, 0, 0), B.R_HAND: Vector3(-0.3, 0, 0),
+}
+## Working at a bench: both hands in front between waist and chest, the head bowed over them.
+const WORK := {
+	B.NECK: Vector3(-0.3, 0, 0), B.HEAD: Vector3(-0.25, 0, 0), B.SPINE: Vector3(-0.1, 0, 0),
+	B.L_UPPER_ARM: Vector3(0.35, -0.35, 0.05), B.L_FOREARM: Vector3(1.2, 0, 0),
+	B.R_UPPER_ARM: Vector3(0.35, 0.35, -0.05), B.R_FOREARM: Vector3(1.2, 0, 0),
+}
+## Down on the right knee, the left foot planted ahead, bent over with the right hand at the ground.
+const KNEEL_DOWN := {
+	B.SPINE: Vector3(-0.85, 0, 0), B.CHEST: Vector3(-0.45, 0, 0), B.NECK: Vector3(0.6, 0, 0), B.HEAD: Vector3(0.2, 0, 0),
+	B.L_UPPER_ARM: Vector3(0.6, 0, -0.1), B.L_FOREARM: Vector3(0.9, 0, 0),
+	B.R_UPPER_ARM: Vector3(1.3, 0, 0.05), B.R_FOREARM: Vector3(0.1, 0, 0),
+	B.L_THIGH: Vector3(1.9, 0, -0.1), B.L_SHIN: Vector3(-2.1, 0, 0), B.L_FOOT: Vector3(0.2, 0, 0),
+	B.R_THIGH: Vector3(-0.6, 0, 0.05), B.R_SHIN: Vector3(-0.97, 0, 0), B.R_FOOT: Vector3(-0.6, 0, 0),
+}
+## Seated upright, thighs level, shins straight down and hands resting on the thighs.
+const SIT := {
+	B.L_THIGH: Vector3(1.57, 0, -0.05), B.L_SHIN: Vector3(-1.57, 0, 0),
+	B.R_THIGH: Vector3(1.57, 0, 0.05), B.R_SHIN: Vector3(-1.57, 0, 0),
+	B.L_UPPER_ARM: Vector3(0.35, 0, -0.1), B.L_FOREARM: Vector3(1.0, 0, 0),
+	B.R_UPPER_ARM: Vector3(0.35, 0, 0.1), B.R_FOREARM: Vector3(1.0, 0, 0),
+}
+## Lying on the back, straight, arms at the sides and the head raised a little on a pillow;
+## BodyMesh tips the whole body onto its back.
+const LIE_BACK := {
+	B.NECK: Vector3(-0.2, 0, 0),
+	B.L_UPPER_ARM: Vector3(0, 0, -0.15), B.L_FOREARM: Vector3(0.2, 0, 0),
+	B.R_UPPER_ARM: Vector3(0, 0, 0.15), B.R_FOREARM: Vector3(0.2, 0, 0),
+	B.L_FOOT: Vector3(-0.4, 0, 0), B.R_FOOT: Vector3(-0.4, 0, 0),
+}
 
 ## A broken guard: thrown back onto the right foot, the chest tipped back, arms flung wide.
 const STUMBLE := {

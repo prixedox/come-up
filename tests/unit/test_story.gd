@@ -1,6 +1,10 @@
 extends GutTest
 
 
+## Heists no story mission unlocks (plans/18-full-game-pass.md, pharmacy-heist: a director tip instead).
+const OPEN_HEISTS := ["pharmacy"]
+
+
 func _sim() -> HustlerSim:
 	var sim := HustlerSim.new(HustlerConfig.new(), HustlerState.new())
 	sim.state.dirty_cash = 10000
@@ -13,6 +17,10 @@ func test_every_story_mission_asks_for_a_request_that_exists_and_every_heist_is_
 		for m: Dictionary in Story.CONTACTS[id].missions:
 			assert_has(HustlerOps.OPS, m.op, "%s: %s" % [id, m.title])
 	for heist: String in Heists.LIST:
+		if heist in OPEN_HEISTS:
+			assert_true(Story.heist_mission(heist).is_empty(), "%s is in no chain" % heist)
+			assert_eq(_sim()._story_blocker(heist), "", "%s is open from the start" % heist)
+			continue
 		assert_false(Story.heist_mission(heist).is_empty(), "%s is in someone's chain" % heist)
 
 

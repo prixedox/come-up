@@ -334,14 +334,18 @@ func _act_on_tip() -> void:
 		return
 
 
-## Host: the run's truck on a lane well away from every player when one allows, driven like traffic.
+## Host: the run's truck on a lane in the city (not out on the island's country roads), well away from every
+## player when one allows, driven like traffic.
 func spawn() -> void:
 	var lanes: Array = main.lanes.lanes
 	if lanes.is_empty():
 		return
-	var lane := main._rng.randi() % lanes.size()
+	var city := District.city_lanes(lanes)
+	if city.is_empty():
+		city.assign(range(lanes.size()))
+	var lane := city[main._rng.randi() % city.size()]
 	for _attempt in 16:
-		var candidate := main._rng.randi() % lanes.size()
+		var candidate := city[main._rng.randi() % city.size()]
 		var mid: Vector2 = lanes[candidate].points[lanes[candidate].points.size() / 2]
 		if _players().all(func(p: Vector3) -> bool: return Vector2(p.x, p.z).distance_to(mid) >= SPAWN_CLEAR):
 			lane = candidate

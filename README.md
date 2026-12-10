@@ -29,6 +29,7 @@ tools/coop_check.sh                        # co-op over real ENet: host, a guest
 godot --headless --fixed-fps 60 -s tools/car_check.gd   # test-drives each car: acceleration, top speed, braking, rollover
 godot --path . -- --host                   # play, hosting co-op; others add -- --join=<address> (and --name=<shown name>)
 godot --headless -s tools/balance.gd       # checks docs/ECONOMY.md targets, exit code 1 if any fail
+godot --headless -s tools/map_preview.gd -- /tmp/island.png 4   # the island from above: relief, roads, towns, woods
 git subtree pull --prefix=addons/engine ../engine addon --squash   # update the engine
 ```
 
@@ -41,4 +42,17 @@ to remake one, with Blender, MPFB 2 and the asset packs unpacked into `<library>
 ```bash
 blender -b --factory-startup --python ../engine/tools/people/make_person.py -- \
   $PWD/assets/people/man_jacket.gltf $PWD/assets/people/specs/man_jacket.json <library>
+blender -b --factory-startup --python tools/people_lowpoly.py -- $PWD/assets/people/man_jacket.gltf
 ```
+
+The second step gives the game's low-poly look: about 4k triangles, flat-shaded, the skeleton kept in the
+engine's bone order. The city's look (banknote print: district inks, outlines, hatching) is `ArtStyle`,
+`scripts/world/art_style.gd`; `tools/shot_probe.gd` takes screenshots to check it.
+
+## The island
+
+The city stands in the south-east of a 3 km island (`WorldMap`, plans/19-island-map.md): the ground is
+`IslandTerrain` (a base height grid built from the map's shapes, under the engine's noise, pads and roads),
+the river and reservoir are engine waters, the sea, land colours and far land are `IslandLook`, the towns,
+farms, woods and fields `IslandPlaces`, and the tall landmarks `Landmarks`. `tools/map_preview.gd` draws it
+from above; `tools/shot_probe.gd -- --views=isl_beach,isl_summit --rank=9` shoots it from the ground.

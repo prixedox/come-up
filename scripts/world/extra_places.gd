@@ -3,7 +3,8 @@ extends RefCounted
 ## Addresses for activities added after the fixed Places fields: each entry names the district it is in,
 ## what kind of spot it needs and its mark's label. The world finds each one a spot of its own when it
 ## makes its Places (District._place_extras: a seeded pick on that district's pavements or lots; the
-## greybox: a ring round the middle), always clear of every other place, and keeps it in Places.extra.
+## greybox: the first clear spot on rings round the middle), always clear of every other place, and keeps
+## it in Places.extra.
 ## HustleDressing marks the entries with `mark` set.
 
 ## The kinds of spot: on the pavement in front of a building ("shopfront", "door"), in an open yard or

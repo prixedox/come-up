@@ -25,10 +25,14 @@ const RECYCLE_EVERY_S := 0.25
 const RECYCLE_WALKERS := 4
 const RECYCLE_CARS := 2
 ## At the start and after a teleport the pool is placed this far from the player, on any side.
-const SETTLE_TO := Vector2(CLEAR_OF_SPAWN, 150.0)
+const SETTLE_TO := Vector2(10.0, 150.0)
 const TRAFFIC_SETTLE_TO := Vector2(60.0, 220.0)
 ## Random spots tried against the density before a round gives up on placing someone.
-const SPOT_TRIES := 8
+const SPOT_TRIES := 16
+## Spots further than this from the player are taken less often, in proportion to the distance:
+## a ring's far side has far more pavement than its near side, and evenly spread a pool would
+## leave the streets round the player thin.
+const NEAR_WEIGHT := 30.0
 ## No one is placed closer than this to anyone already standing there.
 const SPOT_CLEAR := 1.5
 ## Townspeople in view pose every frame up to FULL_POSE_RANGE from the player, at 30 a second
@@ -38,6 +42,20 @@ const FULL_POSE_RANGE := 30.0
 const HALF_POSE_RANGE := 70.0
 const OUT_OF_VIEW_POSE_S := 1.0 / 15.0
 const DETAIL_EVERY_S := 0.25
+## Actor LOD, decided every DETAIL_EVERY_S. Townspeople further than WALKER_LIGHT_FROM from the
+## player glide without physics (Pedestrian.go_light) and come back to it within WALKER_FULL_WITHIN,
+## or within WALKER_FORCE_FULL even where they overlap someone; past NO_POSE_FROM, or out of the
+## camera's view, they are not posed at all, and out of view not drawn either. Traffic does the same between CAR_LIGHT_FROM and CAR_FULL_WITHIN
+## (TrafficDriver.go_light). A moving car from outside the pool (the player's, a police chase)
+## brings anyone within its TOUCH distance back first, before it could hit them.
+const WALKER_LIGHT_FROM := 50.0
+const WALKER_FULL_WITHIN := 45.0
+const WALKER_FORCE_FULL := 30.0
+const NO_POSE_FROM := 120.0
+const CAR_LIGHT_FROM := 80.0
+const CAR_FULL_WITHIN := 70.0
+const WALKER_TOUCH := 8.0
+const CAR_TOUCH := 15.0
 ## Where a seller stands in a market stall's own frame: behind the counter, beside the crates.
 const STALLHOLDER_SPOT := Vector3(0.8, 0, -0.2)
 
@@ -92,10 +110,14 @@ static func spawn(layout: EstateLayout, walk: WalkGraph, lanes: LaneGraph, seed:
 	var want := pop._wanted_near(home, pedestrians)
 	var taken: Array[Vector2] = []
 	for k in pedestrians:
-		var node := pop._pick_spot(round_home, taken) if k < want else -1
-		node = node if node >= 0 else nodes[rng.randi() % nodes.size()]
-		taken.append(walk.points[node])
-		pop._add_pedestrian(node)
+		var spot := pop._pick_spot(round_home, taken, home) if k < want else {}
+		if spot.is_empty():
+			var node: int = nodes[rng.randi() % nodes.size()]
+			taken.append(walk.points[node])
+			pop._add_pedestrian(node)
+		else:
+			taken.append(spot.at)
+			pop._place(pop._add_pedestrian(spot.from), spot)
 	for prop: Dictionary in layout.props:
 		if prop.kind == &"market_stall":
 			pop._add_stallholder(prop)
@@ -153,20 +175,82 @@ func _physics_process(delta: float) -> void:
 			recycle_cars(here, TRAFFIC_TO, look, RECYCLE_CARS)
 
 
-## Fewer poses for people far from the player, who cannot see them closely, or out of view.
+## Fewer poses for people far from the player, who cannot see them closely, or out of view;
+## and the actor LOD (see WALKER_LIGHT_FROM).
 func _set_detail() -> void:
 	if _player == null:
 		return
 	var camera := get_viewport().get_camera_3d()
+	var outsiders := _moving_outsiders()
 	for p: Pedestrian in pedestrians + stallholders:
-		if not is_instance_valid(p):
+		if not is_instance_valid(p) or is_parked(p) or p.is_dead():
 			continue
 		var d := p.global_position.distance_to(_player.global_position)
+		_walker_lod(p, d, _near_any(p.global_position, outsiders, WALKER_TOUCH))
 		var seen := camera == null or camera.is_position_in_frustum(p.global_position + Vector3.UP)
-		if not seen:
+		# A glider out of view is not drawn at all, nor skinned; it shows again when turned to.
+		p.show_body(seen or not p.is_light())
+		if p.is_light() and (d > NO_POSE_FROM or not seen):
+			p.pose_every(INF)
+		elif not seen:
 			p.pose_every(OUT_OF_VIEW_POSE_S)
 		else:
 			p.pose_every(0.0 if d <= FULL_POSE_RANGE else (1.0 / 30.0 if d <= HALF_POSE_RANGE else 1.0 / 15.0))
+	for car: Car in traffic:
+		if not is_instance_valid(car) or car.parked:
+			continue
+		var driver: TrafficDriver = car.get_node_or_null("TrafficDriver")
+		if driver == null:
+			continue
+		if not driver.is_physics_processing():
+			# The game has taken the car over: it is the physics' again, and stays so.
+			driver.go_full()
+			continue
+		var d := car.global_position.distance_to(_player.global_position)
+		var touched := _near_any(car.global_position, outsiders, CAR_TOUCH)
+		if driver.is_light():
+			if d < CAR_FULL_WITHIN or touched:
+				driver.go_full()
+		elif d > CAR_LIGHT_FROM and not touched:
+			driver.go_light()
+
+
+func _walker_lod(p: Pedestrian, d: float, touched: bool) -> void:
+	if p.is_light():
+		if touched or d < WALKER_FORCE_FULL or (d < WALKER_FULL_WITHIN and not p.overlaps_someone()):
+			p.go_full()
+	elif d > WALKER_LIGHT_FROM and not touched and not (p.is_down() or p.is_fighting() or p.brain.is_fleeing()):
+		p.go_light()
+
+
+## Where the moving cars that are not this pool's traffic are: the player's, police, a game's own.
+func _moving_outsiders() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for car: Car in get_tree().get_nodes_in_group(Car.GROUP):
+		if not car.freeze and not car.sleeping and car.can_process() and not car in traffic:
+			out.append(car.global_position)
+	return out
+
+
+static func _near_any(at: Vector3, spots: PackedVector3Array, radius: float) -> bool:
+	for q in spots:
+		if q.distance_to(at) < radius:
+			return true
+	return false
+
+
+## How many of the pool out in the world are in each actor LOD:
+## {walkers_full, walkers_light, cars_full, cars_light}. Parked and dead ones are not counted.
+func actor_modes() -> Dictionary:
+	var out := {walkers_full = 0, walkers_light = 0, cars_full = 0, cars_light = 0}
+	for p: Pedestrian in pedestrians + stallholders:
+		if is_instance_valid(p) and not is_parked(p) and not p.is_dead():
+			out[&"walkers_light" if p.is_light() else &"walkers_full"] += 1
+	for car: Car in traffic:
+		var driver: TrafficDriver = car.get_node_or_null("TrafficDriver") if is_instance_valid(car) else null
+		if driver and not car.parked:
+			out[&"cars_light" if driver.is_light() else &"cars_full"] += 1
+	return out
 
 
 ## Moves one far-off townsperson to a pavement near the player and behind the camera;
@@ -211,16 +295,13 @@ func recycle_walkers(here: Vector2, ring: Vector2, look: Vector2, most: int) -> 
 			taken.append(_flat(p.global_position))
 	var moved := 0
 	for p in far:
-		var node := _pick_spot(spots, taken) if about < want and moved < most else -1
-		if node < 0:
+		var spot := _pick_spot(spots, taken, here) if about < want and moved < most else {}
+		if spot.is_empty():
 			_park(p)
 			continue
-		var at := _walk.points[node]
 		_unpark(p)
-		p.global_position = Vector3(at.x, _walk.height_at(at) + GroundBuilder.KERB_HEIGHT + 0.05, at.y)
-		p.velocity = Vector3.ZERO
-		p.brain = PedBrain.new(_walk, node, _rng.randi())
-		taken.append(at)
+		_place(p, spot)
+		taken.append(spot.at)
 		about += 1
 		moved += 1
 	return moved
@@ -295,19 +376,36 @@ func _keeps(xz: Vector2) -> bool:
 	return density.is_null() or _rng.randf() < density.call(xz)
 
 
-## A random one of `nodes` that passes the density roll and is SPOT_CLEAR from everyone in `taken`
-## (two walkers put in one spot fling each other apart), or -1 after SPOT_TRIES misses.
-func _pick_spot(nodes: PackedInt32Array, taken: Array[Vector2]) -> int:
+## A spot {from, to, at} on the walk graph: `at` on the first half of the edge from one of
+## `nodes` to a neighbour `to`, as walk nodes lie metres apart and a crowd needs more places than
+## that. The nearer to `centre` the likelier (NEAR_WEIGHT); it passes the density roll and is
+## SPOT_CLEAR from everyone in `taken` (two walkers put in one spot fling each other apart).
+## {} after SPOT_TRIES misses.
+func _pick_spot(nodes: PackedInt32Array, taken: Array[Vector2], centre: Vector2) -> Dictionary:
 	if nodes.is_empty():
-		return -1
+		return {}
 	for attempt in SPOT_TRIES:
 		var node := nodes[_rng.randi() % nodes.size()]
-		var at := _walk.points[node]
+		var options := _walk.neighbours[node]
+		var to := options[_rng.randi() % options.size()] if not options.is_empty() else node
+		var at := _walk.points[node].lerp(_walk.points[to], _rng.randf() * 0.5)
+		if _rng.randf() * at.distance_to(centre) > NEAR_WEIGHT:
+			continue
 		if taken.any(func(q: Vector2) -> bool: return q.distance_to(at) < SPOT_CLEAR):
 			continue
 		if _keeps(at):
-			return node
-	return -1
+			return {from = node, to = to, at = at}
+	return {}
+
+
+## Stands `p` at `spot` (from _pick_spot), still, walking on towards its `to`.
+func _place(p: Pedestrian, spot: Dictionary) -> void:
+	# Local to this node, which stands at the origin: spawn places people before it is in the tree.
+	p.position = Vector3(spot.at.x, _walk.height_at(spot.at) + GroundBuilder.KERB_HEIGHT + 0.05, spot.at.y)
+	p.velocity = Vector3.ZERO
+	p.brain = PedBrain.new(_walk, spot.from, _rng.randi())
+	p.brain.previous = spot.from
+	p.brain.target = spot.to
 
 
 ## Walk points `ring` metres from `here`, on the far side of `look` (zero: any side).
@@ -350,7 +448,7 @@ func hear(at: Vector3, radius: float) -> void:
 			p.hear_gunshot(at)
 
 
-func _add_pedestrian(node: int) -> void:
+func _add_pedestrian(node: int) -> Pedestrian:
 	var p := Pedestrian.spawn(_walk, node, _rng.randi())
 	p.crime_log = _crime_log
 	p.onlooked = _player
@@ -360,11 +458,13 @@ func _add_pedestrian(node: int) -> void:
 	pedestrians.append(p)
 	# The dead are removed after a while; someone new arrives out of the player's sight.
 	p.tree_exiting.connect(_on_pedestrian_gone.bind(p))
+	return p
 
 
 ## Someone behind the counter of market stall `prop`, facing the aisle.
 func _add_stallholder(prop: Dictionary) -> void:
 	var at := Vector3(prop.pos.x, 0, prop.pos.y) + STALLHOLDER_SPOT.rotated(Vector3.UP, prop.rot)
+	at.y = _walk.height_at(Vector2(at.x, at.z))
 	var p := Pedestrian.spawn(_walk, _walk.nearest(Vector2(at.x, at.z)), _rng.randi())
 	p.crime_log = _crime_log
 	p.onlooked = _player

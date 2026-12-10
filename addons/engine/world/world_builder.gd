@@ -10,7 +10,7 @@ const PARKED_DROP := 0.3
 const TERRAIN_HEADROOM := 150.0
 
 
-## The district as a node tree (Ground, Buildings, Props, Detail, Cars, Pickups, Pigeons, Boundary),
+## The district as a node tree (Ground, Buildings, Props, Terrain, Detail, Countryside, Cars, Pickups, Pigeons, Boundary),
 ## or null after a push_error when the layout does not validate.
 static func build(layout: EstateLayout) -> Node3D:
 	var world := _base(layout)
@@ -21,18 +21,24 @@ static func build(layout: EstateLayout) -> Node3D:
 		buildings.add_child(block_node(layout, i))
 	for i in layout.buildings.size():
 		buildings.add_child(building_node(layout, i))
+	if not layout.outlines.is_empty():
+		buildings.add_child(OutlineBuilder.build_cell(layout, range(layout.outlines.size())))
 	var props := _group(world, "Props")
 	for i in layout.props.size():
 		props.add_child(prop_node(layout, i))
 	if layout.terrain != null:
 		var terrain := _group(world, "Terrain")
 		for cell in WorldCells.cells_within(layout.size / 2.0, layout.size.length(), layout.size):
-			terrain.add_child(TerrainBuilder.chunk(layout.terrain, cell))
+			terrain.add_child(TerrainBuilder.chunk(layout.terrain, cell, layout.fields))
 	var detail := _group(world, "Detail")
 	var index := WorldCells.index(layout)
 	for cell: Vector2i in index:
 		for chunk: Vector2i in index[cell].detail:
 			detail.add_child(detail_node(layout, chunk))
+	var countryside := _group(world, "Countryside")
+	for cell: Vector2i in index:
+		for chunk: Vector2i in index[cell].countryside:
+			countryside.add_child(Countryside.build(layout, chunk))
 	_add_dynamic(world, layout)
 	return world
 
@@ -50,6 +56,10 @@ static func build_streamed(layout: EstateLayout) -> Node3D:
 		imp.name = "Impostor%d" % i
 		far.add_child(imp)
 	world.add_child(Skyline.build(layout))
+	if layout.terrain != null and layout.distant_ground:
+		world.add_child(TerrainBuilder.distant(layout.terrain, layout.size))
+	if not layout.outlines.is_empty():
+		world.add_child(OutlineBuilder.far(layout))
 	for b: Dictionary in layout.buildings:
 		# Built now, while the city loads, so streaming them in later never stalls a frame.
 		if b.kind == &"town_row":
@@ -58,13 +68,15 @@ static func build_streamed(layout: EstateLayout) -> Node3D:
 			IndustryBuilder.mesh_for(b)
 		elif b.kind in ModernBuilder.KINDS:
 			ModernBuilder.mesh_for(b)
+	if not (layout.forests.is_empty() and layout.hedges.is_empty()):
+		Countryside.prepare()
 	_add_dynamic(world, layout)
 	_group(world, "Cells")
 	return world
 
 
 ## The blocks, buildings and props anchored in `cell`, named by their layout index,
-## and the cell's ground detail chunks.
+## and the cell's ground detail and countryside chunks.
 ## `index` is WorldCells.index(layout).
 static func build_cell(layout: EstateLayout, cell: Vector2i, index: Dictionary) -> Node3D:
 	var node := Node3D.new()
@@ -77,8 +89,12 @@ static func build_cell(layout: EstateLayout, cell: Vector2i, index: Dictionary) 
 		node.add_child(building_node(layout, i))
 	for i: int in index[cell].props:
 		node.add_child(prop_node(layout, i))
+	if not index[cell].outlines.is_empty():
+		node.add_child(OutlineBuilder.build_cell(layout, index[cell].outlines))
 	for chunk: Vector2i in index[cell].detail:
 		node.add_child(detail_node(layout, chunk))
+	for chunk: Vector2i in index[cell].countryside:
+		node.add_child(Countryside.build(layout, chunk))
 	return node
 
 
@@ -126,7 +142,9 @@ static func _base(layout: EstateLayout) -> Node3D:
 		return null
 	var world := Node3D.new()
 	world.name = "World"
-	world.add_child(GroundBuilder.build(layout))
+	world.add_child(GroundCache.ground(layout, layout.ground_cache))
+	if layout.terrain != null and not layout.terrain.waters.is_empty():
+		world.add_child(WaterBuilder.build(layout))
 	return world
 
 

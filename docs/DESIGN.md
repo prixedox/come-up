@@ -65,7 +65,24 @@ Post-launch candidates: drugs, guns, gambling.
 
 ## Tech
 
-- Godot 4.7, GDScript. Stylised art distinct from Schedule I's look (bolder colours, toon/comic shading, third-person camera).
+- Godot 4.7, GDScript, third-person camera.
+- **Look: banknote print, low poly** (Martin, 2026-12-02; `scripts/world/art_style.gd`). The city is printed like
+  money: each district is a denomination with its own ink (the Docks grey-blue, Old Town rust, the Suburbs green,
+  Downtown gold), so rising through the city reads as rising in value. Shadows go to ink, light to cream paper;
+  ink outlines, hatching in shade and guilloche lines in the sky. Dull colours fade into the print, strong ones
+  (car paint, sirens, neon, signs, markers) keep theirs, so the eye goes to loot and danger.
+  The city gains colour as street rank rises: a Nobody sees a drab print, a Kingpin nearly full colour.
+  Cash in flashes the print to full colour with a gold glint, bigger for a bigger take.
+  Loot glints: premium cars, the armoured van and shipments carry a slow gold rim.
+  Night prints in moonlit blue ink, lifted enough to read the street, so warm lights and loot stand out.
+  Wanted: the print's edges pulse siren red and blue, stronger with each star. Toon shading,
+  palette-snapped textures, low-poly flat-shaded people (`tools/people_lowpoly.py`). Gameplay over fidelity:
+  content stays cheap to make, and LOW stays light on integrated graphics.
+- **The island** (Martin, 2026-12-08; plans/19-island-map.md, `scripts/world/world_map.gd`). The city stands in the
+  south-east of a 3 km island with everything San Andreas loved in small: a beach and pier, a river with three
+  bridges, a dam and reservoir, a mountain with a serpentine and a mast, a village, farms, woods, a harbour town
+  and a dry badland with a quarry and an old airfield. Landmarks call from every road; the county keeps the
+  nearest district's rules until it gets its own.
 - Shared engine (`addons/engine`, extracted from Hradov '91): procedural city, cars, people, police, weather, audio.
   Everything generated in code, no bought asset packs.
 - Godot high-level multiplayer over ENet (pattern from Outhold's co-op); Steam lobbies later via GodotSteam.

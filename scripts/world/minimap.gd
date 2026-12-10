@@ -88,7 +88,7 @@ func _draw() -> void:
 	var box := Rect2(Vector2.ZERO, size)
 	draw_rect(box, BACK)
 	draw_set_transform(centre, yaw, Vector2(scale_m, scale_m))
-	draw_texture(map.texture, map.bounds.position - here)
+	draw_texture_rect(map.texture, Rect2(map.bounds.position - here, map.bounds.size), false)
 	var territory: Dictionary = main.view.get("territory", {})
 	for id: String in map.zones:
 		if territory.has(id):

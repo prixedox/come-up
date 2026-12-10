@@ -1,7 +1,7 @@
 class_name MapData
 extends RefCounted
 ## What the minimap and the city map draw, built once per world: the streets and buildings painted into
-## one texture (1 px = 1 m, Vector2(x, z) with north up), each district's ground for territory shading,
+## one texture (PX metres a pixel, Vector2(x, z) with north up), each district's ground for territory shading,
 ## and the icons of every Places address, sorted into categories the city map's legend can hide.
 ## Presentation only: it reads the layout, Places and the view, never the simulation.
 
@@ -53,6 +53,15 @@ const LOT := Color(0.17, 0.18, 0.2)
 const BUILDING := Color(0.27, 0.28, 0.31)
 const PATH := Color(0.3, 0.3, 0.3)
 const ROAD := Color(0.52, 0.53, 0.56)
+## The island's sea, rivers and lake, woods and fields on the map, and its painting's grain (m a pixel).
+const SEA := Color(0.07, 0.1, 0.14)
+const WATER := Color(0.1, 0.17, 0.22)
+const WOOD := Color(0.09, 0.15, 0.1)
+const FIELD := Color(0.2, 0.19, 0.12)
+const ISLAND_PX := 16.0
+## Metres a pixel of the texture: the 5120 m island at 1 m a pixel would take 105 MB as RGBA8 (and as much
+## again on the GPU); at 2 m it is 20 MB as RGB8, and a 6 m road is still 3 pixels wide.
+const PX := 2.0
 
 ## Categories the city map's legend has turned off; the minimap hides them too.
 static var hidden := {}
@@ -65,7 +74,7 @@ static var _greybox: MapData
 var bounds := Rect2()
 ## district id (Districts.LIST) -> the Rect2s it covers.
 var zones := {}
-## Every street and building painted in, 1 px = 1 m from bounds.position.
+## Every street and building painted in, PX metres a pixel from bounds.position (draw it over `bounds`).
 var texture: ImageTexture
 ## The Places icons, without the sources': {pos, glyph, colour, category, label, heist}.
 var _static_icons: Array[Dictionary] = []
@@ -91,24 +100,28 @@ static func of(main: Main) -> MapData:
 static func _from_layout(layout: EstateLayout, places: Places) -> MapData:
 	var m := MapData.new()
 	m.bounds = Rect2(Vector2.ZERO, layout.size)
-	var west := Rect2(0, 0, District.EAST_X, District.SOUTH_Z)
+	var city := District.RECT
 	m.zones = {
-		"old_town": [west],
-		"downtown": [Rect2(District.EAST_X, 0, District.WIDTH - District.EAST_X, District.MAIN_Z)],
-		"docks": [Rect2(District.EAST_X, District.MAIN_Z, District.WIDTH - District.EAST_X, District.SOUTH_Z - District.MAIN_Z)],
-		"suburbs": [Rect2(0, District.SOUTH_Z, District.WIDTH, District.SIZE - District.SOUTH_Z)],
+		"old_town": [Rect2(city.position, Vector2(District.EAST_X - city.position.x, District.SOUTH_Z - city.position.y))],
+		"downtown": [Rect2(District.EAST_X, city.position.y, city.end.x - District.EAST_X, District.MAIN_Z - city.position.y)],
+		"docks": [Rect2(District.EAST_X, District.MAIN_Z, city.end.x - District.EAST_X, District.SOUTH_Z - District.MAIN_Z)],
+		"suburbs": [Rect2(city.position.x, District.SOUTH_Z, District.WIDTH, city.end.y - District.SOUTH_Z)],
 	}
 	var image := m._blank()
+	if layout.terrain is IslandTerrain:
+		m._paint_island(image, layout)
 	for area: Dictionary in layout.areas:
 		m._fill(image, area.rect, AREA)
 	for lot: Rect2 in layout.parking:
 		m._fill(image, lot, LOT)
 	for path: Dictionary in layout.paths:
-		m._fill(image, EstateLayout.segment_rect(path), PATH)
+		m._fill_segment(image, path, PATH)
 	for footprint: Dictionary in layout.solid_footprints():
 		m._fill(image, footprint.rect, BUILDING)
+	for outline: Dictionary in layout.outlines:
+		m._fill_polygon(image, outline.points, BUILDING)
 	for road: Dictionary in layout.roads:
-		m._fill(image, EstateLayout.segment_rect(road), ROAD)
+		m._fill_segment(image, road, ROAD)
 	m.texture = ImageTexture.create_from_image(image)
 	m._static_icons = _place_icons(places)
 	return m
@@ -130,14 +143,82 @@ static func _from_greybox(places: Places) -> MapData:
 	return m
 
 
+## The island under the streets: sea, land shaded by its relief, woods, fields and waters, painted
+## coarse (ISLAND_PX a pixel) and scaled up smooth.
+func _paint_island(image: Image, layout: EstateLayout) -> void:
+	var t := layout.terrain as IslandTerrain
+	var n := ceili(bounds.size.x / ISLAND_PX)
+	var small := Image.create_empty(n, n, false, Image.FORMAT_RGB8)
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	var wet := PackedByteArray()
+	wet.resize(n * n)
+	for y in n:
+		for x in n:
+			heights[y * n + x] = t.base_at(bounds.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * ISLAND_PX)
+	for y in n:
+		for x in n:
+			var p := bounds.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * ISLAND_PX
+			var h := heights[y * n + x]
+			var c := GROUND
+			if h < WorldMap.SEA_LEVEL:
+				c = SEA
+				wet[y * n + x] = 1
+			elif not t.water_at(p).is_empty():
+				c = WATER
+				wet[y * n + x] = 1
+			else:
+				var east := heights[y * n + mini(x + 1, n - 1)] - heights[y * n + maxi(x - 1, 0)]
+				var south := heights[mini(y + 1, n - 1) * n + x] - heights[maxi(y - 1, 0) * n + x]
+				var light := clampf((south + east) / (4.0 * ISLAND_PX), -0.6, 0.6)
+				c = GROUND.lightened(clampf(h / 400.0, 0.0, 0.25)).darkened(light) if light > 0.0 else GROUND.lightened(clampf(h / 400.0, 0.0, 0.25) - light * 0.6)
+			small.set_pixel(x, y, c)
+	for list: Array in [[layout.forests, WOOD, 0.6], [layout.fields, FIELD, 0.35]]:
+		for f: Dictionary in list[0]:
+			var r: Rect2 = f.rect
+			var lo := Vector2i(((r.position - bounds.position) / ISLAND_PX).round()).clamp(Vector2i.ZERO, Vector2i(n, n))
+			var hi := Vector2i(((r.end - bounds.position) / ISLAND_PX).round()).clamp(Vector2i.ZERO, Vector2i(n, n))
+			for y in range(lo.y, hi.y):
+				for x in range(lo.x, hi.x):
+					if wet[y * n + x] == 0:
+						small.set_pixel(x, y, small.get_pixel(x, y).lerp(list[1], list[2]))
+	small.resize(image.get_width(), image.get_height(), Image.INTERPOLATE_BILINEAR)
+	image.blit_rect(small, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i.ZERO)
+
+
 func _blank() -> Image:
-	var image := Image.create_empty(maxi(1, ceili(bounds.size.x)), maxi(1, ceili(bounds.size.y)), false, Image.FORMAT_RGBA8)
+	var image := Image.create_empty(maxi(1, ceili(bounds.size.x / PX)), maxi(1, ceili(bounds.size.y / PX)), false, Image.FORMAT_RGB8)
 	image.fill(GROUND)
 	return image
 
 
+## A road or path: its rect when it runs along X or Z, else stamped square by square along its slant.
+func _fill_segment(image: Image, seg: Dictionary, colour: Color) -> void:
+	var a: Vector2 = seg.from
+	var b: Vector2 = seg.to
+	if is_equal_approx(a.x, b.x) or is_equal_approx(a.y, b.y):
+		_fill(image, EstateLayout.segment_rect(seg), colour)
+		return
+	var w: float = seg.width
+	var steps := ceili(a.distance_to(b) / PX)
+	for k in steps + 1:
+		var p := a.lerp(b, float(k) / steps)
+		_fill(image, Rect2(p - Vector2(w, w) / 2.0, Vector2(w, w)), colour)
+
+
+## Every pixel whose middle lies inside `points` (an outline at any angle).
+func _fill_polygon(image: Image, points: PackedVector2Array, colour: Color) -> void:
+	var box := OutlineBuilder.bounds(points)
+	var from := Vector2i(((box.position - bounds.position) / PX).floor()).max(Vector2i.ZERO)
+	var to := Vector2i(((box.end - bounds.position) / PX).ceil()).min(image.get_size())
+	for y in range(from.y, to.y):
+		for x in range(from.x, to.x):
+			if Geometry2D.is_point_in_polygon(bounds.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * PX, points):
+				image.set_pixel(x, y, colour)
+
+
 func _fill(image: Image, r: Rect2, colour: Color) -> void:
-	var px := Rect2i(Vector2i((r.position - bounds.position).floor()), Vector2i(r.size.ceil()))
+	var px := Rect2i(Vector2i(((r.position - bounds.position) / PX).floor()), Vector2i((r.size / PX).ceil()))
 	px = px.intersection(Rect2i(Vector2i.ZERO, image.get_size()))
 	if px.has_area():
 		image.fill_rect(px, colour)
@@ -194,7 +275,7 @@ func icons(view: Dictionary) -> Array[Dictionary]:
 
 ## Where the world point `at` lies on the texture, in pixels.
 func to_texture(at: Vector3) -> Vector2:
-	return Vector2(at.x, at.z) - bounds.position
+	return (Vector2(at.x, at.z) - bounds.position) / PX
 
 
 ## The district `at` is in, or "" outside every zone.

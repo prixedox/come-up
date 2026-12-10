@@ -2,7 +2,7 @@ class_name HustlerState
 extends RefCounted
 ## Everything a save must hold for the Hustler layer. Plain data: no nodes.
 
-const VERSION := 22
+const VERSION := 24
 
 var version := VERSION
 var minute := 0
@@ -235,6 +235,13 @@ static func from_dict(d: Dictionary) -> HustlerState:
 		for car: Variant in d.stolen_cars:
 			if car is Dictionary:
 				car.merge({kind = "", seed = 0, at = []})
+	if int(version) <= 23 and d.get("stolen_cars") is Array:
+		# Versions 1-22 were played on the 3 km island, 23 on the 5 km one before its places were built: where a
+		# stolen car was left may now be sea, a town or a yard (plans/20-island-v5 decision 7), so it is parked
+		# by the garage.
+		for car: Variant in d.stolen_cars:
+			if car is Dictionary:
+				car.at = []
 	if int(version) <= 2 and d.get("stolen_cars") is Array:
 		# Versions 1-2 kept only each stolen car's tier: give each an id and the middle of its tier's value.
 		var tiers: Dictionary = HustlerConfig.new().car_tiers

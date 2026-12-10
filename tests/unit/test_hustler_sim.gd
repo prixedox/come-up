@@ -249,6 +249,22 @@ func test_a_version_7_save_parks_its_stolen_cars_by_the_garage() -> void:
 	assert_eq([s.stolen_cars[0].kind, s.stolen_cars[0].at], ["", []], "nowhere known: Main parks it by the garage")
 
 
+func test_a_save_from_the_old_island_parks_its_stolen_cars_by_the_garage() -> void:
+	var sim := _sim()
+	assert_eq(sim.steal_car(Tier.JUNKER), "")
+	sim.state.stolen_cars[0].merge({kind = "beater", seed = 7, at = [200.0, 210.0, 0.5]}, true)
+	var d := sim.state.to_dict()
+	for old: int in [22, 23]:
+		d.version = old
+		var s := HustlerState.from_dict(JSON.parse_string(JSON.stringify(d)))
+		assert_not_null(s)
+		assert_eq(s.stolen_cars[0].at, [], "version %d: its old spot is on an older island: Main parks it by the garage" % old)
+		assert_eq(s.stolen_cars[0].kind, "beater", "the car itself is kept")
+	d.version = HustlerState.VERSION
+	assert_eq(HustlerState.from_dict(JSON.parse_string(JSON.stringify(d))).stolen_cars[0].at, [200.0, 210.0, 0.5],
+		"a save from this island keeps where it was left")
+
+
 func test_the_fixer_pays_for_each_job_in_order() -> void:
 	var sim := _sim(0)
 	assert_eq(sim.job_event("steal"), 0, "no job taken yet")
@@ -499,6 +515,8 @@ func test_heat_cools_each_day_and_faster_lying_low() -> void:
 	var sim := _sim()
 	sim.state.heat = 50
 	sim.state.crime_today = true
+	# Crime in old town: a district with none that day cools 1.5x faster (DistrictHeat.decay).
+	sim.state.crime_in = {old_town = true}
 	sim.advance(DAY - sim.state.minute % DAY)
 	assert_eq(sim.state.heat, 45, "10% on a day with crime")
 	sim.advance(DAY)

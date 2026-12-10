@@ -58,7 +58,8 @@ func test_street_slots_are_on_the_road_and_apart() -> void:
 		var on_road := false
 		for road: Dictionary in l.roads:
 			on_road = on_road or EstateLayout.segment_rect(road).has_point(at)
-		assert_true(on_road, "slot %d at %s is off the road" % [i, at])
+		# The island's cars stand on its yards and lots (test_world_map); the city's at the kerbs.
+		assert_true(on_road or not District.RECT.has_point(at), "slot %d at %s is off the road" % [i, at])
 		for j in i:
 			assert_gt(at.distance_to(_flat(slots[j].origin)), EstateLayout.PARKED_MIN_GAP, "slots %d and %d" % [i, j])
 
@@ -83,7 +84,8 @@ func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
 	var flats := -1
 	for i in p.slots.size():
 		var at := p.slots[i].origin
-		if is_equal_approx(absf(at.x - District.AVENUE_X), District.AVENUE_PARKING) and at.z < District.MAIN_Z:
+		# Within float32's grain at island coordinates.
+		if absf(absf(at.x - District.AVENUE_X) - District.AVENUE_PARKING) < 0.01 and at.z < District.MAIN_Z:
 			avenue = i
 		elif absf(at.z - District.SIDE_STREETS[0]) < 4.0 and at.x < District.EAST_X:
 			flats = i
@@ -92,7 +94,9 @@ func test_the_avenue_parks_richer_cars_than_the_flats() -> void:
 
 
 func test_the_main_road_has_bus_stops_and_modern_lamps() -> void:
-	var kinds := District.layout().props.map(func(p: Dictionary) -> StringName: return p.kind)
+	# The city's own: the island has lanterns and a bus stop of its own in Millbrook.
+	var kinds := District.layout().props.filter(func(p: Dictionary) -> bool: return District.RECT.grow(District.CITY_FRINGE).has_point(p.pos)) \
+		.map(func(p: Dictionary) -> StringName: return p.kind)
 	assert_eq(kinds.count(&"bus_stop"), District.BUS_STOPS_X.size(), "every bus stop found room")
 	assert_gt(kinds.count(&"modern_lamp"), 10)
 	assert_gt(kinds.count(&"lamp"), 10, "the side streets keep their lanterns")

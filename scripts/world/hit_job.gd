@@ -27,12 +27,14 @@ func setup(game: Main, walk: WalkGraph) -> void:
 	name = "HitJob"
 
 
-## Where the target of `contract` stands: a pavement node in its part of town, picked by its seed.
+## Where the target of `contract` stands: a pavement node in its part of town (in the City, not the county
+## that district_at folds into it), picked by its seed.
 func spot(contract: Dictionary) -> Vector3:
 	var nodes: Array[int] = []
+	var city := District.RECT.grow(District.CITY_FRINGE)
 	for i in _walk.points.size():
 		var p := _walk.points[i]
-		if District.district_at(Vector3(p.x, 0, p.y)) == contract.district:
+		if city.has_point(p) and District.district_at(Vector3(p.x, 0, p.y)) == contract.district:
 			nodes.append(i)
 	if nodes.is_empty():
 		push_error("HitJob.spot: no pavement in %s" % contract.district)

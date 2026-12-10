@@ -12,8 +12,8 @@ graphics at least as good as GTA San Andreas. This plan turns that into mileston
 - **Drugs:** a launch racket now, not post-launch. Come Up's version is its own (no copying of any one game's
   recipes, names or UI): fictional products, a lab you build up, street dealing to townspeople and corners
   held by crew.
-- **Look:** realistic GTA San Andreas level or better (textured buildings, roads, people and cars, day and night
-  lighting, weather) instead of toon shading. Milestone 7's shading task changes to that.
+- **Look:** ~~realistic GTA San Andreas level or better~~ changed on 2026-12-02 to a stylised low-poly
+  "banknote print" (DESIGN.md, Tech): graphics serve the systems, and every asset stays quick to make.
 - Everything is still generated in code or made with the engine's tools, with no bought asset packs.
 
 ## Scale target
@@ -100,6 +100,9 @@ Done when: three districts are joined by roads and drivable end to end, with str
 
 ### 14. Graphics to San Andreas level and beyond
 Done when: screenshots at MEDIUM look like a modern GTA-likes' street, not a greybox; LOW holds 30 fps on the UHD 620.
+2026-12-02: the target is now the banknote-print look (DESIGN.md, Tech), not realism. 14.1's normal maps and
+detail give way to ArtStyle: palette-snapped textures, toon shading, a print pass (district inks, outlines,
+hatching, guilloche sky) and low-poly people.
 - 14.1 Real textures from the engine's TexGen for every surface (brick, plaster, glass, asphalt with markings,
   pavement slabs), normal maps, decals (grime, cracks, graffiti).
 - 14.2 Lighting: night with street lights and lit windows, rain with wet roads, fog, GI/SSAO per quality level.

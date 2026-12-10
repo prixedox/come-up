@@ -251,13 +251,14 @@ func _buyer_at(crate: Dictionary) -> Vector3:
 	return meet_at(crate)
 
 
-## The kerbs of `district` clear of every place: in the greybox (one district), its ring.
+## The kerbs of `district` clear of every place: in the greybox (one district), its rings.
 func _kerbs_in(district: String) -> Array[Vector3]:
 	if _kerbs.has(district):
 		return _kerbs[district]
 	var spots: Array[Vector3] = []
 	if main.use_greybox:
-		spots = Greybox._ring()
+		for radius in Greybox.RINGS:
+			spots.append_array(Greybox._ring(radius))
 	elif district in Districts.LIST:
 		spots = District._extra_spots("kerb", district)
 	var taken := main.places.points()

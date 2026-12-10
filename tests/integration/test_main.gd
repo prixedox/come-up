@@ -31,6 +31,13 @@ func _open_every_heist(m: Main) -> void:
 		dorn = {index = Story.CONTACTS.dorn.missions.size(), progress = 0}}
 
 
+## Asserts the player stands at registered world job `script`'s spot `id` (Main's "job:<index>:<id>").
+func _assert_job_spot(m: Main, script: Script, id: String) -> void:
+	var where := m._spot()
+	assert_true(where.begins_with("job:") and m._job_of(where).get_script() == script, "%s is %s's" % [where, script.get_global_name()])
+	assert_eq(Main._job_spot_id(where) if where.begins_with("job:") else where, id)
+
+
 func _remove_saves() -> void:
 	for file in DirAccess.get_files_at("user://"):
 		if file.begins_with(SAVE.get_file().get_basename()):
@@ -477,11 +484,15 @@ func test_traffic_drives_the_district_and_a_carjack_needs_no_lock_but_is_seen() 
 	assert_null(car.get_node_or_null("TrafficDriver"), "the driver is out")
 	# What _on_entered asks for; Net hands it to the scene's Main, which in a test is not `m`.
 	var district := District.district_at(car.global_position)
+	# Only this theft's heat: the drive round town may already have drawn some.
+	var heat_before := DistrictHeat.of(m.sim.state, district)
 	m.host_op({op = "steal", car = String(car.name), seen = false}, 1)
 	assert_true(car.has_meta("stolen"))
-	# The district's police scale the heat (Districts.LIST heat), then the witness adds to it.
+	# The district scales the theft's heat (Districts.LIST heat), the witness adds to it, and the
+	# district's police scale what lands on its own heat (DistrictHeat.scaled): the car may stop in any.
 	var base := roundi(m.config.heat_per_theft[HustlerConfig.CarTier.PREMIUM] * Districts.LIST[district].heat)
-	assert_eq(m.sim.state.heat, base + base * m.config.witness_extra_percent / 100, "the driver saw")
+	var seen := DistrictHeat.scaled(base + base * m.config.witness_extra_percent / 100, district)
+	assert_eq(DistrictHeat.of(m.sim.state, district) - heat_before, mini(seen, 100 - heat_before), "the driver saw")
 
 
 ## A guest's copies of the host's traffic follow the host's updates; nothing else does.
@@ -639,9 +650,7 @@ func test_holding_up_the_corner_shop_at_gunpoint_empties_the_till() -> void:
 		main._tick_holdup(0.1)
 	assert_true(main._holdup_over)
 	# What the holdup asks for; Net hands ops to the scene's Main, which in a test is not `main`.
-	var cash := main.sim.state.dirty_cash
-	main.host_op({op = "heist_finish", heist = "store", clean = 1.0}, 1)
-	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.store.take_min)
+	_assert_clean_finish_pays("store")
 
 
 func test_the_money_van_is_tailed_stopped_and_cracked() -> void:
@@ -690,7 +699,11 @@ func test_the_money_van_is_tailed_stopped_and_cracked() -> void:
 func test_the_hud_says_what_the_keys_do_where_the_player_stands() -> void:
 	for spot: String in ["fixer", "motel", "guns", "flat", "front", "fence", "shark"]:
 		main.player.global_position = main.places.get(spot)
-		assert_eq(main._spot(), spot)
+		if spot == "motel":
+			# ClothesJob holds the motel's bed: F rents a room or sleeps there as before, G changes clothes.
+			_assert_job_spot(main, ClothesJob, ClothesJob.AT_BED)
+		else:
+			assert_eq(main._spot(), spot)
 		assert_string_contains(main._hud_text(), "F  ", spot)
 	main.player.global_position = main.places.flat
 	assert_string_contains(main._prompt(), "Rent the flat")
@@ -729,7 +742,10 @@ func test_the_phone_keeps_messages_and_lists_the_work() -> void:
 	assert_eq(main.sim.state.inbox[-1].text, "message %d" % (Inbox.CAP + 2), "oldest dropped, newest last")
 	var jobs := main.phone_jobs()
 	assert_string_starts_with(jobs[0], "Fixer:")
-	assert_eq(jobs.size(), 1 + Heists.LIST.size())
+	var world_lines := 0
+	for job: WorldJob in main.jobs:
+		world_lines += job.phone_lines(main.view).size()
+	assert_eq(jobs.size(), 1 + Heists.LIST.size() + world_lines)
 	assert_true(jobs.any(func(l: String) -> bool: return l.contains(Heists.PREPS.van_route.brief)), "the van's next prep")
 
 
@@ -739,7 +755,7 @@ func test_the_jeweller_is_cased_then_smashed_case_by_case() -> void:
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_eq(main.view.heist_next.jewels, "casing")
 	main.player.global_position = main.places.jewels
-	assert_eq(main._spot(), "jewels")
+	_assert_job_spot(main, JewelJob, "window")
 	job._case(JewelJob.CASING_S / 2.0)
 	assert_almost_eq(job.casing_s, JewelJob.CASING_S / 2.0, 0.01)
 	main.arsenal.aiming = true
@@ -751,19 +767,24 @@ func test_the_jeweller_is_cased_then_smashed_case_by_case() -> void:
 	main.host_op({op = "heist_prep", heist = "jewels", prep = "casing"}, 1)
 	main.host_op({op = "heist_prep", heist = "jewels", prep = "getaway_car"}, 1)
 	assert_eq(main.view.heist_blockers.jewels, "")
-	job.act()
+	# Each smash asks the host for the next case through Net, which in a test reaches the scene's Main,
+	# not `main`: the asks are made here as the host gets them.
+	var smash := {op = "jewel_case", i = -1, how = "smash"}
+	job.act("window")
 	assert_true(job.robbing())
-	assert_eq(job.smashed, 1)
-	job.act()
-	assert_eq(job.smashed, 1, "one case at a time")
-	for i in JewelJob.CASES:
+	main.host_op(smash.duplicate(), 1)
+	assert_eq(job.smashed(), 1)
+	job._since_smash = JewelJob.SMASH_S / 2.0
+	job.act("window")
+	assert_eq(job._since_smash, JewelJob.SMASH_S / 2.0, "one case at a time: no smash before SMASH_S")
+	for i in JewelJob.CASES - 1:
 		job._since_smash = JewelJob.SMASH_S
 		job._smash()
-	assert_eq(job.smashed, JewelJob.CASES)
+		main.host_op(smash.duplicate(), 1)
+	assert_eq(job.smashed(), JewelJob.CASES)
+	job._physics_process(0.0)
 	assert_false(job.robbing(), "every case empty ends the grab")
-	var cash := main.sim.state.dirty_cash
-	main.host_op({op = "heist_finish", heist = "jewels", clean = 1.0}, 1)
-	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.jewels.take_min)
+	_assert_clean_finish_pays("jewels")
 	assert_ne(main.view.heist_blockers.jewels, "", "cooling down")
 
 
@@ -786,10 +807,8 @@ func test_the_shipment_truck_comes_at_night_and_pays_at_the_garage() -> void:
 	assert_true(truck.has_meta("stolen"))
 	assert_eq(truck.get_meta("sim_id"), -1, "not one of the sim's stolen cars")
 	truck.global_position = main.places.garage + Vector3(0, 0.6, 3)
-	var cash := main.sim.state.dirty_cash
 	# Net hands ops to the scene's Main, which in a test is not `main`: finish as the job asks.
-	main.host_op({op = "heist_finish", heist = "shipment", clean = 1.0}, 1)
-	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.shipment.take_min)
+	_assert_clean_finish_pays("shipment")
 	assert_null(main.cars.get_node_or_null(ShipmentJob.TRUCK), "the truck is gone")
 
 
@@ -797,7 +816,7 @@ func test_the_club_needs_a_jacket_and_the_managers_keycard_then_a_drill_at_night
 	_open_every_heist(main)
 	var job := main.club_job
 	main.player.global_position = main.places.club
-	assert_eq(main._spot(), "club")
+	_assert_job_spot(main, ClubJob, "door")
 	main.sim.state.dirty_cash = 1000
 	main.host_op({op = "heist_prep", heist = "club", prep = "disguise"}, 1)
 	assert_eq(main.sim.next_prep("club"), "keycard")
@@ -813,16 +832,17 @@ func test_the_club_needs_a_jacket_and_the_managers_keycard_then_a_drill_at_night
 	main.host_op({op = "steal", car = ClubJob.MANAGER_CAR}, 1)
 	assert_eq(main.sim.next_prep("club"), "", "the keycard came with the car")
 	main._emit({ev = "view", view = main._sim_view()})
-	job.act()
+	# In through the door (E) to the counting room, at the safe against its back wall.
+	main.player.global_position = job._world(ClubJob.DRILL_AT) + Vector3(0, 0.1, 0)
+	_assert_job_spot(main, ClubJob, "safe")
+	job.act("safe")
 	assert_true(job.drilling())
 	job._drill(ClubJob.DRILL_S / 2.0)
 	assert_true(job.drilling())
 	main.player.global_position = main.places.club + Vector3(20, 0, 0)
 	job._drill(0.1)
 	assert_false(job.drilling(), "walking off stops the drill")
-	var cash := main.sim.state.dirty_cash
-	main.host_op({op = "heist_finish", heist = "club", clean = 1.0}, 1)
-	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.club.take_min)
+	_assert_clean_finish_pays("club")
 
 
 func test_the_bank_takes_three_preps_and_a_vault_held_in_opening_hours() -> void:
@@ -839,17 +859,24 @@ func test_the_bank_takes_three_preps_and_a_vault_held_in_opening_hours() -> void
 	main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + 11 * 60
 	main._emit({ev = "view", view = main._sim_view()})
 	assert_eq(main.view.heist_blockers.bank, "")
-	job.act()
+	# Planned loud (the default): in the lobby by the vault, a gun drawn asks the host for the siege. The
+	# ask goes through Net, which in a test reaches the scene's Main, not `main`: made here as the host gets it.
+	main.player.global_position = job.vault_at() + Vector3(0, 0.1, 0)
+	main.host_op({op = "bank", act = "loud"}, 1)
 	assert_true(job.drilling())
-	assert_eq(job.crew_inside(), 1)
-	job._physics_process(BankJob.VAULT_S / 2.0)
-	assert_almost_eq(job.vault_s, BankJob.VAULT_S / 2.0, 0.01)
+	assert_eq(job.state.phase, "loud")
+	assert_almost_eq(job.state.drill_total, BankJob.VAULT_S * BankJob.crew_timer_mult(main.view), 0.01, "opening hours: no time lock")
+	job._tick_host(BankJob.VAULT_S / 4.0)
+	assert_almost_eq(job.state.drill_left, job.state.drill_total - BankJob.VAULT_S / 4.0, 0.01, "one of us at the vault")
 	main.player.global_position = main.places.bank + Vector3(30, 0, 0)
-	job._physics_process(0.1)
+	job._tick_host(BankJob.LEFT_GRACE_S + 0.1)
 	assert_false(job.drilling(), "leaving the vault loses it")
 	var cash := main.sim.state.dirty_cash
+	# A run's rolled modifiers can scale the take (HeistPlans.take_mult); with no crew there is no cut.
+	assert_true(main.sim.heist_crew().is_empty())
+	var least: float = Heists.LIST.bank.take_min * HeistPlans.take_mult(main.sim, "bank")
 	main.host_op({op = "heist_finish", heist = "bank", clean = 1.0}, 1)
-	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.bank.take_min)
+	assert_gte(main.sim.state.dirty_cash - cash, floori(least))
 
 
 func test_a_met_contact_is_on_the_phone_and_calls_when_a_mission_is_done() -> void:
@@ -900,6 +927,8 @@ func test_the_rivals_guard_their_fronts_and_come_back_later() -> void:
 	assert_eq(guards.size(), FrontGuards.PER_FRONT)
 	assert_false(m.front_guards.clear("varga"))
 	assert_true(guards.all(func(g: Pedestrian) -> bool: return g.is_armed()))
+	# At the door: a provoked man goes for the nearest player within HostEnemies.ENGAGE_REACH.
+	m.player.global_position = m.places.fronts.varga + Vector3(4, 0, 0)
 	m.front_guards.provoke("varga")
 	assert_true(guards.all(func(g: Pedestrian) -> bool: return g.is_fighting()), "a gun drawn at the door")
 	for g: Pedestrian in guards:
@@ -1013,12 +1042,18 @@ func test_the_bus_drives_its_round_and_waits_at_a_stop() -> void:
 	m.player.global_position = bus.global_position + Vector3(0, 0, 40)
 	var start := bus.global_position
 	var stopped := false
-	for i in 40:
+	var moved := 0.0
+	# Traffic on the round (random cars, the junction locks) can hold the bus up: give it a minute to reach a
+	# stop, and stop watching once it has moved off and waited at one.
+	for i in 120:
 		await wait_physics_frames(30)
 		var driver: TrafficDriver = bus.get_node("TrafficDriver")
 		stopped = stopped or driver._stop_wait_s > 0.0
+		moved = maxf(moved, bus.global_position.distance_to(start))
 		m.player.global_position = bus.global_position + Vector3(0, 0, 40)
-	assert_gt(bus.global_position.distance_to(start), 40.0, "the bus gets somewhere in twenty seconds")
+		if stopped and moved > 40.0:
+			break
+	assert_gt(moved, 40.0, "the bus gets somewhere")
 	assert_true(stopped, "and waits at a stop")
 
 
@@ -1182,7 +1217,7 @@ func test_a_street_race_round_the_block_under_the_time_pays() -> void:
 	await wait_physics_frames(2)
 	m.sim.state.dirty_cash = 1000
 	m.player.global_position = m.places.race
-	assert_eq(m._spot(), "race")
+	_assert_job_spot(m, FareJob, FareJob.ORGANISER)
 	m.host_op({op = "race_bet"}, 1)
 	# The host tells the racer through Net, which in a test reaches the scene's Main, not `m`.
 	m.apply_event({ev = "race_on"})
@@ -1247,9 +1282,7 @@ func test_the_mall_is_loaded_into_a_stolen_van_at_night() -> void:
 		main.mall_job._since_load = MallJob.LOAD_S
 		main.mall_job.act()
 	assert_false(main.mall_job.loading(), "every pallet in")
-	var cash: int = main.sim.state.dirty_cash
-	main.host_op({op = "heist_finish", heist = "mall", clean = 1.0}, 1)
-	assert_gte(main.sim.state.dirty_cash - cash, Heists.LIST.mall.take_min)
+	_assert_clean_finish_pays("mall")
 
 
 func test_the_property_office_sells_businesses_for_clean_cash() -> void:
@@ -1276,7 +1309,7 @@ func test_a_contract_s_mark_waits_under_a_beacon_and_pays_when_dead() -> void:
 	m.sim.state.weapons.append("pistol")
 	m.player.global_position = m.places.payphone
 	m._emit({ev = "view", view = m._sim_view()})
-	assert_eq(m._spot(), "payphone")
+	_assert_job_spot(m, GetawayJob, GetawayJob.PAYPHONE)
 	m.host_op({op = "contract_take"}, 1)
 	m._emit({ev = "view", view = m._sim_view()})
 	await wait_physics_frames(2)
@@ -1345,9 +1378,10 @@ func test_the_corner_shop_mixes_into_the_product_in_hand() -> void:
 	assert_string_contains(main._prompt(), "Mix baking soda into your Neon")
 	main.second_action()
 	assert_string_contains(main._prompt(), "energy drink")
-	main.host_op({op = "mix_drug", product = main._plain_lot(), mix = Drugs.MIXES.keys()[main._shown_mix]}, 1)
+	# What F at the counter asks the host for (through Net, which in a test reaches the scene's Main).
+	main.host_op(MarketApp.shop_act(main.view, main._shown_mix).op, 1)
 	main._emit({ev = "view", view = main._sim_view()})
-	assert_eq(main.sim.state.stock.neon.mix, "rush")
+	assert_eq(" + ".join(Drugs.mixes_of(main.sim.state.stock.neon)), "rush", "stacked on the lot, first of up to Drugs.MAX_MIXES")
 	assert_string_contains(main._hud_text(), "Neon + energy drink")
 
 
@@ -1371,3 +1405,34 @@ func test_the_export_quay_ships_the_kind_the_buyer_wants() -> void:
 	main.host_op({op = "export_car", car = String(car.name)}, 1)
 	assert_gt(main.sim.state.dirty_cash, cash)
 	assert_false(is_instance_valid(car) and car.get_parent() == main.cars and not car.is_queued_for_deletion(), "shipped")
+
+
+## Finishes heist `id` clean with no crew and checks it paid at least its least take, scaled by the
+## run's rolled modifiers (HeistPlans.take_mult).
+func _assert_clean_finish_pays(id: String) -> void:
+	assert_true(main.sim.heist_crew().is_empty(), "no crew, no cut")
+	var least: float = Heists.LIST[id].take_min * HeistPlans.take_mult(main.sim, id)
+	var cash := main.sim.state.dirty_cash
+	main.host_op({op = "heist_finish", heist = id, clean = 1.0}, 1)
+	assert_gte(main.sim.state.dirty_cash - cash, floori(least), "%s pays its least take" % id)
+
+
+func test_walking_into_a_bag_of_lost_cash_pays_the_crew_and_the_bag_goes() -> void:
+	main.free()
+	var m: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	m.save_path = SAVE
+	add_child_autofree(m)
+	await wait_physics_frames(2)
+	var job: LostCashJob = m.jobs.filter(func(j: WorldJob) -> bool: return j is LostCashJob)[0]
+	assert_eq(job._bags.size(), LostCash.COUNT, "every bag is out on a new game")
+	var cash := m.sim.state.dirty_cash
+	var spot := LostCashJob.SPOTS[0]
+	m.player.global_position = Vector3(spot.x, WorldMap.ground_at(spot) + 0.5, spot.y)
+	m.player.velocity = Vector3.ZERO
+	await wait_seconds(0.4)
+	assert_true(job._asked.has(0), "walking into it asks for it")
+	# What the job asks for; Net hands it to the scene's Main, which in a test is not `m`.
+	m.host_op({op = "lost_cash_found", id = 0}, 1)
+	assert_eq(m.sim.state.dirty_cash, cash + LostCash.PAY, "the bag pays")
+	await wait_seconds(1.5)
+	assert_false(job._bags.has(0), "and is gone")

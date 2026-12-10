@@ -61,6 +61,9 @@ var _down_s := 0.0
 var _block_check_s := 0.0
 var _was_blocked := false
 var _hit_probe: PhysicsShapeQueryParameters3D
+## Gliding along the walk graph without physics (see go_light).
+var _light := false
+var _capsule: CapsuleShape3D
 
 
 static func spawn(graph: WalkGraph, node: int, seed: int) -> Pedestrian:
@@ -82,6 +85,38 @@ func pose_every(seconds: float) -> void:
 	_body.pose_every_s = seconds
 
 
+## Far from the player: glides along its walk edge at walking pace, at the walk graph's height,
+## without move_and_slide, collision checks or waiting for others. Back to full by go_full, or by
+## itself once hurt, scared, fighting or knocked down.
+func go_light() -> void:
+	_light = true
+
+
+func go_full() -> void:
+	_light = false
+	_body.visible = true
+
+
+## Draws the body or not; the person walks on either way. Population hides gliders out of view.
+func show_body(shown: bool) -> void:
+	_body.visible = shown
+
+
+func is_light() -> bool:
+	return _light
+
+
+## Whether another person's or a car's body overlaps this one: a light walker passes through
+## others, and switched back there the physics would fling them apart.
+func overlaps_someone() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _capsule
+	q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * Player.HEIGHT / 2.0)
+	q.collision_mask = Layers.BODIES | Layers.VEHICLES
+	q.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 func _init() -> void:
 	name = "Pedestrian"
 	_stand_up()
@@ -93,6 +128,7 @@ func _init() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.height = Player.HEIGHT
 	capsule.radius = Player.RADIUS
+	_capsule = capsule
 	shape.shape = capsule
 	shape.position.y = Player.HEIGHT / 2.0
 	add_child(shape)
@@ -114,6 +150,7 @@ static func tough_for(seed: int) -> bool:
 func take_damage(amount: float, from: Node3D) -> void:
 	if _dead:
 		return
+	go_full()
 	health.damage(amount)
 	if crime_log and from is Player:
 		crime_log.report(Wanted.Crime.MURDER if health.is_dead() else Wanted.Crime.ASSAULT, global_position)
@@ -219,6 +256,12 @@ func _physics_process(delta: float) -> void:
 	if _dead:
 		return
 	brain.tick(delta)
+	if _light:
+		if is_down() or is_fighting() or brain.is_fleeing():
+			go_full()
+		else:
+			_glide(delta)
+			return
 	if is_down():
 		_down_s -= delta
 		if _down_s <= BodyMesh.GET_UP_S:
@@ -267,6 +310,18 @@ func _physics_process(delta: float) -> void:
 	_body.set_speed(flat.length())
 	if flat.length() > 0.2:
 		_body.rotation.y = lerp_angle(_body.rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-TURN_RATE * delta))
+
+
+## The light walk: straight along the edge at strolling pace, standing on the walk graph.
+func _glide(delta: float) -> void:
+	var wish := _wish_dir()
+	velocity = wish * WALK_SPEED
+	var at := global_position + velocity * delta
+	at.y = brain.graph.height_at(Vector2(at.x, at.z)) + GroundBuilder.KERB_HEIGHT
+	global_position = at
+	_body.set_speed(WALK_SPEED if wish != Vector3.ZERO else 0.0)
+	if wish != Vector3.ZERO:
+		_body.rotation.y = atan2(-wish.x, -wish.z)
 
 
 ## Closes in on the foe and punches; gives up after FIGHT_TIME, at a distance,

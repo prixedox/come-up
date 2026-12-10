@@ -12,22 +12,29 @@ extends RefCounted
 ## west of x = 400, downtown (north) and the docks (south) east of it, and the suburbs south of z = 400
 ## along the whole width.
 const SIZE := 600.0
-## Where the suburbs begin, a side street between them and the city.
-const SOUTH_Z := 400.0
 const WIDTH := 800.0
+## The city's north-west corner on the island (WorldMap): every position below is in world metres.
+const OX := 4140.0
+const OZ := 4180.0
+## The city's rect on the island.
+const RECT := Rect2(OX, OZ, WIDTH, SIZE)
+## Outside the city's rect by more than this is the county (district_at): the ring road counts as town.
+const CITY_FRINGE := 40.0
+## Where the suburbs begin, a side street between them and the city.
+const SOUTH_Z := OZ + 400.0
 ## Where the first district ends and the east half begins, a side street between them.
-const EAST_X := 400.0
-const MAIN_Z := 200.0
+const EAST_X := OX + 400.0
+const MAIN_Z := OZ + 200.0
 const MAIN_WIDTH := 14.0
-const AVENUE_X := 200.0
+const AVENUE_X := OX + 200.0
 const AVENUE_WIDTH := 12.0
 ## East-west side streets (z), and the north-south ones (x), which in the east half include the
 ## street joining the districts and the downtown avenue's neighbours.
-const SIDE_STREETS: Array[float] = [80.0, 320.0]
-const X_STREETS: Array[float] = [80.0, 320.0, 400.0, 480.0, 720.0]
+const SIDE_STREETS: Array[float] = [OZ + 80.0, OZ + 320.0]
+const X_STREETS: Array[float] = [OX + 80.0, OX + 320.0, OX + 400.0, OX + 480.0, OX + 720.0]
 ## The suburbs' east-west streets: the one along their north edge and one through the middle.
-const SUBURB_STREETS: Array[float] = [400.0, 480.0]
-const EAST_AVENUE_X := 600.0
+const SUBURB_STREETS: Array[float] = [OZ + 400.0, OZ + 480.0]
+const EAST_AVENUE_X := OX + 600.0
 const SIDE_WIDTH := 9.0
 const ROW_DEPTH := 12.0
 ## Where traffic drives, from each street's middle, and where cars park at its kerbs: a lane
@@ -42,10 +49,11 @@ const SIDE_LANE := 1.25
 const SIDE_PARKING := 3.45
 ## City blocks between the streets, kept off the pavements: [low, high] along each axis.
 ## Columns run west to east, bands north to south; index 2 of each lies south/east of the middle.
-const COLUMNS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 191), Vector2(209, 312.5), Vector2(327.5, 392.5),
-	Vector2(407.5, 472.5), Vector2(487.5, 591), Vector2(609, 712.5), Vector2(727.5, 794)]
-const BANDS: Array[Vector2] = [Vector2(6, 72.5), Vector2(87.5, 190), Vector2(210, 312.5), Vector2(327.5, 392.5),
-	Vector2(407.5, 472.5), Vector2(487.5, 594)]
+const COLUMNS: Array[Vector2] = [Vector2(OX + 6, OX + 72.5), Vector2(OX + 87.5, OX + 191), Vector2(OX + 209, OX + 312.5),
+	Vector2(OX + 327.5, OX + 392.5), Vector2(OX + 407.5, OX + 472.5), Vector2(OX + 487.5, OX + 591), Vector2(OX + 609, OX + 712.5),
+	Vector2(OX + 727.5, OX + 794)]
+const BANDS: Array[Vector2] = [Vector2(OZ + 6, OZ + 72.5), Vector2(OZ + 87.5, OZ + 190), Vector2(OZ + 210, OZ + 312.5),
+	Vector2(OZ + 327.5, OZ + 392.5), Vector2(OZ + 407.5, OZ + 472.5), Vector2(OZ + 487.5, OZ + 594)]
 ## Cells that are parks with a package drop in the middle, and those built specially below.
 const PARKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(3, 0), Vector2i(0, 3)]
 ## Modern perimeter blocks and the street their front faces; other cells get rows of houses.
@@ -57,26 +65,26 @@ const MODERN := {
 const SPECIAL: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)]
 
 ## The workshop rented as the garage, its roller door on the main road side (-Z).
-const WORKSHOP := Rect2(112, 213, 11, 12)
+const WORKSHOP := Rect2(OX + 112, OZ + 213, 11, 12)
 ## Inside the workshop's walls, where a car is worked on "in the garage".
-const GARAGE_FLOOR := Rect2(112.5, 213.5, 10, 11)
-const GARAGE_YARD := Rect2(106, 210, 40, 22)
-const CAR_WASH := Rect2(90, 214, 14, 9)
-const SCRAPYARD := Rect2(150, 226, 38, 40)
-const SQUARE := Rect2(212, 212, 56, 44)
-const PUB := Rect2(272, 214, 34, 14)
+const GARAGE_FLOOR := Rect2(OX + 112.5, OZ + 213.5, 10, 11)
+const GARAGE_YARD := Rect2(OX + 106, OZ + 210, 40, 22)
+const CAR_WASH := Rect2(OX + 90, OZ + 214, 14, 9)
+const SCRAPYARD := Rect2(OX + 150, OZ + 226, 38, 40)
+const SQUARE := Rect2(OX + 212, OZ + 212, 56, 44)
+const PUB := Rect2(OX + 272, OZ + 214, 34, 14)
 ## The motel faces the square (-Z).
-const MOTEL := Rect2(220, 262, 40, 12)
+const MOTEL := Rect2(OX + 220, OZ + 262, 40, 12)
 ## A suburban plot (a detached house's; a semi-detached pair's is half as wide again), deep enough for
 ## ModernBuilder's front garden.
 const HOUSE_PLOT := Vector2(14.0, 18.0)
 ## A downtown office tower's footprint side, at most.
 const TOWER_SIDE := 28.0
 ## The dealer's showroom faces its lot (+Z).
-const SHOWROOM := Rect2(335, 212, 40, 12)
-const DEALER_LOT := Rect2(332, 234, 56, 40)
+const SHOWROOM := Rect2(OX + 335, OZ + 212, 40, 12)
+const DEALER_LOT := Rect2(OX + 332, OZ + 234, 56, 40)
 ## The unmarked police car stands at the kerb across the main road from the garage.
-const UNMARKED_AT := Vector3(124, 0.6, MAIN_Z - 5)
+const UNMARKED_AT := Vector3(OX + 124, 0.6, MAIN_Z - 5)
 ## Who parks where, as weights over Places.STREET_KINDS (beater, estate, sedan, van, suv, coupe,
 ## hatch, pickup, exec, sports, motorbike, muscle, minivan, roadster, box truck): shoppers' sedans, hatches and vans on the main road, old cars by the
 ## flats on the side streets, the money on the avenue's north end.
@@ -90,7 +98,7 @@ const SUBURB_MIX: Array[float] = [1, 4, 2, 0.5, 2.5, 0.5, 3, 2, 0.3, 0.2, 0.5, 1
 ## The suburbs' mall: a low modern block with the car park beside it.
 const MALL_CELL := Vector2i(2, 4)
 ## Where buses stop on the main road: by the industry, the square and the dealer.
-const BUS_STOPS_X: Array[float] = [45.0, 245.0, 365.0]
+const BUS_STOPS_X: Array[float] = [OX + 45.0, OX + 245.0, OX + 365.0]
 ## No kerbside parking this close to a crossing street's middle.
 const JUNCTION_CLEAR := 14.0
 ## Cars stand with their nose along +Z turned by the yaw, so PI/2 faces +X.
@@ -100,21 +108,26 @@ const EXTRA_STEP := 10.0
 
 static var _layout: EstateLayout
 static var _places: Places
+static var _island_slots := false
+static var _building := false
 
 
 ## The district as layout data, built once.
 static func layout() -> EstateLayout:
 	if _layout == null:
+		_building = true
 		_layout = _make_layout()
+		_building = false
+		_add_island_slots()
 	return _layout
 
 
-## The suburbs' front doors, at the end of each garden path: burgled by night. Places can't hold them:
-## the layout is built from Places.
+## The suburbs' front doors, at the end of each garden path: burgled by night (not the island's
+## farmhouses or the cape's villa). Places can't hold them: the layout is built from Places.
 static func house_doors() -> Array[Vector3]:
 	var doors: Array[Vector3] = []
 	for b: Dictionary in layout().buildings:
-		if b.kind in [&"house", &"semi_house"]:
+		if b.kind in [&"house", &"semi_house"] and RECT.encloses(b.rect):
 			var r: Rect2 = b.rect
 			var z: float = r.position.y + ModernBuilder.GARDEN_FRONT if b.front.y < 0.0 else r.end.y - ModernBuilder.GARDEN_FRONT
 			for x: float in ([r.get_center().x] if b.kind == &"house" else [r.position.x + r.size.x / 4.0, r.end.x - r.size.x / 4.0]):
@@ -125,7 +138,19 @@ static func house_doors() -> Array[Vector3]:
 static func places() -> Places:
 	if _places == null:
 		_places = _make_places()
+		if not _building:
+			layout()
+		_add_island_slots()
 	return _places
+
+
+## The island's car slots go in once both exist: the layout is built from the places, the island's
+## slots from the layout (whichever is asked for first builds the other).
+static func _add_island_slots() -> void:
+	if _layout == null or _places == null or _island_slots:
+		return
+	_island_slots = true
+	IslandPlaces.add_slots(_places, _layout)
 
 
 ## The city's world with every Hustler place dressed in, or null after a push_error when the
@@ -142,7 +167,7 @@ static func build() -> Node3D:
 
 static func _make_places() -> Places:
 	var p := Places.new()
-	p.spawn = Vector3(108, 0.5, 211)
+	p.spawn = Vector3(OX + 108, 0.5, OZ + 211)
 	p.garage = Vector3(_roller_door_x(), 0, WORKSHOP.position.y - 1.5)
 	p.garage_floor = GARAGE_FLOOR
 	p.fence = Vector3(SCRAPYARD.get_center().x, 0, SCRAPYARD.position.y - 4)
@@ -151,33 +176,33 @@ static func _make_places() -> Places:
 	p.motel = Vector3(MOTEL.get_center().x, 0, MOTEL.position.y - 3)
 	p.front = Vector3(CAR_WASH.get_center().x, 0, CAR_WASH.position.y - 2.5)
 	# At the back of the block north of the main road, on the side street: a back room.
-	p.guns = Vector3(150, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
+	p.guns = Vector3(OX + 150, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
 	# Above a shop in the old rows on the south side street, where nobody asks.
-	p.flat = Vector3(250, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
-	p.store = Vector3(330, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
+	p.flat = Vector3(OX + 250, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
+	p.store = Vector3(OX + 330, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)
 	# In the smart block's shop row on the main road, across from the square.
-	p.jewels = Vector3(290, 0, BANDS[1].y + 1.5)
+	p.jewels = Vector3(OX + 290, 0, BANDS[1].y + 1.5)
 	# In the first docks yard behind the warehouse that faces the main road (see _docks).
 	p.warehouse = Vector3(COLUMNS[4].x + 8, 0, BANDS[2].x + 40)
 	# On the south side street, in the hustler's block's row, its manager parked at the kerb in front.
-	p.club = Vector3(120, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
-	p.club_car = Vector3(135, 0, SIDE_STREETS[1] - SIDE_PARKING)
+	p.club = Vector3(OX + 120, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0)
+	p.club_car = Vector3(OX + 135, 0, SIDE_STREETS[1] - SIDE_PARKING)
 	# Downtown, on the east avenue's pavement among the towers.
-	p.bank = Vector3(EAST_AVENUE_X + AVENUE_WIDTH / 2.0 + 2.0, 0, 140)
+	p.bank = Vector3(EAST_AVENUE_X + AVENUE_WIDTH / 2.0 + 2.0, 0, OZ + 140)
 	# The Vargas' bar on the docks' south street, the Kings' office on downtown's north one.
-	p.fronts = {varga = Vector3(560, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0), kings = Vector3(650, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)}
-	p.city_hall = Vector3(520, 0, BANDS[1].y + 1.5)
-	p.agent = Vector3(536, 0, BANDS[1].y + 1.5)
-	p.gallery = Vector3(490, 0, BANDS[1].y - 2.0)
+	p.fronts = {varga = Vector3(OX + 560, 0, SIDE_STREETS[1] - SIDE_WIDTH / 2.0 - 2.0), kings = Vector3(OX + 650, 0, SIDE_STREETS[0] + SIDE_WIDTH / 2.0 + 2.0)}
+	p.city_hall = Vector3(OX + 520, 0, BANDS[1].y + 1.5)
+	p.agent = Vector3(OX + 536, 0, BANDS[1].y + 1.5)
+	p.gallery = Vector3(OX + 490, 0, BANDS[1].y - 2.0)
 	# In the docks yard south of the main road, clear of its crane and wagons (see _docks).
 	p.dorn = Vector3(COLUMNS[5].x + 12, 0, BANDS[3].x + 40)
 	# The next yard east, at the same clear spot.
 	p.chop = Vector3(COLUMNS[6].x + 12, 0, BANDS[3].x + 40)
 	# And the yard after that, on the quay.
 	p.export = Vector3(COLUMNS[7].x + 12, 0, BANDS[3].x + 40)
-	p.race = Vector3(170, 0, BANDS[1].y + 1.5)
+	p.race = Vector3(OX + 170, 0, BANDS[1].y + 1.5)
 	# On the pavement, not the kerb: cars park along the main road.
-	p.payphone = Vector3(146, 0, BANDS[1].y - 2.0)
+	p.payphone = Vector3(OX + 146, 0, BANDS[1].y - 2.0)
 	# Behind the mall's block (see _mall), at the car park's edge.
 	p.mall = Vector3(_cell(MALL_CELL).get_center().x, 0, _cell(MALL_CELL).position.y + 42.0)
 	p.dealer = Vector3(SHOWROOM.get_center().x, 0, SHOWROOM.end.y + 4)
@@ -185,18 +210,18 @@ static func _make_places() -> Places:
 	for park in PARKS:
 		var c := _cell(park).get_center()
 		p.drops.append(Vector3(c.x, 0, c.y))
-	_kerb(p, true, MAIN_Z, Vector2(12, EAST_X - 12), MAIN_PARKING, 24.0, MAIN_MIX)
-	_kerb(p, true, MAIN_Z, Vector2(EAST_X + 12, WIDTH - 12), MAIN_PARKING, 24.0, DOCKS_MIX)
+	_kerb(p, true, MAIN_Z, Vector2(OX + 12, EAST_X - 12), MAIN_PARKING, 24.0, MAIN_MIX)
+	_kerb(p, true, MAIN_Z, Vector2(EAST_X + 12, OX + WIDTH - 12), MAIN_PARKING, 24.0, DOCKS_MIX)
 	for street in SIDE_STREETS:
-		_kerb(p, true, street, Vector2(12, EAST_X - 12), SIDE_PARKING, 30.0, FLATS_MIX)
-	_kerb(p, true, SIDE_STREETS[0], Vector2(EAST_X + 12, WIDTH - 12), SIDE_PARKING, 30.0, RICH_MIX)
-	_kerb(p, true, SIDE_STREETS[1], Vector2(EAST_X + 12, WIDTH - 12), SIDE_PARKING, 30.0, DOCKS_MIX)
+		_kerb(p, true, street, Vector2(OX + 12, EAST_X - 12), SIDE_PARKING, 30.0, FLATS_MIX)
+	_kerb(p, true, SIDE_STREETS[0], Vector2(EAST_X + 12, OX + WIDTH - 12), SIDE_PARKING, 30.0, RICH_MIX)
+	_kerb(p, true, SIDE_STREETS[1], Vector2(EAST_X + 12, OX + WIDTH - 12), SIDE_PARKING, 30.0, DOCKS_MIX)
 	for street in SUBURB_STREETS:
-		_kerb(p, true, street, Vector2(12, WIDTH - 12), SIDE_PARKING, 36.0, SUBURB_MIX)
-	_kerb(p, false, AVENUE_X, Vector2(12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
-	_kerb(p, false, EAST_AVENUE_X, Vector2(12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
+		_kerb(p, true, street, Vector2(OX + 12, OX + WIDTH - 12), SIDE_PARKING, 36.0, SUBURB_MIX)
+	_kerb(p, false, AVENUE_X, Vector2(OZ + 12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
+	_kerb(p, false, EAST_AVENUE_X, Vector2(OZ + 12, MAIN_Z), AVENUE_PARKING, 24.0, RICH_MIX)
 	for i in 8:
-		var at := Vector3(128 + 3.5 * (i % 4), 0.6, 214 + 10 * floori(i / 4.0))
+		var at := Vector3(OX + 128 + 3.5 * (i % 4), 0.6, OZ + 214 + 10 * floori(i / 4.0))
 		p.stolen_parking.append(Transform3D(Basis.IDENTITY, at))
 	p.printer = Transform3D(Basis(Vector3.UP, PI), Vector3(_roller_door_x() + 1.0, 0, GARAGE_FLOOR.end.y - 0.8))
 	p.unmarked = Transform3D(Basis(Vector3.UP, -EAST_YAW), UNMARKED_AT)
@@ -207,8 +232,8 @@ static func _make_places() -> Places:
 
 ## Each district's dealing corner: the pavement spot nearest its middle (the busiest streets), clear of every place.
 static func _place_corners(p: Places) -> void:
-	var middles := {old_town = Vector2(EAST_X / 2.0, SOUTH_Z / 2.0), downtown = Vector2((EAST_X + WIDTH) / 2.0, MAIN_Z / 2.0),
-		docks = Vector2((EAST_X + WIDTH) / 2.0, (MAIN_Z + SOUTH_Z) / 2.0), suburbs = Vector2(WIDTH / 2.0, (SOUTH_Z + SIZE) / 2.0)}
+	var middles := {old_town = Vector2((OX + EAST_X) / 2.0, (OZ + SOUTH_Z) / 2.0), downtown = Vector2((EAST_X + RECT.end.x) / 2.0, (OZ + MAIN_Z) / 2.0),
+		docks = Vector2((EAST_X + RECT.end.x) / 2.0, (MAIN_Z + SOUTH_Z) / 2.0), suburbs = Vector2(RECT.get_center().x, (SOUTH_Z + RECT.end.y) / 2.0)}
 	var spots := _pavement_spots(false)
 	for district: String in Districts.LIST:
 		var middle: Vector2 = middles.get(district, Vector2.ZERO)
@@ -275,7 +300,7 @@ static func _pavement_spots(kerb: bool) -> Array[Vector3]:
 				var to := r.end.x if along_x else r.end.y
 				var d := first + EXTRA_STEP / 2.0
 				while d < to - EXTRA_STEP / 2.0:
-					if not _near_junction(d):
+					if not _near_junction(d, along_x):
 						spots.append(Vector3(d, 0, across) if along_x else Vector3(across, 0, d))
 					d += EXTRA_STEP
 	return spots
@@ -317,7 +342,7 @@ static func _kerb(p: Places, along_x: bool, at: float, span: Vector2, offset: fl
 		var d := span.x + (gap / 2.0 if side < 0 else 0.0)
 		while d < span.y:
 			var pos := Vector3(d, 0.6, at + offset * side) if along_x else Vector3(at + offset * side, 0.6, d)
-			if not _near_junction(d) and pos.distance_to(UNMARKED_AT) > 8.0:
+			if not _near_junction(d, along_x) and pos.distance_to(UNMARKED_AT) > 8.0:
 				# Right-hand traffic: east-west streets' south kerb faces east, north-south streets'
 				# west kerb faces south (+Z, yaw 0).
 				var yaw := EAST_YAW * side if along_x else (0.0 if side < 0 else PI)
@@ -332,9 +357,10 @@ static func _roller_door_x() -> float:
 	return WORKSHOP.end.x - 0.8 - ModernBuilder.ROLLER_DOOR.x / 2.0
 
 
-## Every crossing in the district is at 80, 200 or 320 along either axis.
-static func _near_junction(d: float) -> bool:
-	for street in SIDE_STREETS + SUBURB_STREETS + X_STREETS + [AVENUE_X, EAST_AVENUE_X]:
+## Whether `d`, a coordinate along a street running along X (`along_x`) or Z, is near a crossing street.
+static func _near_junction(d: float, along_x: bool) -> bool:
+	var crossing: Array = X_STREETS + [AVENUE_X, EAST_AVENUE_X] if along_x else SIDE_STREETS + SUBURB_STREETS + [MAIN_Z]
+	for street: float in crossing:
 		if absf(d - street) < JUNCTION_CLEAR:
 			return true
 	return false
@@ -348,16 +374,16 @@ static func _cell(cell: Vector2i) -> Rect2:
 
 static func _make_layout() -> EstateLayout:
 	var l := EstateLayout.new()
-	l.size = Vector2(WIDTH, SIZE)
-	l.roads.append({from = Vector2(0, MAIN_Z), to = Vector2(WIDTH, MAIN_Z), width = MAIN_WIDTH, lane_offset = MAIN_LANE})
+	l.size = WorldMap.SIZE
+	l.roads.append({from = Vector2(OX, MAIN_Z), to = Vector2(RECT.end.x, MAIN_Z), width = MAIN_WIDTH, lane_offset = MAIN_LANE})
 	for x in [AVENUE_X, EAST_AVENUE_X]:
-		l.roads.append({from = Vector2(x, 0), to = Vector2(x, SIZE), width = AVENUE_WIDTH, lane_offset = AVENUE_LANE})
+		l.roads.append({from = Vector2(x, OZ), to = Vector2(x, RECT.end.y), width = AVENUE_WIDTH, lane_offset = AVENUE_LANE})
 	for at in SIDE_STREETS:
-		l.roads.append({from = Vector2(0, at), to = Vector2(WIDTH, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
+		l.roads.append({from = Vector2(OX, at), to = Vector2(RECT.end.x, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
 	for at in SUBURB_STREETS:
-		l.roads.append({from = Vector2(0, at), to = Vector2(WIDTH, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
+		l.roads.append({from = Vector2(OX, at), to = Vector2(RECT.end.x, at), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
 	for at in X_STREETS:
-		l.roads.append({from = Vector2(at, 0), to = Vector2(at, SIZE), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
+		l.roads.append({from = Vector2(at, OZ), to = Vector2(at, RECT.end.y), width = SIDE_WIDTH, lane_offset = SIDE_LANE})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	for c in COLUMNS.size():
@@ -382,6 +408,7 @@ static func _make_layout() -> EstateLayout:
 	# Today's LED lamps on the main road and the avenue, the old lanterns on the side streets.
 	LayoutKit.add_lamps(l, [0, 1, 2], &"modern_lamp", 30.0)
 	LayoutKit.add_lamps(l, range(3, l.roads.size()), &"lamp", 30.0)
+	WorldMap.add_island(l)
 	return l
 
 
@@ -484,13 +511,34 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	_row(l, Vector2(r.end.x - ROW_DEPTH, PUB.end.y + 10), r.end.y - ROW_DEPTH - PUB.end.y - 11, Vector2(1, 0), rng)
 
 
-## Which part of the city `at` is in, as a Districts.LIST id.
+## Which part of the city `at` is in, as a Districts.LIST id. Out in the county, the part of the city
+## nearest: its prices, police and heat hold there until the county has rules of its own.
 static func district_at(at: Vector3) -> String:
+	at = Vector3(clampf(at.x, RECT.position.x, RECT.end.x), at.y, clampf(at.z, RECT.position.y, RECT.end.y))
 	if at.z > SOUTH_Z:
 		return "suburbs"
 	if at.x < EAST_X:
 		return "old_town"
 	return "downtown" if at.z < MAIN_Z else "docks"
+
+
+## The indices of the lanes (LaneGraph.lanes) whose middle lies in the city or on its ring road: jobs that put
+## a vehicle on a random lane keep to these, not to the island's country roads.
+static func city_lanes(lanes: Array) -> Array[int]:
+	var out: Array[int] = []
+	var city := RECT.grow(CITY_FRINGE)
+	for i in lanes.size():
+		var points: PackedVector2Array = lanes[i].points
+		if city.has_point(points[points.size() / 2]):
+			out.append(i)
+	return out
+
+
+## What the HUD calls the place `at` is in: the city's district, or the island's region out of town.
+static func place_name(at: Vector3) -> String:
+	if RECT.grow(CITY_FRINGE).has_point(Vector2(at.x, at.z)):
+		return Districts.name_of(district_at(at))
+	return WorldMap.region_at(Vector2(at.x, at.z))
 
 
 ## A suburban block: rows of houses on its streets and gardens of trees (the ground's own grass) behind.

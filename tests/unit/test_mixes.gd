@@ -15,7 +15,10 @@ func test_soda_stretches_a_lot_and_weakens_it() -> void:
 	assert_eq(sim.state.dirty_cash, 10000 - Drugs.mix_cost("chalk", "soda", 20))
 	assert_eq(sim.state.stock.chalk.units, 30)
 	assert_almost_eq(sim.state.stock.chalk.quality, 0.4, 0.001)
-	assert_ne(sim.mix_drug("chalk", "rush"), "", "one mix a lot")
+	assert_ne(sim.mix_drug("chalk", "soda"), "", "each mix once a lot")
+	assert_eq(sim.mix_drug("chalk", "rush"), "", "stacked on the soda")
+	assert_eq(sim.mix_drug("chalk", "syrup"), "")
+	assert_ne(sim.mix_drug("chalk", "cocoa"), "", "at most Drugs.MAX_MIXES a lot")
 
 
 func test_rush_sells_dearer_and_syrup_draws_less_heat() -> void:
@@ -41,8 +44,8 @@ func test_a_fresh_batch_makes_the_lot_plain_and_a_mix_survives_a_save() -> void:
 	var sim := _sim()
 	sim.mix_drug("chalk", "rush")
 	var loaded := HustlerState.from_dict(JSON.parse_string(JSON.stringify(sim.state.to_dict())))
-	assert_eq(loaded.stock.chalk.get("mix", ""), "rush")
+	assert_eq(Drugs.mixes_of(loaded.stock.chalk), ["rush"])
 	sim._add_stock("chalk", 5, 0.6)
-	assert_false(sim.state.stock.chalk.has("mix"))
+	assert_true(Drugs.mixes_of(sim.state.stock.chalk).is_empty())
 	assert_ne(sim.mix_drug("moss", "soda"), "", "nothing to mix")
 	assert_ne(sim.mix_drug("chalk", "glitter"), "", "not sold here")

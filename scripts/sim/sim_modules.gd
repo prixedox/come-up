@@ -33,6 +33,7 @@ static func all() -> Array[SimModule]:
 			Cons.new(),
 			Recipes.new(),
 			Ledger.new(),
+			LostCash.new(),
 		])
 	return _all
 

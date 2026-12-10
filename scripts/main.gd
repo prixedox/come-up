@@ -56,6 +56,8 @@ const TASK_NAMES := {"": "waiting for orders", "steal": "stealing junkers", "str
 const SETTINGS_PATH := "user://settings.cfg"
 ## Seconds of fiddling with a premium car's lock before it opens.
 const HACK_S := 8.0
+## Water deeper than this over the feet (m) is past wading (_tick_shore).
+const DEEP_WATER := 1.3
 ## How far a townsperson notices a car being broken into, and where their eyes are.
 const WITNESS_RANGE := 30.0
 const EYE_HEIGHT := 1.6
@@ -134,6 +136,8 @@ var cars: Node3D
 var driven: Node3D
 var player: Player
 var camera: FollowCamera
+## ArtStyle's banknote print over the frame.
+var print_pass: ArtStyle.Print
 var seat: CarSeat
 var arsenal: Arsenal
 ## Which of the gun dealer's goods G last showed (F buys it), or -1.
@@ -169,6 +173,9 @@ var day_cycle: DayCycle
 ## The streamed city and what fills its cells near the player; null in the greybox.
 var city: Node3D
 var streamer: WorldStreamer
+## Where the player last stood on dry land, and when the water is next checked (_tick_shore).
+var _last_dry := Vector3.ZERO
+var _shore_s := 0.0
 ## The host's weather; guests copy it from the view each second.
 var weather := Weather.new()
 var music: Music
@@ -225,9 +232,12 @@ func _ready() -> void:
 	WorkSounds.register()
 	CrimeSounds.register()
 	FightJob.register_sounds()
+	IslandSounds.register()
 	var sounds := WorkerThreadPool.add_task(SoundBank.warm)
 	var score := WorkerThreadPool.add_task(SoundBank.warm_music)
+	ArtStyle.install()
 	_add_environment()
+	ArtStyle.watch(get_tree(), self)
 	if use_greybox:
 		places = Greybox.places()
 		add_child(Greybox.build())
@@ -248,6 +258,9 @@ func _ready() -> void:
 		var ambience := Ambience.new()
 		add_child(ambience)
 		ambience.setup(day_cycle.clock, weather, ground)
+		var island_sounds := IslandSounds.new()
+		add_child(island_sounds)
+		island_sounds.setup(self)
 	cars = Node3D.new()
 	cars.name = "Cars"
 	add_child(cars)
@@ -269,6 +282,10 @@ func _ready() -> void:
 		streamer = WorldStreamer.new()
 		add_child(streamer)
 		streamer.setup(District.layout(), city.get_node("Cells"), player)
+		IslandLook.add(city, District.layout(), streamer)
+		if not get_tree().node_added.is_connected(IslandLook.dress):
+			get_tree().node_added.connect(IslandLook.dress)
+		IslandLook.dress_tree(city)
 		_load_around(places.spawn)
 	camera.camera.make_current()
 	seat = CarSeat.new()
@@ -343,6 +360,7 @@ func _ready() -> void:
 	jewel_job = register_job(JewelJob.new()) as JewelJob
 	register_job(ModShopJob.new())
 	register_job(ConsJob.new())
+	register_job(LostCashJob.new())
 	shipment_job = ShipmentJob.new()
 	shipment_job.setup(self)
 	add_child(shipment_job)
@@ -474,6 +492,7 @@ func _physics_process(delta: float) -> void:
 			_view_s = 1.0
 			_emit({ev = "view", view = _sim_view()})
 	_tick_holdup(delta)
+	_tick_shore(delta)
 	if _cooking != null:
 		if _flat(player.global_position, places.flat) > Places.REACH:
 			_cooking = null
@@ -515,15 +534,16 @@ func _physics_process(delta: float) -> void:
 
 
 ## Where the player stands, as the thing F would do there, checked in order (the first that fits wins):
-## a registered world job's "job:<index>:<id>" (see register_job: the jeweller and the club are jobs), "van", "warehouse", "bank", "crew_body", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
+## "van" (the stopped money van's back doors: it stops anywhere in town, so it comes before the place it stopped by),
+## a registered world job's "job:<index>:<id>" (see register_job: the jeweller and the club are jobs), "warehouse", "bank", "crew_body", "agent", "store", "fixer", "race", "payphone", "chop", "export", "dorn", "crate", "drop", "dealer", "motel", "guns", "flat", "buyer", "front", "fence", "shark",
 ## "rent_garage", "working" (someone's on the nearest stolen car), "strip", "hack", "printer", or "".
 func _spot() -> String:
 	var at := player.global_position
+	if van_job != null and van_job.at_back_doors():
+		return "van"
 	var job_spot := _job_spot(at)
 	if job_spot != "":
 		return job_spot
-	if van_job != null and van_job.at_back_doors():
-		return "van"
 	if shipment_job.at_warehouse():
 		return "warehouse"
 	if bank_job.at_bank():
@@ -1703,8 +1723,9 @@ func _add_bus(lanes: LaneGraph) -> void:
 	var stops := PackedVector2Array()
 	for x in District.BUS_STOPS_X:
 		stops.append(Vector2(x, District.MAIN_Z + District.MAIN_WIDTH / 2.0))
-	var route := PackedVector2Array([Vector2(60, District.MAIN_Z), Vector2(390, District.MAIN_Z),
-		Vector2(District.X_STREETS[2], 140), Vector2(200, District.SIDE_STREETS[0]), Vector2(District.X_STREETS[0], 140)])
+	var route := PackedVector2Array([Vector2(District.OX + 60, District.MAIN_Z), Vector2(District.OX + 390, District.MAIN_Z),
+		Vector2(District.X_STREETS[2], District.OZ + 140), Vector2(District.AVENUE_X, District.SIDE_STREETS[0]),
+		Vector2(District.X_STREETS[0], District.OZ + 140)])
 	var driver := TrafficDriver.attach_bus(bus, lanes, route, stops, entry.seed, population.junction_locks)
 	if driver == null:
 		push_error("Main: the bus has no round through %s; check District's streets" % route)
@@ -2025,6 +2046,8 @@ func _spawn_car(entry: Dictionary) -> void:
 		car.set_meta("stopped", true)
 	cars.add_child(car)
 	car.global_transform = entry.xform
+	if HustlerOps.CAR_TIERS.get(entry.kind, -1) == HustlerConfig.CarTier.PREMIUM or entry.get("armoured", false) or entry.get("shipment", false):
+		ArtStyle.glint(car)
 	if entry.get("driven_by_town", false) and not Net.is_host_or_offline():
 		# The host drives it; this copy only follows (static freeze: see on_peer_state).
 		car.set_meta("traffic", true)
@@ -2125,6 +2148,30 @@ func _revinned_on_lot() -> Car:
 		if car.has_meta("revinned") and _flat(places.dealer, car.global_position) <= places.dealer_lot:
 			return car
 	return null
+
+
+## Nobody swims in Come Up: a player who wades out past their depth is washed back to where they last
+## stood on dry land. Checked a few times a second.
+func _tick_shore(delta: float) -> void:
+	if city == null or seat.car != null:
+		return
+	_shore_s -= delta
+	if _shore_s > 0.0:
+		return
+	_shore_s = 0.25
+	var at := player.global_position
+	var layout := District.layout()
+	var xz := Vector2(at.x, at.z)
+	var level := layout.terrain.water_level_at(xz)
+	if is_nan(level) and (layout.terrain as IslandTerrain).coast_distance(xz) < 0.0:
+		level = WorldMap.SEA_LEVEL
+	if is_nan(level) or at.y > level - DEEP_WATER:
+		if is_nan(level) and player.is_on_floor():
+			_last_dry = at
+		return
+	if _last_dry != Vector3.ZERO:
+		player.teleport(_last_dry + Vector3(0, 0.3, 0))
+		_say("Too deep to wade: back to the shore.")
 
 
 ## Stolen cars standing on the garage floor.
@@ -2268,7 +2315,7 @@ func _hud_sections() -> Dictionary:
 		money = "$%d" % view.cash,
 		debt = "Debt $%d   due by day %d: $%d" % [view.debt, view.due_day, view.due] if view.debt > 0 else "Debt paid",
 		clock = "Day %d  %s%s" % [minute / HustlerConfig.MINUTES_PER_DAY + 1, _clock(minute),
-			"" if city == null else "\n%s" % Districts.name_of(District.district_at(player.global_position))],
+			"" if city == null else "\n%s" % District.place_name(player.global_position)],
 		wanted = wanted.stars if wanted != null else 0,
 		heat = heat_here,
 		heat_text = "Heat %d (%s): %s%s" % [heat_here, Districts.name_of(here), INVESTIGATION[view.investigation], sealed],
@@ -2322,7 +2369,8 @@ func _add_environment() -> void:
 	env.adjustment_contrast = 1.06
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0025
+	# Light enough that the island's far hills (1-3 km) keep their colour: haze, not a white-out.
+	env.fog_density = 0.0005
 	env.fog_light_color = Color("c4c8c8")
 	env.fog_sky_affect = 0.3
 	var world_env := WorldEnvironment.new()
@@ -2352,6 +2400,16 @@ func _add_environment() -> void:
 	for problem in settings.problems:
 		push_warning("Main: %s" % problem)
 	GraphicsQuality.apply(settings.quality, get_viewport(), env, sun)
+	ArtStyle.apply_environment(env)
+	print_pass = ArtStyle.print_pass(func() -> Variant:
+		var cam := get_viewport().get_camera_3d()
+		return District.district_at(cam.global_position) if city != null and cam != null else null,
+		func() -> int: return view.get("rank", 0),
+		func() -> int: return view.get("cash", -1),
+		func() -> float: return day_cycle.clock.night_factor(),
+		func() -> float: return float(wanted.stars) / Wanted.MAX_STARS if wanted != null else 0.0)
+	print_pass.set_creases(GraphicsQuality.level(settings.quality).ssao)
+	add_child(print_pass)
 
 
 ## The clock and weather from the host's view, so every player sees the same sky.
@@ -2372,6 +2430,7 @@ func _settings_path() -> String:
 
 func _set_quality(quality: Settings.Quality) -> void:
 	settings.quality = quality
+	print_pass.set_creases(GraphicsQuality.level(quality).ssao)
 	GraphicsQuality.apply(settings.quality, get_viewport(), environment, sun)
 
 

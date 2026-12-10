@@ -125,6 +125,9 @@ func _place_chevron(from: Vector3) -> void:
 	if cam == null or metres < HERE:
 		return
 	var screen := size
+	# Before the first layout the control has no size yet.
+	if screen.x <= MARGIN * 2.0 or screen.y <= MARGIN * 2.0:
+		return
 	var centre := screen / 2.0
 	var world: Vector3 = target.pos + Vector3(0, LIFT, 0)
 	var behind := cam.is_position_behind(world)

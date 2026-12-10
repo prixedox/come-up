@@ -9,8 +9,9 @@ extends Control
 ## only.
 
 const ZOOM_MIN := 0.5
-const ZOOM_MAX := 4.0
-## Share of the screen the whole city fills at zoom 1.
+## At zoom 1 the whole 5 km island fits; at the most the city's streets read (MapData.PX a pixel).
+const ZOOM_MAX := 8.0
+## Share of the screen the whole island fills at zoom 1.
 const FIT := 0.9
 ## Each wheel notch or shoulder press zooms by this.
 const ZOOM_STEP := 1.2
@@ -308,7 +309,7 @@ func _draw() -> void:
 	draw_rect(screen, BACK)
 	var s := _scale()
 	draw_set_transform(size / 2.0 - _centre * s, 0.0, Vector2(s, s))
-	draw_texture(map.texture, map.bounds.position)
+	draw_texture_rect(map.texture, map.bounds, false)
 	var territory: Dictionary = main.view.get("territory", {})
 	for id: String in map.zones:
 		for r: Rect2 in map.zones[id]:
@@ -318,6 +319,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var font := get_theme_default_font()
 	_draw_districts(font, territory)
+	_draw_regions(font)
 	_draw_route()
 	var cursor := size / 2.0 if _pad else _mouse
 	var hovered := {}
@@ -381,6 +383,24 @@ func _draw_districts(font: Font, territory: Dictionary) -> void:
 			var size_px := 20 if i == 0 else 14
 			var width := font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 			_label(font, at + Vector2(-width / 2.0, i * 20.0 - 10.0), lines[i], size_px, Color(1, 1, 1, 0.5 if i == 0 else 0.7))
+
+
+## The island's places by name (WorldMap.REGIONS), out in the county, in small light letters; the villages'
+## only from LABELS_FROM up, where there is room for them.
+func _draw_regions(font: Font) -> void:
+	if not map.bounds.encloses(Rect2(Vector2.ZERO, WorldMap.SIZE).grow(-1.0)):
+		return
+	var screen := Rect2(Vector2.ZERO, size)
+	var villages := IslandTowns.VILLAGES.map(func(v: Array) -> String: return v[0])
+	for name: String in WorldMap.REGIONS:
+		var xz: Vector2 = WorldMap.REGIONS[name]
+		if District.RECT.has_point(xz) or _zoom < LABELS_FROM and name in villages:
+			continue
+		var at := _to_screen(Vector3(xz.x, 0, xz.y))
+		if not screen.has_point(at):
+			continue
+		var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		_label(font, at - Vector2(width / 2.0, -5.0), name, 14, Color(1, 1, 0.92, 0.75))
 
 
 ## Partners, police cars, stolen cars and the player's own arrow.

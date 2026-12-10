@@ -7,8 +7,9 @@ extends Node
 ## Only in the city: the greybox has no streets to race.
 
 ## Checkpoints in order, on the streets' middles; the first is the start line, the last the finish.
-const ROUTE: Array[Vector2] = [Vector2(190, 200), Vector2(316, 200), Vector2(320, 84), Vector2(84, 80),
-	Vector2(80, 196), Vector2(190, 200)]
+const ROUTE: Array[Vector2] = [Vector2(District.OX + 190, District.OZ + 200), Vector2(District.OX + 316, District.OZ + 200),
+	Vector2(District.OX + 320, District.OZ + 84), Vector2(District.OX + 84, District.OZ + 80), Vector2(District.OX + 80, District.OZ + 196),
+	Vector2(District.OX + 190, District.OZ + 200)]
 const REACH := 9.0
 const TARGET_S := 62.0
 ## A booked race not started within this is called off (the stake is lost).

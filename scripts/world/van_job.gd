@@ -108,9 +108,10 @@ func _host_tick(delta: float) -> void:
 		spawn()
 
 
-## Host: the van on a lane away from every player, driven like traffic.
+## Host: the van on a random lane in the city (not out on the island's country roads), driven like traffic.
 func spawn() -> void:
-	var lane := main._rng.randi() % main.lanes.lanes.size()
+	var city := District.city_lanes(main.lanes.lanes)
+	var lane := city[main._rng.randi() % city.size()] if not city.is_empty() else main._rng.randi() % main.lanes.lanes.size()
 	var info: Dictionary = main.lanes.lanes[lane]
 	var at: Vector2 = info.points[info.points.size() / 2]
 	main._emit({ev = "spawn", name = VAN, kind = &"van", seed = 777, slot = -1, stolen = false, sim_id = -1, parts_off = 0,
