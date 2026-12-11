@@ -10,6 +10,8 @@ extends Node
 const ROUTE: Array[Vector2] = [Vector2(District.OX + 190, District.OZ + 200), Vector2(District.OX + 316, District.OZ + 200),
 	Vector2(District.OX + 320, District.OZ + 84), Vector2(District.OX + 84, District.OZ + 80), Vector2(District.OX + 80, District.OZ + 196),
 	Vector2(District.OX + 190, District.OZ + 200)]
+## The grid's round is about this long; another map's round (route()) gets the same pace.
+const ROUTE_M := 704.0
 const REACH := 9.0
 const TARGET_S := 62.0
 ## A booked race not started within this is called off (the stake is lost).
@@ -59,7 +61,7 @@ func _physics_process(delta: float) -> void:
 	if car == null or Main._flat(car.global_position, _at(next)) > REACH:
 		return
 	next += 1
-	if next == ROUTE.size():
+	if next == route().size():
 		if clock_s <= target_s():
 			Net.request_op({op = "race_won"})
 			_end("")
@@ -71,7 +73,20 @@ func _physics_process(delta: float) -> void:
 
 ## The time to beat: TARGET_S, plus this player's driving skill (Skills.race_bonus_s).
 func target_s() -> float:
-	return TARGET_S + Skills.race_bonus_s(SkillEffects.my_level(main, "driving"))
+	return TARGET_S * route_m() / ROUTE_M + Skills.race_bonus_s(SkillEffects.my_level(main, "driving"))
+
+
+## The checkpoints: ROUTE, or the test map's loop (SliceMap.race_route).
+static func route() -> Array[Vector2]:
+	return SliceMap.race_route() if District.slice else ROUTE
+
+
+static func route_m() -> float:
+	var r := route()
+	var m := 0.0
+	for i in r.size() - 1:
+		m += r[i].distance_to(r[i + 1])
+	return m
 
 
 func _end(message: String) -> void:
@@ -84,7 +99,8 @@ func _end(message: String) -> void:
 
 
 func _at(i: int) -> Vector3:
-	return Vector3(ROUTE[i].x, 0, ROUTE[i].y)
+	var at := route()[i]
+	return Vector3(at.x, District.layout().height_at(at) if District.slice else 0.0, at.y)
 
 
 func _show_ring() -> void:
@@ -115,4 +131,4 @@ func hud_line() -> String:
 		return ""
 	if next == 0:
 		return "RACE: to the start line, %d s" % ceili(SHOW_UP_S - _wait_s)
-	return "RACE: checkpoint %d/%d  %.1f s (beat %s)" % [next, ROUTE.size() - 1, clock_s, Skills.num(target_s())]
+	return "RACE: checkpoint %d/%d  %.1f s (beat %s)" % [next, route().size() - 1, clock_s, Skills.num(target_s())]

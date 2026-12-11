@@ -427,9 +427,11 @@ func test_the_game_starts_in_the_district_with_townspeople_walking() -> void:
 	assert_eq(m.population.traffic.size(), Main.TRAFFIC, "light traffic on the lanes")
 	var start: Array = m.population.pedestrians.map(func(p: Node3D) -> Vector3: return p.global_position)
 	await wait_physics_frames(300)
-	var walked: Array = range(start.size()).filter(func(i: int) -> bool:
+	# Walkers that wandered past Population.RECYCLE_FAR stand parked till the player comes near: only those about count.
+	var about: Array = range(start.size()).filter(func(i: int) -> bool: return not m.population.is_parked(m.population.pedestrians[i]))
+	var walked: Array = about.filter(func(i: int) -> bool:
 		return m.population.pedestrians[i].global_position.distance_to(start[i]) > 1.0)
-	assert_gt(walked.size(), start.size() / 2, "townspeople walk the pavements")
+	assert_gt(walked.size(), about.size() / 2, "townspeople walk the pavements")
 
 
 func test_a_theft_is_seen_only_by_townspeople_in_sight() -> void:
@@ -525,7 +527,7 @@ func test_a_chase_sends_police_and_busted_costs_cash() -> void:
 	m._on_busted()
 	await wait_physics_frames(2)
 	assert_eq(m.wanted.stars, 0)
-	assert_lt(m.player.global_position.distance_to(m.places.spawn), 2.0, "let go by the garage")
+	assert_lt(m.player.global_position.distance_to(m.places.let_go_at()), 2.0, "let go by the garage")
 	# What _on_busted asks for; Net hands it to the scene's Main, which in a test is not `m`.
 	m.host_op({op = "busted", car = ""}, 1)
 	assert_eq(m.sim.state.dirty_cash, 1000 - 1000 * m.config.busted_fine_percent / 100)
@@ -590,7 +592,7 @@ func test_a_gun_bought_from_the_dealer_is_in_hand_with_rounds_and_death_costs_a_
 	var cash := main.sim.state.dirty_cash
 	main.player.take_damage(1000.0, null)
 	await wait_physics_frames(2)
-	assert_lt(main.player.global_position.distance_to(main.places.motel), 2.0, "patched up at the motel")
+	assert_lt(main.player.global_position.distance_to(main.places.patched_up_at()), 2.0, "patched up at the motel")
 	assert_false(main.player.health.is_dead())
 	# What _on_died asks for; Net hands ops to the scene's Main, which in a test is not `main`.
 	main.host_op({op = "hospital"}, 1)
@@ -1228,7 +1230,7 @@ func test_a_street_race_round_the_block_under_the_time_pays() -> void:
 	m.seat.use()
 	await wait_physics_frames(2)
 	assert_eq(m.seat.car, car)
-	for point: Vector2 in RaceJob.ROUTE:
+	for point: Vector2 in RaceJob.route():
 		car.global_position = Vector3(point.x, 0.6, point.y)
 		await wait_physics_frames(2)
 	assert_false(m.race_job.racing(), "over at the finish")
@@ -1426,8 +1428,8 @@ func test_walking_into_a_bag_of_lost_cash_pays_the_crew_and_the_bag_goes() -> vo
 	var job: LostCashJob = m.jobs.filter(func(j: WorldJob) -> bool: return j is LostCashJob)[0]
 	assert_eq(job._bags.size(), LostCash.COUNT, "every bag is out on a new game")
 	var cash := m.sim.state.dirty_cash
-	var spot := LostCashJob.SPOTS[0]
-	m.player.global_position = Vector3(spot.x, WorldMap.ground_at(spot) + 0.5, spot.y)
+	var spot := LostCashJob.spots()[0]
+	m.player.global_position = Vector3(spot.x, District.layout().height_at(spot) + 0.5, spot.y)
 	m.player.velocity = Vector3.ZERO
 	await wait_seconds(0.4)
 	assert_true(job._asked.has(0), "walking into it asks for it")

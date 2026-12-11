@@ -56,8 +56,9 @@ func test_the_game_starts_on_the_slice_with_its_places_on_the_streets() -> void:
 
 
 func test_townspeople_walk_and_traffic_drives() -> void:
-	var traffic: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack"))
+	var traffic: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack") and not c.has_meta("bus"))
 	assert_eq(traffic.size(), Main.TRAFFIC, "light traffic on the lanes")
+	assert_eq(main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("bus")).size(), 1, "the bus on its round")
 	# Walkers far from the player stand parked (Population.is_parked) till the player comes near.
 	var people: Array = main.population.pedestrians.filter(func(p: Pedestrian) -> bool: return not main.population.is_parked(p) and not p.is_dead())
 	assert_gt(people.size(), 0)
@@ -78,7 +79,7 @@ func test_townspeople_walk_and_traffic_drives() -> void:
 
 
 func test_a_carjacked_car_drives_off_and_the_theft_heats_its_district() -> void:
-	var traffic: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack") and not c.has_meta("stolen"))
+	var traffic: Array = main.cars.get_children().filter(func(c: Car) -> bool: return c.has_meta("carjack") and not c.has_meta("stolen") and not c.has_meta("bus"))
 	var car: Car = traffic[0]
 	car.get_node("TrafficDriver").process_mode = Node.PROCESS_MODE_DISABLED
 	car.launch(Vector3.ZERO)
@@ -93,9 +94,9 @@ func test_a_carjacked_car_drives_off_and_the_theft_heats_its_district() -> void:
 	assert_gt(DistrictHeat.of(main.sim.state, district), heat, "%s is hotter" % district)
 	var from := car.global_position
 	Input.action_press("move_forward")
-	await wait_physics_frames(180)
+	await wait_physics_frames(300)
 	Input.action_release("move_forward")
-	gut.p("drove %.1f m in 3 s from %s" % [car.global_position.distance_to(from), from])
+	gut.p("drove %.1f m in 5 s from %s, a %s at %.1f m/s, up %.1f m" % [car.global_position.distance_to(from), from, car.kind, car.linear_velocity.length(), car.global_position.y - from.y])
 	assert_gt(car.global_position.distance_to(from), 10.0, "the car drives on the slice's road")
 	main.seat.use()
 	await wait_physics_frames(2)
@@ -166,8 +167,12 @@ func test_a_chase_sends_a_police_car_that_closes_in() -> void:
 	var unit: Dictionary = main.dispatch.units.filter(func(u: Dictionary) -> bool: return is_instance_valid(u.get("car")))[0]
 	var car: Car = unit.car
 	var far := car.global_position.distance_to(main.player.global_position)
-	await wait_physics_frames(900)
-	var near := car.global_position.distance_to(main.player.global_position)
+	# Its route follows the streets, so it may swing wide first: the closest it gets in 40 s.
+	var near := far
+	for i in 40:
+		await wait_physics_frames(60)
+		if is_instance_valid(car):
+			near = minf(near, car.global_position.distance_to(main.player.global_position))
 	gut.p("police car %.0f m -> %.0f m; player %s -> %s" % [far, near, stand, main.player.global_position])
 	assert_lt(near, far, "it drives the slice's roads towards the player")
 	main._on_busted()

@@ -64,7 +64,7 @@ static func card_lines(what: String, r: Dictionary) -> Array[String]:
 	if what == HOSPITAL:
 		lines.append("The doctor who doesn't ask questions:  %s" % Ledger.money(-cash) if cash > 0 else "The doctor patched you up for nothing.")
 		lines.append("The police lost you while you were out.")
-		lines.append("You wake up at the motel.")
+		lines.append("You wake up outside the hospital." if District.slice else "You wake up at the motel.")
 	else:
 		lines.append("Fine:  %s" % Ledger.money(-cash) if cash > 0 else "No fine: you had nothing on you.")
 		var car := String(r.get("car", ""))
@@ -75,7 +75,7 @@ static func card_lines(what: String, r: Dictionary) -> Array[String]:
 		var where: String = " in %s" % Districts.name_of(district) if district in Districts.LIST else ""
 		if heat > 0:
 			lines.append("Heat +%d%s: they know your face now." % [heat, where])
-		lines.append("A night in the cells, then they let you go by the garage.")
+		lines.append("A night in the cells, then they let you go outside the station." if District.slice else "A night in the cells, then they let you go by the garage.")
 	return lines
 
 

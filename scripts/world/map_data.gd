@@ -93,8 +93,30 @@ static func of(main: Main) -> MapData:
 			_greybox = _from_greybox(main.places)
 		return _greybox
 	if _city == null:
-		_city = _from_layout(District.layout(), main.places)
+		_city = _from_slice(main.places) if District.slice else _from_layout(District.layout(), main.places)
 	return _city
+
+
+## The test map: the slice's rect, its sea and land from the island's mask, the island's parts of the City as
+## the game's districts, its buildings turned as they stand, and its streets.
+static func _from_slice(places: Places) -> MapData:
+	var m := MapData.new()
+	m.bounds = SliceMap.rect()
+	m.zones = SliceMap.zone_rects()
+	var image := m._blank()
+	var sea := SliceMap.sea_image()
+	sea.resize(image.get_width(), image.get_height(), Image.INTERPOLATE_BILINEAR)
+	for y in image.get_height():
+		for x in image.get_width():
+			if sea.get_pixel(x, y).r > 0.5:
+				image.set_pixel(x, y, SEA)
+	for corners: PackedVector2Array in SliceMap.building_outlines():
+		m._fill_polygon(image, corners, BUILDING)
+	for road: Dictionary in SliceMap.layout().roads:
+		m._fill_segment(image, road, ROAD)
+	m.texture = ImageTexture.create_from_image(image)
+	m._static_icons = _place_icons(places)
+	return m
 
 
 static func _from_layout(layout: EstateLayout, places: Places) -> MapData:

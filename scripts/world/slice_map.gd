@@ -8,6 +8,7 @@ extends RefCounted
 
 const FILE := "res://assets/maps/city_slice.dat"
 const KIT := "res://assets/kit/"
+const EXTRAS_FILE := "res://assets/maps/city_slice_extras.scn"
 const MAP_SIZE := Vector2(5120, 5120)
 ## The cut's districts as the game's four (Districts.LIST).
 const GAME_DISTRICT := {
@@ -31,6 +32,7 @@ static var _kerbs: Array[Vector3] = []
 ## Building footprints (Rect2 in XZ, axis-aligned bounds) in 32 m cells, to keep spots off them.
 static var _foot: Dictionary = {}
 static var _meshes: Dictionary = {}
+static var _roads_cleared := false
 
 
 static func data() -> Dictionary:
@@ -49,17 +51,227 @@ static func layout() -> EstateLayout:
 	if _layout != null:
 		return _layout
 	var d := data()
+	var lines: Array = []
+	for r: Dictionary in d.roads:
+		lines.append({points = _legs(r.points), width = r.half * 2.0, verge = &"grass" if r.kind == "route" else &"pavement"})
+	_join_ends(lines)
+	_bridge(lines)
+	# Dropping a street re-cuts the junctions of those it crossed: again till nothing more drops.
+	for _round in 12:
+		var kept := _connected(lines)
+		var same := kept.size() == lines.size()
+		lines = kept
+		if same:
+			break
 	var l := EstateLayout.new()
 	l.size = MAP_SIZE
 	var t := TerrainShape.new(5)
 	t.set_elevation(d.elevation, d.cols, d.step)
 	l.terrain = t
-	for r: Dictionary in d.roads:
-		var width: float = r.half * 2.0
-		WorldMap.road(l, _legs(r.points), width, &"grass" if r.kind == "route" else &"pavement")
+	for line: Dictionary in lines:
+		WorldMap.road(l, line.points, line.width, line.verge)
+	_lane_offsets(l)
 	t.grade(l.roads)
 	_layout = l
 	return l
+
+
+## A street's loose end (one lying on no other road) runs on to the nearest road within SNAP: the concept's
+## streets branch off their parents, but simplified into legs their ends no longer quite touch them.
+const SNAP := 40.0
+## A street network cut off by the slice's edge is joined to the City when it has this much road (m), by a
+## street no longer than BRIDGE_MAX.
+const BRIDGE_MIN := 150.0
+const BRIDGE_MAX := 260.0
+
+
+static func _join_ends(lines: Array) -> void:
+	var l := EstateLayout.new()
+	var owner := PackedInt32Array()
+	for i in lines.size():
+		var pts: Array = lines[i].points
+		for k in pts.size() - 1:
+			l.roads.append({from = pts[k], to = pts[k + 1], width = lines[i].width})
+			owner.append(i)
+	for i in lines.size():
+		var pts: Array = lines[i].points
+		for end in [0, pts.size() - 1]:
+			var p: Vector2 = pts[end]
+			var best := SNAP
+			var to := Vector2.INF
+			var touching := false
+			for k in l.near(&"roads", p, SNAP):
+				if owner[k] == i:
+					continue
+				var r: Dictionary = l.roads[k]
+				if EstateLayout.on_segment(r, p):
+					touching = true
+					break
+				var q := Geometry2D.get_closest_point_to_segment(p, r.from, r.to)
+				if q.distance_to(p) < best:
+					best = q.distance_to(p)
+					to = q
+			if touching or to == Vector2.INF:
+				continue
+			if end == 0:
+				pts.insert(0, to)
+			else:
+				pts.append(to)
+
+
+## Town streets keep their lanes near the middle, as the grid's side streets do, so cars parked at the kerb
+## (PARK_IN from the edge) leave both lanes clear.
+static func _lane_offsets(l: EstateLayout) -> void:
+	for r: Dictionary in l.roads:
+		if r.verge == &"pavement":
+			r.lane_offset = clampf(r.width / 2.0 - 3.2, 1.1, r.width / 4.0)
+
+
+## Streets the cut left as islands of their own (the docks join the City beyond the slice's edge): each
+## network of at least BRIDGE_MIN m of road gets a straight street to the nearest point of the biggest one,
+## nearest first, when that is within BRIDGE_MAX.
+static func _bridge(lines: Array) -> void:
+	var l := EstateLayout.new()
+	var owner := PackedInt32Array()
+	for i in lines.size():
+		var pts: Array = lines[i].points
+		for k in pts.size() - 1:
+			l.roads.append({from = pts[k], to = pts[k + 1], width = lines[i].width})
+			owner.append(i)
+	# Lines that touch share a network (union-find).
+	var root := range(lines.size())
+	var find := func(f: Callable, i: int) -> int:
+		while root[i] != i:
+			root[i] = root[root[i]]
+			i = root[i]
+		return i
+	for i in lines.size():
+		for p: Vector2 in lines[i].points:
+			for k in l.near(&"roads", p, 1.0):
+				var r: Dictionary = l.roads[k]
+				if Geometry2D.get_closest_point_to_segment(p, r.from, r.to).distance_to(p) < 1.0:
+					root[find.call(find, i)] = find.call(find, owner[k])
+	var length := {}
+	for k in l.roads.size():
+		var c: int = find.call(find, owner[k])
+		length[c] = length.get(c, 0.0) + (l.roads[k].from as Vector2).distance_to(l.roads[k].to)
+	var main: int = length.keys().reduce(func(a: int, b: int) -> int: return a if length[a] >= length[b] else b)
+	var joined := {main: true}
+	while true:
+		var best := BRIDGE_MAX
+		var link: Array = []
+		for c: int in length:
+			if joined.has(c) or length[c] < BRIDGE_MIN:
+				continue
+			for i in lines.size():
+				if find.call(find, i) != c:
+					continue
+				for p: Vector2 in lines[i].points:
+					for k in l.near(&"roads", p, best):
+						if not joined.has(find.call(find, owner[k])):
+							continue
+						var r: Dictionary = l.roads[k]
+						var q := Geometry2D.get_closest_point_to_segment(p, r.from, r.to)
+						if q.distance_to(p) < best:
+							best = q.distance_to(p)
+							link = [c, p, q]
+		if link.is_empty():
+			return
+		joined[link[0]] = true
+		lines.append({points = [link[1], link[2]], width = 8.0, verge = &"pavement"})
+		l.roads.append({from = link[1], to = link[2], width = 8.0})
+		owner.append(lines.size() - 1)
+		root.append(find.call(find, main))
+
+
+## Only the roads of the biggest strongly connected part of their lane graph: police, traffic and the GPS
+## route between any two lanes, so a street cut off from the rest is left out.
+static func _connected(lines: Array) -> Array:
+	var l := EstateLayout.new()
+	l.size = MAP_SIZE
+	var owner := PackedInt32Array()
+	for i in lines.size():
+		var before := l.roads.size()
+		WorldMap.road(l, lines[i].points, lines[i].width, lines[i].verge)
+		for k in l.roads.size() - before:
+			owner.append(i)
+	_lane_offsets(l)
+	var g := LaneGraph.from_layout(l)
+	var n := g.lanes.size()
+	var back: Array[PackedInt32Array] = []
+	back.resize(n)
+	for a in n:
+		for b in g.next[a]:
+			back[b].append(a)
+	# Kosaraju: finish order on the graph, then components on its reverse.
+	var order := PackedInt32Array()
+	var seen := PackedByteArray()
+	seen.resize(n)
+	for s in n:
+		if seen[s]:
+			continue
+		var stack: Array = [[s, 0]]
+		seen[s] = 1
+		while not stack.is_empty():
+			var top: Array = stack[stack.size() - 1]
+			var nexts: PackedInt32Array = g.next[top[0]]
+			if top[1] < nexts.size():
+				var m: int = nexts[top[1]]
+				top[1] += 1
+				if not seen[m]:
+					seen[m] = 1
+					stack.append([m, 0])
+			else:
+				order.append(top[0])
+				stack.pop_back()
+	var comp := PackedInt32Array()
+	comp.resize(n)
+	comp.fill(-1)
+	var sizes := PackedInt32Array()
+	for idx in range(n - 1, -1, -1):
+		var s: int = order[idx]
+		if comp[s] >= 0:
+			continue
+		var c := sizes.size()
+		sizes.append(0)
+		var stack: Array[int] = [s]
+		comp[s] = c
+		while not stack.is_empty():
+			var a: int = stack.pop_back()
+			sizes[c] += 1
+			for b in back[a]:
+				if comp[b] < 0:
+					comp[b] = c
+					stack.append(b)
+	var biggest := 0
+	for c in sizes.size():
+		if sizes[c] > sizes[biggest]:
+			biggest = c
+	# A segment stays when every lane on it is in the biggest part; a street is split where segments drop.
+	var good := PackedByteArray()
+	good.resize(l.roads.size())
+	good.fill(1)
+	for a in n:
+		if comp[a] != biggest:
+			good[g.lanes[a].road] = 0
+	var out: Array = []
+	var k := 0
+	for i in lines.size():
+		var pts: Array = lines[i].points
+		var run: Array = []
+		for j in pts.size() - 1:
+			if good[k]:
+				if run.is_empty():
+					run.append(pts[j])
+				run.append(pts[j + 1])
+			elif run.size() > 1:
+				out.append({points = run, width = lines[i].width, verge = lines[i].verge})
+				run = []
+			k += 1
+		if run.size() > 1:
+			out.append({points = run, width = lines[i].width, verge = lines[i].verge})
+	print("SliceMap: %d of %d segments in the connected network" % [l.roads.size() - Array(good).count(0), l.roads.size()])
+	return out
 
 
 ## A sampled line as straight legs: a corner kept where the line turns by more than LEG_TURN, or every LEG_MAX.
@@ -102,8 +314,14 @@ static func places() -> Places:
 	p.chop = at.call("chop")
 	p.dealer = at.call("respray")
 	p.city_hall = at.call("hall")
-	p.bank = at.call("police")
-	p.payphone = at.call("hospital")
+	# Downtown's far side from the garage: the bank's heist is a drive across town.
+	var downtown := _pavement.filter(func(q: Vector3) -> bool: return district_at(q) == "downtown")
+	downtown.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(p.garage) > b.distance_squared_to(p.garage))
+	p.bank = downtown[0] if not downtown.is_empty() else _free_in("downtown", taken, 7)
+	taken.append(p.bank)
+	p.hospital = at.call("hospital")
+	p.precinct = at.call("police")
+	p.payphone = at.call("gas")
 	p.race = at.call("station")
 	p.warehouse = at.call("print")
 	# The rest stand on pavements in their game district, each the next free spot from the district's middle.
@@ -119,14 +337,16 @@ static func places() -> Places:
 	p.dealer_lot = 20.0
 	for i in 4:
 		p.drops.append(_free_in(["old_town", "downtown", "docks", "suburbs"][i], taken, 40 + i))
-	# Parked cars where the island parks them; the stolen ones in a row by the garage.
+	# Parked cars where the island parks them, moved to the kerb of their street and facing its traffic; the
+	# stolen ones in a row by the garage.
 	for g: Dictionary in data().kit:
 		if g.group != "cars" or "police" in g.file or "bus" in g.file or "truck" in g.file:
 			continue
 		for xf: Transform3D in g.xf:
-			# Kit cars face -Z along their street; the game's cars face +Z.
-			p.slots.append(Transform3D(xf.basis.orthonormalized().rotated(Vector3.UP, PI), xf.origin + Vector3(0, 0.6, 0)))
-			p.slot_mix.append(PackedFloat32Array(District.MAIN_MIX))
+			var slot := _kerb_slot(Vector2(xf.origin.x, xf.origin.z))
+			if slot != Transform3D.IDENTITY and p.slots.all(func(t: Transform3D) -> bool: return t.origin.distance_to(slot.origin) > 6.0):
+				p.slots.append(slot)
+				p.slot_mix.append(PackedFloat32Array(District.MAIN_MIX))
 	var side := _street_dir(p.garage)
 	for i in 8:
 		var q := p.garage + side * (8.0 + 3.5 * i) * (1.0 if i % 2 == 0 else -1.0)
@@ -160,6 +380,65 @@ static func zone_at(at: Vector3) -> String:
 	return d.zone_names[d.zones[j * cols + i]]
 
 
+## The game's districts as rects for the maps' territory shading: each row of the zone grid's cells cut
+## into runs of one district (cells off the streets left out).
+static func zone_rects() -> Dictionary:
+	var d := data()
+	var r: Rect2 = d.rect
+	var cell: float = d.zone_cell
+	var cols: int = d.zone_cols
+	var zones: PackedByteArray = d.zones
+	var out := {}
+	for id: String in Districts.LIST:
+		out[id] = []
+	for j in zones.size() / cols:
+		var i := 0
+		while i < cols:
+			var name: String = d.zone_names[zones[j * cols + i]]
+			var id: String = GAME_DISTRICT.get(name, "")
+			var start := i
+			while i < cols and GAME_DISTRICT.get(d.zone_names[zones[j * cols + i]], "") == id:
+				i += 1
+			if id != "":
+				out[id].append(Rect2(r.position + Vector2(start, j) * cell, Vector2(i - start, 1) * cell))
+	return out
+
+
+## The slice's sea, white over its rect (a pixel a terrain step): where the island's land mask has no land.
+static func sea_image() -> Image:
+	var d := data()
+	var n: int = d.cols
+	var step: float = d.step
+	var r: Rect2 = d.rect
+	var from := Vector2i((r.position / step).floor())
+	var size := Vector2i((r.size / step).ceil())
+	var land: PackedByteArray = d.land
+	var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_L8)
+	for y in size.y:
+		for x in size.x:
+			var i := clampi(from.x + x, 0, n - 1)
+			var j := clampi(from.y + y, 0, n - 1)
+			out.set_pixel(x, y, Color.WHITE if land[j * n + i] == 0 else Color.BLACK)
+	return out
+
+
+## Every building's footprint as the four corners it stands on, turned as it stands.
+static func building_outlines() -> Array[PackedVector2Array]:
+	_clear_roads()
+	var out: Array[PackedVector2Array] = []
+	for g: Dictionary in data().kit:
+		if g.group != "buildings":
+			continue
+		var box := _aabb_of(g.file)
+		for t: Transform3D in g.xf:
+			var corners := PackedVector2Array()
+			for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var w := t * (box.position + Vector3(box.size.x * c.x, 0.0, box.size.z * c.y))
+				corners.append(Vector2(w.x, w.z))
+			out.append(corners)
+	return out
+
+
 static func place_name(at: Vector3) -> String:
 	var name := zone_at(at)
 	return name if name != "" else Districts.name_of(district_at(at))
@@ -173,6 +452,95 @@ static func city_lanes(lanes: Array) -> Array[int]:
 		if r.has_point(points[points.size() / 2]):
 			out.append(i)
 	return out
+
+
+## The bus's round on the slice: past the garage, the fixer, City Hall, the fence and the motel, a stop at the
+## kerb by each.
+static func bus_round() -> Array:
+	var p := places()
+	var route := PackedVector2Array()
+	var stops := PackedVector2Array()
+	for at: Vector3 in [p.garage, p.fixer, p.city_hall, p.fence, p.motel]:
+		var kerb := _nearest_kerb(at)
+		route.append(_on_nearest_road(Vector2(kerb.x, kerb.z)))
+		stops.append(Vector2(kerb.x, kerb.z))
+	return [route, stops]
+
+
+static func _on_nearest_road(p: Vector2) -> Vector2:
+	var l := layout()
+	var best := INF
+	var out := p
+	for k in l.near(&"roads", p, 40.0):
+		var r: Dictionary = l.roads[k]
+		var q := Geometry2D.get_closest_point_to_segment(p, r.from, r.to)
+		if q.distance_to(p) < best:
+			best = q.distance_to(p)
+			out = q
+	return out
+
+
+## The street race's checkpoints: a loop of about 700 m on the lanes from the organiser's mark, one every
+## RACE_STEP, the first the start line and the last the finish.
+const RACE_STEP := 120.0
+static var _race: Array[Vector2] = []
+static var _lanes: LaneGraph
+
+
+static func lanes() -> LaneGraph:
+	if _lanes == null:
+		_lanes = LaneGraph.from_layout(layout())
+	return _lanes
+
+
+static func race_route() -> Array[Vector2]:
+	if not _race.is_empty():
+		return _race
+	var g := lanes()
+	var start := _on_nearest_road(Vector2(places().race.x, places().race.z))
+	var wps := PackedVector2Array([start])
+	for a: float in [0.5, 0.5 + PI / 2.0, 0.5 + PI]:
+		wps.append(_on_nearest_road(start + Vector2(120, 0).rotated(a)))
+	var loop := LaneRoute.loop(g, wps)
+	_race = [start]
+	var run := 0.0
+	var last := start
+	for lane in loop:
+		for q: Vector2 in g.lanes[lane].points:
+			run += last.distance_to(q)
+			last = q
+			if run >= RACE_STEP and q.distance_to(start) > RACE_STEP / 2.0:
+				_race.append(q)
+				run = 0.0
+	_race.append(start)
+	return _race
+
+
+## Where the lost cash lies on the slice: LostCash.COUNT spots off the pavements, in yards and behind
+## buildings, at least 60 m apart.
+static var _cash: Array[Vector2] = []
+
+
+static func cash_spots() -> Array[Vector2]:
+	if not _cash.is_empty():
+		return _cash
+	_spots()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var l := layout()
+	var tries := 0
+	while _cash.size() < LostCash.COUNT and tries < 5000:
+		tries += 1
+		var q3: Vector3 = _pavement[rng.randi() % _pavement.size()]
+		var q := Vector2(q3.x, q3.z)
+		var out := _away_from_street(q3)
+		q += Vector2(out.x, out.z) * rng.randf_range(5.0, 12.0)
+		if _on_road(l, q) or _under_building(q) or not rect().grow(-15.0).has_point(q):
+			continue
+		if _cash.any(func(c: Vector2) -> bool: return c.distance_to(q) < 60.0):
+			continue
+		_cash.append(q)
+	return _cash
 
 
 ## Spots for an ExtraPlaces entry: kerbs for "kerb", else pavements, in `district`.
@@ -194,10 +562,13 @@ static func pavement_spots(kerb: bool) -> Array[Vector3]:
 static func house_doors() -> Array[Vector3]:
 	var doors: Array[Vector3] = []
 	for g: Dictionary in data().kit:
-		if g.group == "buildings" and (g.file as String).get_file().begins_with("house"):
+		var kind := (g.file as String).get_file().get_basename()
+		if g.group == "buildings" and (kind.begins_with("villa") or kind.begins_with("cottage") or kind.begins_with("canal")):
 			var box := _aabb_of(g.file)
 			for xf: Transform3D in g.xf:
-				doors.append(xf * Vector3(box.get_center().x, 0, box.position.z - 1.0))
+				var door := xf * Vector3(box.get_center().x, 0, box.position.z - 1.0)
+				if rect().grow(-20.0).has_point(Vector2(door.x, door.z)) and not places().garage_floor.grow(10.0).has_point(Vector2(door.x, door.z)):
+					doors.append(door)
 	return doors
 
 
@@ -209,6 +580,10 @@ static func build() -> Node3D:
 	world.name = "District"
 	world.add_child(_kit())
 	world.add_child(_sea())
+	# The cut's one-off meshes from the builder: bridges, landmarks, the plaza's fountain, the spots' buildings.
+	if ResourceLoader.exists(EXTRAS_FILE):
+		var extras: MeshInstance3D = (load(EXTRAS_FILE) as PackedScene).instantiate()
+		world.add_child(extras)
 	HustleDressing.add(world, places())
 	# A plain workshop at the garage, at its ground's height.
 	var garage := Node3D.new()
@@ -265,6 +640,7 @@ static func _kit() -> Node3D:
 	var box_mat := StandardMaterial3D.new()
 	box_mat.vertex_color_use_as_albedo = true
 	unit.material = box_mat
+	_clear_roads()
 	var clear := places().garage_floor.grow(3.0)
 	for g: Dictionary in data().kit:
 		if g.group == "cars":
@@ -307,6 +683,70 @@ static func _kit() -> Node3D:
 			shape.transform = t * Transform3D(Basis.IDENTITY, aabb.get_center())
 			body.add_child(shape)
 	return holder
+
+
+## Moves the buildings that stand over a road's lanes back off it, and drops those it cannot (some roads were
+## joined up or straightened after the island placed its buildings, and no car drives through a wall). Once,
+## before anything reads the buildings.
+static func _clear_roads() -> void:
+	if _roads_cleared:
+		return
+	_roads_cleared = true
+	for g: Dictionary in data().kit:
+		if g.group != "buildings":
+			continue
+		var box := _aabb_of(g.file)
+		var xf: Array = []
+		var colours := PackedColorArray()
+		for i in g.xf.size():
+			var t: Transform3D = g.xf[i]
+			for _try in 3:
+				var push := _off_road(t, box)
+				if push == Vector2.ZERO:
+					break
+				t.origin += Vector3(push.x, 0.0, push.y)
+			if _off_road(t, box) == Vector2.ZERO:
+				xf.append(t)
+				colours.append(g.colours[i])
+		g.xf = xf
+		g.colours = colours
+
+
+## How far to move a building at `t` (model box `box`) to clear the lanes of the road it stands over most, or
+## ZERO when it stands over none.
+static func _off_road(t: Transform3D, box: AABB) -> Vector2:
+	var l := layout()
+	var inv := t.affine_inverse()
+	var centre := t * box.get_center()
+	# The footprint shrunk by a metre for the eaves, porches and awnings a car passes under or beside.
+	var s3 := t.basis.get_scale()
+	var shrink := Vector3(minf(1.0 / s3.x, box.size.x * 0.25), 0.0, minf(1.0 / s3.z, box.size.z * 0.25))
+	var inner := AABB(box.position + shrink, box.size - shrink * 2.0)
+	var reach := (t.basis * Vector3(box.size.x, 0.0, box.size.z)).length() / 2.0
+	var worst := Vector2.ZERO
+	for k in l.near(&"roads", Vector2(centre.x, centre.z), reach):
+		var r: Dictionary = l.roads[k]
+		var need := float(r.get("lane_offset", r.width / 4.0)) + LANE_CLEAR
+		var a: Vector2 = r.from
+		var b: Vector2 = r.to
+		var n := maxi(1, ceili(a.distance_to(b)))
+		for i in n + 1:
+			var p := a.lerp(b, float(i) / n)
+			var q := inv * Vector3(p.x, centre.y, p.y)
+			var c := q.clamp(inner.position, inner.end)
+			var w := t * Vector3(c.x, q.y, c.z)
+			var away := Vector2(w.x, w.z) - p
+			if away.length() >= need:
+				continue
+			# Inside the footprint the road's own side decides which way is out.
+			var out := (Vector2(centre.x, centre.z) - Geometry2D.get_closest_point_to_segment(p, a, b)).normalized()
+			out = (out - (b - a).normalized() * out.dot((b - a).normalized())).normalized()
+			if out == Vector2.ZERO:
+				out = (b - a).normalized().orthogonal()
+			var push := out * (need - away.dot(out) + 0.3)
+			if push.length() > worst.length():
+				worst = push
+	return worst
 
 
 ## A kit model's mesh, loaded from its glb at run time; "wall_", "leaf" and "body" materials take the
@@ -391,6 +831,7 @@ static func _on_road(l: EstateLayout, p: Vector2) -> bool:
 
 
 static func _footprints() -> void:
+	_clear_roads()
 	for g: Dictionary in data().kit:
 		if g.group != "buildings":
 			continue
@@ -457,6 +898,56 @@ static func _nearest_kerb(to: Vector3) -> Vector3:
 			dist = d
 			best = q
 	return best
+
+
+## A building's footprint stays this far past a road's lane centre (half a car and a margin).
+const LANE_CLEAR := 1.3
+
+## Cars park this far in from a street's edge (the middle of a car), on streets at least PARK_HALF wide each way.
+const PARK_IN := 1.05
+const PARK_HALF := 4.0
+
+
+## A parking slot at the kerb of the town street nearest `p`, the car facing the way traffic runs on that side
+## (right-hand), or IDENTITY where there is none: a country road, too narrow a street, near a junction.
+static func _kerb_slot(p: Vector2) -> Transform3D:
+	var l := layout()
+	var best := INF
+	var road := -1
+	for k in l.near(&"roads", p, 12.0):
+		var r: Dictionary = l.roads[k]
+		var d := Geometry2D.get_closest_point_to_segment(p, r.from, r.to).distance_to(p)
+		if d < best:
+			best = d
+			road = k
+	if road < 0:
+		return Transform3D.IDENTITY
+	var r: Dictionary = l.roads[road]
+	if r.verge != &"pavement" or r.width / 2.0 < PARK_HALF:
+		return Transform3D.IDENTITY
+	var q := Geometry2D.get_closest_point_to_segment(p, r.from, r.to)
+	if q.distance_to(r.from) < JUNCTION_CLEAR or q.distance_to(r.to) < JUNCTION_CLEAR:
+		return Transform3D.IDENTITY
+	var dir: Vector2 = (r.to - r.from).normalized()
+	var n := dir.orthogonal()
+	if (p - q).dot(n) < 0.0:
+		n = -n
+	var at: Vector2 = q + n * (r.width / 2.0 - PARK_IN)
+	if _on_other_road(l, at, road):
+		return Transform3D.IDENTITY
+	# Right-hand traffic: the kerb on the right of travel direction f is LaneGraph.right_of(f).
+	var f := Vector2(n.y, -n.x)
+	return Transform3D(Basis(Vector3.UP, atan2(f.x, f.y)), Vector3(at.x, l.height_at(at) + 0.6, at.y))
+
+
+static func _on_other_road(l: EstateLayout, p: Vector2, own: int) -> bool:
+	for k in l.near(&"roads", p, 1.0):
+		if k == own:
+			continue
+		var r: Dictionary = l.roads[k]
+		if Geometry2D.get_closest_point_to_segment(p, r.from, r.to).distance_to(p) < r.width / 2.0 + 1.0:
+			return true
+	return false
 
 
 ## From the street nearest `at` towards `at`, as a unit XZ vector.

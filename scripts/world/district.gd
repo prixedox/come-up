@@ -525,6 +525,11 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 	_row(l, Vector2(r.end.x - ROW_DEPTH, PUB.end.y + 10), r.end.y - ROW_DEPTH - PUB.end.y - 11, Vector2(1, 0), rng)
 
 
+## The City's ground on the XZ plane, its fringe included: the slice's whole rect on the test map.
+static func city() -> Rect2:
+	return SliceMap.rect() if slice else RECT.grow(CITY_FRINGE)
+
+
 ## Which part of the city `at` is in, as a Districts.LIST id. Out in the county, the part of the city
 ## nearest: its prices, police and heat hold there until the county has rules of its own.
 static func district_at(at: Vector3) -> String:

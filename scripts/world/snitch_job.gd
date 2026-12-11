@@ -503,7 +503,7 @@ func _nodes(district: String) -> Array[int]:
 		for id: String in Districts.LIST:
 			var list: Array[int] = []
 			_nodes_in[id] = list
-		var city := District.RECT.grow(District.CITY_FRINGE)
+		var city := District.city()
 		for i in _walk.points.size():
 			var p := _walk.points[i]
 			if not city.has_point(p):

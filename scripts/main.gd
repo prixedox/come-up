@@ -433,8 +433,7 @@ func _ready() -> void:
 			_fill_slot(slot)
 		if population != null:
 			_add_traffic(lanes)
-			if not District.slice:
-				_add_bus(lanes)
+			_add_bus(lanes)
 			van_job.spawn()
 		view = _sim_view()
 		_sync_sky()
@@ -983,7 +982,7 @@ func _arm_from_view() -> void:
 	SkillEffects.steady_aim(self)
 
 
-## Killed: patched up at the motel with a hospital bill, no longer wanted.
+## Killed: patched up (at the motel, or the map's hospital) with a hospital bill, no longer wanted.
 func _on_died() -> void:
 	Sfx.ui(&"sting_killed")
 	if seat.car != null:
@@ -991,8 +990,8 @@ func _on_died() -> void:
 	Net.request_op({op = "hospital"})
 	if wanted != null:
 		wanted.clear()
-	_load_around(places.motel)
-	player.respawn_at(places.motel)
+	_load_around(places.patched_up_at())
+	player.respawn_at(places.patched_up_at())
 	down_screen.start(DownScreen.HOSPITAL)
 
 
@@ -1672,7 +1671,8 @@ func _add_police(walk: WalkGraph) -> void:
 	dispatch.busted.connect(_on_busted)
 
 
-## Caught: the police take the stolen car we sat in, fine us, and let us go by the garage.
+## Caught: the police take the stolen car we sat in, fine us, and let us go (by the garage, or at the map's
+## police station).
 func _on_busted() -> void:
 	Sfx.ui(&"sting_caught")
 	var car := seat.car
@@ -1680,8 +1680,8 @@ func _on_busted() -> void:
 		seat.force_exit(car.door_point(Car.LEFT))
 	Net.request_op({op = "busted", car = String(car.name) if car != null else ""})
 	wanted.clear()
-	_load_around(places.spawn)
-	player.teleport(places.spawn)
+	_load_around(places.let_go_at())
+	player.teleport(places.let_go_at())
 	down_screen.start(DownScreen.BUSTED)
 
 
@@ -1727,11 +1727,17 @@ func _add_bus(lanes: LaneGraph) -> void:
 	_spawn_car(entry)
 	var bus: Car = cars.get_node(entry.name)
 	var stops := PackedVector2Array()
-	for x in District.BUS_STOPS_X:
-		stops.append(Vector2(x, District.MAIN_Z + District.MAIN_WIDTH / 2.0))
-	var route := PackedVector2Array([Vector2(District.OX + 60, District.MAIN_Z), Vector2(District.OX + 390, District.MAIN_Z),
-		Vector2(District.X_STREETS[2], District.OZ + 140), Vector2(District.AVENUE_X, District.SIDE_STREETS[0]),
-		Vector2(District.X_STREETS[0], District.OZ + 140)])
+	var route := PackedVector2Array()
+	if District.slice:
+		var round := SliceMap.bus_round()
+		route = round[0]
+		stops = round[1]
+	else:
+		for x in District.BUS_STOPS_X:
+			stops.append(Vector2(x, District.MAIN_Z + District.MAIN_WIDTH / 2.0))
+		route = PackedVector2Array([Vector2(District.OX + 60, District.MAIN_Z), Vector2(District.OX + 390, District.MAIN_Z),
+			Vector2(District.X_STREETS[2], District.OZ + 140), Vector2(District.AVENUE_X, District.SIDE_STREETS[0]),
+			Vector2(District.X_STREETS[0], District.OZ + 140)])
 	var driver := TrafficDriver.attach_bus(bus, lanes, route, stops, entry.seed, population.junction_locks)
 	if driver == null:
 		push_error("Main: the bus has no round through %s; check District's streets" % route)

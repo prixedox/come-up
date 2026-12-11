@@ -25,6 +25,10 @@ var fence := Vector3.ZERO
 var shark := Vector3.ZERO
 var fixer := Vector3.ZERO
 var motel := Vector3.ZERO
+## Where a map with a hospital patches the player up after a death (ZERO: the motel), and where one with a
+## police station lets them go after an arrest (ZERO: by the garage).
+var hospital := Vector3.ZERO
+var precinct := Vector3.ZERO
 var dealer := Vector3.ZERO
 ## The car wash bought as a front: dirty cash handed in here comes out clean.
 var front := Vector3.ZERO
@@ -107,3 +111,13 @@ func points() -> Array[Vector3]:
 	for at: Vector3 in extra.values():
 		out.append(at)
 	return out
+
+
+## Where the player comes to after a death.
+func patched_up_at() -> Vector3:
+	return hospital if hospital != Vector3.ZERO else motel
+
+
+## Where the police let the player go after an arrest.
+func let_go_at() -> Vector3:
+	return precinct if precinct != Vector3.ZERO else spawn

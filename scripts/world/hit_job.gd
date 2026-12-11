@@ -31,7 +31,7 @@ func setup(game: Main, walk: WalkGraph) -> void:
 ## that district_at folds into it), picked by its seed.
 func spot(contract: Dictionary) -> Vector3:
 	var nodes: Array[int] = []
-	var city := District.RECT.grow(District.CITY_FRINGE)
+	var city := District.city()
 	for i in _walk.points.size():
 		var p := _walk.points[i]
 		if city.has_point(p) and District.district_at(Vector3(p.x, 0, p.y)) == contract.district:

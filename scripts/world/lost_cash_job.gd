@@ -30,17 +30,23 @@ var _grounded := {}
 var _s := 0.0
 
 
+## SPOTS, or the test map's (SliceMap.cash_spots).
+static func spots() -> Array[Vector2]:
+	return SliceMap.cash_spots() if District.slice else SPOTS
+
+
 func setup(game: Main) -> void:
 	super.setup(game)
-	if game.use_greybox or WorldMap.terrain() == null:
+	if game.use_greybox or (WorldMap.terrain() == null and not District.slice):
 		return
 	_root = Node3D.new()
 	_root.name = "LostCash"
 	game.add_child(_root)
-	for id in SPOTS.size():
+	for id in spots().size():
 		var bag := bag_node()
 		bag.name = "Bundle%d" % id
-		bag.position = Vector3(SPOTS[id].x, WorldMap.ground_at(SPOTS[id]), SPOTS[id].y)
+		var at := spots()[id]
+		bag.position = Vector3(at.x, District.layout().height_at(at) if District.slice else WorldMap.ground_at(at), at.y)
 		_root.add_child(bag)
 		_bags[id] = bag
 
@@ -67,7 +73,7 @@ func _process(delta: float) -> void:
 		# streamed surface once the player is near enough for its cell to be built.
 		if not _grounded.has(id) and Vector2(at.x, at.z).distance_to(Vector2(spot.x, spot.z)) < GROUND_FROM:
 			_grounded[id] = true
-			spot.y = District.layout().height_at(SPOTS[id])
+			spot.y = District.layout().height_at(spots()[id])
 			_bags[id].position = spot
 		if not _asked.has(id) and Vector2(at.x, at.z).distance_to(Vector2(spot.x, spot.z)) <= REACH and absf(at.y - spot.y) < 3.0:
 			_asked[id] = true

@@ -135,6 +135,15 @@ func _ready() -> void:
 			get_viewport().get_texture().get_image().save_png(file)
 			print("SHOT ", ProjectSettings.globalize_path(file))
 			main.camera.process_mode = Node.PROCESS_MODE_INHERIT
+		# The city map (M) over the last view, when asked for: `--views=...,map`.
+		if "map" in only_views:
+			main.hud.visible = true
+			main.city_map.open()
+			await _frames(30)
+			var file := "%s/map_%s.png" % [out, time]
+			get_viewport().get_texture().get_image().save_png(file)
+			print("SHOT ", ProjectSettings.globalize_path(file))
+			main.city_map.toggle()
 	main.hud.visible = true
 	main.queue_free()
 	await _frames(2)
@@ -154,6 +163,9 @@ func _slice_views(main: Main) -> Dictionary:
 	var middle := SliceMap.rect().get_center()
 	var ground := District.layout().height_at(middle)
 	views.slice_air = [Vector3(middle.x - 300, ground + 220, middle.y + 420), Vector3(middle.x, ground, middle.y - 50)]
+	var stadium := Vector2(2400, 2640) * (5120.0 / 3072.0)
+	var sg := District.layout().height_at(stadium)
+	views.slice_stadium = [Vector3(stadium.x + 90, sg + 70, stadium.y + 110), Vector3(stadium.x, sg, stadium.y)]
 	views.slice_street = [p.garage + SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 1.0, 0), p.garage - SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 2.0, 0)]
 	return views
 
