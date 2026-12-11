@@ -115,6 +115,8 @@ func _ready() -> void:
 			all[view] = at.map(func(v: Vector3) -> Vector3:
 				var xz := Vector2(clampf(v.x, 0, layout.size.x - 1), clampf(v.z, 0, layout.size.y - 1))
 				return Vector3(v.x, layout.height_at(xz) + v.y - 1.8, v.z))
+		if District.slice:
+			all = _slice_views(main)
 		for view: String in all:
 			if not only_views.is_empty() and view not in only_views:
 				continue
@@ -138,6 +140,22 @@ func _ready() -> void:
 	await _frames(2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	get_tree().quit()
+
+
+## The test map's views (`-- --slice`): each Hustler place seen from across its street, and the City from above.
+func _slice_views(main: Main) -> Dictionary:
+	var views := {}
+	var p := main.places
+	for id: String in ["garage", "fence", "fixer", "shark", "chop", "dealer", "front"]:
+		var at: Vector3 = p.get(id)
+		var back := SliceMap._away_from_street(at)
+		views["slice_" + id] = [at - back * 16.0 + Vector3(0, 1.5, 0), at + Vector3(0, 2.0, 0)]
+	views.slice_varga = [p.fronts.varga - SliceMap._away_from_street(p.fronts.varga) * 16.0 + Vector3(0, 1.5, 0), p.fronts.varga + Vector3(0, 2, 0)]
+	var middle := SliceMap.rect().get_center()
+	var ground := District.layout().height_at(middle)
+	views.slice_air = [Vector3(middle.x - 300, ground + 220, middle.y + 420), Vector3(middle.x, ground, middle.y - 50)]
+	views.slice_street = [p.garage + SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 1.0, 0), p.garage - SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 2.0, 0)]
+	return views
 
 
 func _frames(n: int) -> void:

@@ -2703,7 +2703,7 @@ func _export(heights: Dictionary, groups: Dictionary) -> void:
 			var m := g * K
 			if rect.has_point(m):
 				spots.get_or_add(kind, []).append(Vector3(m.x, _height_at(heights, m), m.y))
-	var data := {version = 1, rect = rect, elevation = heights.h, cols = heights.n, step = GRID / S * K, roads = roads, kit = kit,
+	var data := {version = 1, rect = rect, elevation = heights.h, land = heights.land, cols = heights.n, step = GRID / S * K, roads = roads, kit = kit,
 		spots = spots, zone_cell = cell, zone_cols = cols, zone_names = names, zones = zones}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SLICE_FILE.get_base_dir()))
 	var f := FileAccess.open(SLICE_FILE, FileAccess.WRITE)

@@ -224,6 +224,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--save="):
 			save_path = arg.trim_prefix("--save=")
+		# `-- --slice`: the test map, the v5 island's City (SliceMap), in place of the district grid.
+		elif arg == "--slice":
+			District.slice = true
 	BodyMesh.use_people(PEOPLE)
 	CityCars.register_all()
 	CityWeapons.register_all()
@@ -258,6 +261,7 @@ func _ready() -> void:
 		var ambience := Ambience.new()
 		add_child(ambience)
 		ambience.setup(day_cycle.clock, weather, ground)
+	if ground != null and not District.slice:
 		var island_sounds := IslandSounds.new()
 		add_child(island_sounds)
 		island_sounds.setup(self)
@@ -282,10 +286,11 @@ func _ready() -> void:
 		streamer = WorldStreamer.new()
 		add_child(streamer)
 		streamer.setup(District.layout(), city.get_node("Cells"), player)
-		IslandLook.add(city, District.layout(), streamer)
-		if not get_tree().node_added.is_connected(IslandLook.dress):
-			get_tree().node_added.connect(IslandLook.dress)
-		IslandLook.dress_tree(city)
+		if not District.slice:
+			IslandLook.add(city, District.layout(), streamer)
+			if not get_tree().node_added.is_connected(IslandLook.dress):
+				get_tree().node_added.connect(IslandLook.dress)
+			IslandLook.dress_tree(city)
 		_load_around(places.spawn)
 	camera.camera.make_current()
 	seat = CarSeat.new()
@@ -428,7 +433,8 @@ func _ready() -> void:
 			_fill_slot(slot)
 		if population != null:
 			_add_traffic(lanes)
-			_add_bus(lanes)
+			if not District.slice:
+				_add_bus(lanes)
 			van_job.spawn()
 		view = _sim_view()
 		_sync_sky()
@@ -1703,7 +1709,7 @@ func _add_traffic(lanes: LaneGraph) -> void:
 		_next_car += 1
 		var entry := {ev = "spawn", name = "Traffic%d" % _next_car, seed = _rng.randi() % 100000, slot = -1,
 			kind = Places.STREET_KINDS[_rng.rand_weighted(PackedFloat32Array(District.MAIN_MIX))],
-			xform = Transform3D(Basis(Vector3.UP, atan2(-info.dir.x, -info.dir.y)), Vector3(at.x, WorldBuilder.PARKED_DROP, at.y)),
+			xform = Transform3D(Basis(Vector3.UP, atan2(-info.dir.x, -info.dir.y)), Vector3(at.x, lanes.height_at(at) + WorldBuilder.PARKED_DROP, at.y)),
 			stolen = false, sim_id = -1, parts_off = 0, hacked = false, revinned = false, traffic = true, driven_by_town = true}
 		_spawn_car(entry)
 		var car: Car = cars.get_node(entry.name)
@@ -2163,8 +2169,10 @@ func _tick_shore(delta: float) -> void:
 	var layout := District.layout()
 	var xz := Vector2(at.x, at.z)
 	var level := layout.terrain.water_level_at(xz)
-	if is_nan(level) and (layout.terrain as IslandTerrain).coast_distance(xz) < 0.0:
+	if is_nan(level) and layout.terrain is IslandTerrain and (layout.terrain as IslandTerrain).coast_distance(xz) < 0.0:
 		level = WorldMap.SEA_LEVEL
+	elif is_nan(level) and District.slice and layout.height_at(xz) < -0.6:
+		level = -0.4
 	if is_nan(level) or at.y > level - DEEP_WATER:
 		if is_nan(level) and player.is_on_floor():
 			_last_dry = at

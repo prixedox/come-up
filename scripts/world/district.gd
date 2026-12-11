@@ -106,6 +106,8 @@ const EAST_YAW := PI / 2.0
 ## ExtraPlaces' pavement and kerb spots are this far apart (m) along a block's side.
 const EXTRA_STEP := 10.0
 
+## The test map (SliceMap) in place of this grid: set before anything asks for the layout or places.
+static var slice := false
 static var _layout: EstateLayout
 static var _places: Places
 static var _island_slots := false
@@ -114,6 +116,8 @@ static var _building := false
 
 ## The district as layout data, built once.
 static func layout() -> EstateLayout:
+	if slice:
+		return SliceMap.layout()
 	if _layout == null:
 		_building = true
 		_layout = _make_layout()
@@ -125,6 +129,8 @@ static func layout() -> EstateLayout:
 ## The suburbs' front doors, at the end of each garden path: burgled by night (not the island's
 ## farmhouses or the cape's villa). Places can't hold them: the layout is built from Places.
 static func house_doors() -> Array[Vector3]:
+	if slice:
+		return SliceMap.house_doors()
 	var doors: Array[Vector3] = []
 	for b: Dictionary in layout().buildings:
 		if b.kind in [&"house", &"semi_house"] and RECT.encloses(b.rect):
@@ -136,6 +142,8 @@ static func house_doors() -> Array[Vector3]:
 
 
 static func places() -> Places:
+	if slice:
+		return SliceMap.places()
 	if _places == null:
 		_places = _make_places()
 		if not _building:
@@ -157,6 +165,8 @@ static func _add_island_slots() -> void:
 ## layout does not validate. Buildings and props come and go by cell: a WorldStreamer fills its
 ## "Cells" around the player (Main).
 static func build() -> Node3D:
+	if slice:
+		return SliceMap.build()
 	var world := WorldBuilder.build_streamed(layout())
 	if world == null:
 		return null
@@ -258,6 +268,8 @@ static func _place_extras(p: Places) -> void:
 ## (or, where it has none, on a pavement), a kerb at a street's edge, a shopfront or a door on the pavement
 ## in front of a block's facade. Built from the street grid alone: the layout is made from Places.
 static func _extra_spots(kind: String, district: String) -> Array[Vector3]:
+	if slice:
+		return SliceMap.extra_spots(kind, district)
 	var spots: Array[Vector3] = []
 	if kind == "yard":
 		for at in _lots():
@@ -274,6 +286,8 @@ static func _extra_spots(kind: String, district: String) -> Array[Vector3]:
 ## Spots every EXTRA_STEP along each block's sides that face a street, clear of the crossings: on the
 ## pavement halfway between the facade and the road, or at the kerb (`kerb`). Parks have no facades.
 static func _pavement_spots(kerb: bool) -> Array[Vector3]:
+	if slice:
+		return SliceMap.pavement_spots(kerb)
 	var spots: Array[Vector3] = []
 	for c in COLUMNS.size():
 		for b in BANDS.size():
@@ -514,6 +528,8 @@ static func _square(l: EstateLayout, rng: RandomNumberGenerator) -> void:
 ## Which part of the city `at` is in, as a Districts.LIST id. Out in the county, the part of the city
 ## nearest: its prices, police and heat hold there until the county has rules of its own.
 static func district_at(at: Vector3) -> String:
+	if slice:
+		return SliceMap.district_at(at)
 	at = Vector3(clampf(at.x, RECT.position.x, RECT.end.x), at.y, clampf(at.z, RECT.position.y, RECT.end.y))
 	if at.z > SOUTH_Z:
 		return "suburbs"
@@ -525,6 +541,8 @@ static func district_at(at: Vector3) -> String:
 ## The indices of the lanes (LaneGraph.lanes) whose middle lies in the city or on its ring road: jobs that put
 ## a vehicle on a random lane keep to these, not to the island's country roads.
 static func city_lanes(lanes: Array) -> Array[int]:
+	if slice:
+		return SliceMap.city_lanes(lanes)
 	var out: Array[int] = []
 	var city := RECT.grow(CITY_FRINGE)
 	for i in lanes.size():
@@ -536,6 +554,8 @@ static func city_lanes(lanes: Array) -> Array[int]:
 
 ## What the HUD calls the place `at` is in: the city's district, or the island's region out of town.
 static func place_name(at: Vector3) -> String:
+	if slice:
+		return SliceMap.place_name(at)
 	if RECT.grow(CITY_FRINGE).has_point(Vector2(at.x, at.z)):
 		return Districts.name_of(district_at(at))
 	return WorldMap.region_at(Vector2(at.x, at.z))
