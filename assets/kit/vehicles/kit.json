@@ -1,0 +1,112 @@
+[
+ {
+  "name": "sedan",
+  "file": "sedan.glb",
+  "kind": "car",
+  "size": [
+   1.9,
+   4.7
+  ],
+  "height": 1.5,
+  "tris": 364
+ },
+ {
+  "name": "hatchback",
+  "file": "hatchback.glb",
+  "kind": "car",
+  "size": [
+   1.8,
+   4.1
+  ],
+  "height": 1.5,
+  "tris": 364
+ },
+ {
+  "name": "suv",
+  "file": "suv.glb",
+  "kind": "car",
+  "size": [
+   2.0,
+   4.9
+  ],
+  "height": 1.9,
+  "tris": 364
+ },
+ {
+  "name": "sports",
+  "file": "sports.glb",
+  "kind": "car",
+  "size": [
+   2.0,
+   4.6
+  ],
+  "height": 1.2,
+  "tris": 364
+ },
+ {
+  "name": "pickup",
+  "file": "pickup.glb",
+  "kind": "car",
+  "size": [
+   2.0,
+   5.4
+  ],
+  "height": 1.8,
+  "tris": 400
+ },
+ {
+  "name": "van",
+  "file": "van.glb",
+  "kind": "van",
+  "size": [
+   2.0,
+   5.1
+  ],
+  "height": 2.2,
+  "tris": 364
+ },
+ {
+  "name": "taxi",
+  "file": "taxi.glb",
+  "kind": "service",
+  "size": [
+   1.9,
+   4.7
+  ],
+  "height": 1.7,
+  "tris": 376
+ },
+ {
+  "name": "police",
+  "file": "police.glb",
+  "kind": "service",
+  "size": [
+   1.9,
+   4.7
+  ],
+  "height": 1.6,
+  "tris": 400
+ },
+ {
+  "name": "bus",
+  "file": "bus.glb",
+  "kind": "heavy",
+  "size": [
+   2.5,
+   11.1
+  ],
+  "height": 3.1,
+  "tris": 352
+ },
+ {
+  "name": "truck",
+  "file": "truck.glb",
+  "kind": "heavy",
+  "size": [
+   2.4,
+   8.1
+  ],
+  "height": 3.6,
+  "tris": 492
+ }
+]

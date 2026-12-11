@@ -1,0 +1,134 @@
+[
+ {
+  "name": "street_lamp",
+  "file": "street_lamp.glb",
+  "kind": "street",
+  "size": [
+   0.4,
+   2.1
+  ],
+  "height": 7.1,
+  "tris": 84
+ },
+ {
+  "name": "traffic_light",
+  "file": "traffic_light.glb",
+  "kind": "street",
+  "size": [
+   0.4,
+   4.6
+  ],
+  "height": 6.0,
+  "tris": 128
+ },
+ {
+  "name": "power_pole",
+  "file": "power_pole.glb",
+  "kind": "road",
+  "size": [
+   2.4,
+   0.3
+  ],
+  "height": 9.5,
+  "tris": 80
+ },
+ {
+  "name": "bench",
+  "file": "bench.glb",
+  "kind": "street",
+  "size": [
+   1.8,
+   0.5
+  ],
+  "height": 0.9,
+  "tris": 72
+ },
+ {
+  "name": "bin",
+  "file": "bin.glb",
+  "kind": "street",
+  "size": [
+   0.6,
+   0.6
+  ],
+  "height": 1.0,
+  "tris": 56
+ },
+ {
+  "name": "hydrant",
+  "file": "hydrant.glb",
+  "kind": "street",
+  "size": [
+   0.3,
+   0.3
+  ],
+  "height": 0.7,
+  "tris": 76
+ },
+ {
+  "name": "bus_stop",
+  "file": "bus_stop.glb",
+  "kind": "road",
+  "size": [
+   3.9,
+   1.7
+  ],
+  "height": 3.0,
+  "tris": 120
+ },
+ {
+  "name": "fence",
+  "file": "fence.glb",
+  "kind": "rural",
+  "size": [
+   4.1,
+   0.1
+  ],
+  "height": 1.3,
+  "tris": 48
+ },
+ {
+  "name": "road_sign",
+  "file": "road_sign.glb",
+  "kind": "road",
+  "size": [
+   1.1,
+   0.2
+  ],
+  "height": 2.9,
+  "tris": 44
+ },
+ {
+  "name": "dumpster",
+  "file": "dumpster.glb",
+  "kind": "alley",
+  "size": [
+   2.0,
+   1.3
+  ],
+  "height": 1.4,
+  "tris": 104
+ },
+ {
+  "name": "guard_rail",
+  "file": "guard_rail.glb",
+  "kind": "road",
+  "size": [
+   4.0,
+   0.2
+  ],
+  "height": 0.8,
+  "tris": 36
+ },
+ {
+  "name": "barrel",
+  "file": "barrel.glb",
+  "kind": "alley",
+  "size": [
+   0.6,
+   0.6
+  ],
+  "height": 0.9,
+  "tris": 108
+ }
+]

@@ -1,0 +1,134 @@
+[
+ {
+  "name": "pine_a",
+  "file": "pine_a.glb",
+  "kind": "conifer",
+  "size": [
+   6.2,
+   5.7
+  ],
+  "height": 14.3,
+  "tris": 80
+ },
+ {
+  "name": "pine_b",
+  "file": "pine_b.glb",
+  "kind": "conifer",
+  "size": [
+   4.6,
+   4.3
+  ],
+  "height": 17.9,
+  "tris": 104
+ },
+ {
+  "name": "pine_c",
+  "file": "pine_c.glb",
+  "kind": "conifer",
+  "size": [
+   6.8,
+   7.1
+  ],
+  "height": 8.8,
+  "tris": 56
+ },
+ {
+  "name": "oak_a",
+  "file": "oak_a.glb",
+  "kind": "broadleaf",
+  "size": [
+   7.2,
+   7.9
+  ],
+  "height": 9.5,
+  "tris": 116
+ },
+ {
+  "name": "oak_b",
+  "file": "oak_b.glb",
+  "kind": "broadleaf",
+  "size": [
+   8.4,
+   9.3
+  ],
+  "height": 11.9,
+  "tris": 116
+ },
+ {
+  "name": "birch",
+  "file": "birch.glb",
+  "kind": "broadleaf",
+  "size": [
+   3.3,
+   3.7
+  ],
+  "height": 11.1,
+  "tris": 80
+ },
+ {
+  "name": "palm_a",
+  "file": "palm_a.glb",
+  "kind": "palm",
+  "size": [
+   8.5,
+   8.5
+  ],
+  "height": 11.2,
+  "tris": 232
+ },
+ {
+  "name": "palm_b",
+  "file": "palm_b.glb",
+  "kind": "palm",
+  "size": [
+   8.0,
+   8.4
+  ],
+  "height": 8.2,
+  "tris": 232
+ },
+ {
+  "name": "cactus",
+  "file": "cactus.glb",
+  "kind": "desert",
+  "size": [
+   3.1,
+   1.1
+  ],
+  "height": 6.5,
+  "tris": 188
+ },
+ {
+  "name": "bush_a",
+  "file": "bush_a.glb",
+  "kind": "bush",
+  "size": [
+   3.0,
+   2.9
+  ],
+  "height": 1.9,
+  "tris": 60
+ },
+ {
+  "name": "bush_b",
+  "file": "bush_b.glb",
+  "kind": "bush",
+  "size": [
+   4.5,
+   4.3
+  ],
+  "height": 2.5,
+  "tris": 60
+ },
+ {
+  "name": "dead_tree",
+  "file": "dead_tree.glb",
+  "kind": "desert",
+  "size": [
+   2.2,
+   2.4
+  ],
+  "height": 9.0,
+  "tris": 76
+ }
+]

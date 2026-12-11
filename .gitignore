@@ -9,3 +9,6 @@ Thumbs.db
 # Secrets
 steam_appid.txt
 *.env
+
+# Island v5 builder outputs
+tools/island5/out/

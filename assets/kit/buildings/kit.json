@@ -1,0 +1,379 @@
+[
+ {
+  "name": "cottage_a",
+  "file": "cottage_a.glb",
+  "kind": "home",
+  "style": "village",
+  "footprint": [
+   8,
+   9
+  ],
+  "height": 7.1,
+  "floors": 1,
+  "tris": 172
+ },
+ {
+  "name": "cottage_b",
+  "file": "cottage_b.glb",
+  "kind": "home",
+  "style": "village",
+  "footprint": [
+   9,
+   8
+  ],
+  "height": 10.5,
+  "floors": 2,
+  "tris": 224
+ },
+ {
+  "name": "farmhouse",
+  "file": "farmhouse.glb",
+  "kind": "home",
+  "style": "farm",
+  "footprint": [
+   12,
+   11
+  ],
+  "height": 10.9,
+  "floors": 2,
+  "tris": 328
+ },
+ {
+  "name": "barn",
+  "file": "barn.glb",
+  "kind": "farm",
+  "style": "farm",
+  "footprint": [
+   10,
+   16
+  ],
+  "height": 9.0,
+  "floors": 1,
+  "tris": 56
+ },
+ {
+  "name": "harbour_a",
+  "file": "harbour_a.glb",
+  "kind": "home",
+  "style": "harbour",
+  "footprint": [
+   6,
+   10
+  ],
+  "height": 14.5,
+  "floors": 3,
+  "tris": 296
+ },
+ {
+  "name": "harbour_b",
+  "file": "harbour_b.glb",
+  "kind": "home",
+  "style": "harbour",
+  "footprint": [
+   6,
+   10
+  ],
+  "height": 14.5,
+  "floors": 3,
+  "tris": 296
+ },
+ {
+  "name": "harbour_c",
+  "file": "harbour_c.glb",
+  "kind": "shop",
+  "style": "harbour",
+  "footprint": [
+   7,
+   10
+  ],
+  "height": 17.5,
+  "floors": 4,
+  "tris": 356
+ },
+ {
+  "name": "canal_a",
+  "file": "canal_a.glb",
+  "kind": "home",
+  "style": "delta",
+  "footprint": [
+   7,
+   11
+  ],
+  "height": 10.5,
+  "floors": 2,
+  "tris": 200
+ },
+ {
+  "name": "canal_b",
+  "file": "canal_b.glb",
+  "kind": "home",
+  "style": "delta",
+  "footprint": [
+   7,
+   11
+  ],
+  "height": 13.5,
+  "floors": 3,
+  "tris": 248
+ },
+ {
+  "name": "desert_a",
+  "file": "desert_a.glb",
+  "kind": "home",
+  "style": "desert",
+  "footprint": [
+   12,
+   11
+  ],
+  "height": 3.9,
+  "floors": 1,
+  "tris": 300
+ },
+ {
+  "name": "desert_b",
+  "file": "desert_b.glb",
+  "kind": "home",
+  "style": "desert",
+  "footprint": [
+   12,
+   12
+  ],
+  "height": 9.3,
+  "floors": 2,
+  "tris": 408
+ },
+ {
+  "name": "desert_c",
+  "file": "desert_c.glb",
+  "kind": "home",
+  "style": "desert",
+  "footprint": [
+   14,
+   12
+  ],
+  "height": 3.9,
+  "floors": 1,
+  "tris": 264
+ },
+ {
+  "name": "villa_a",
+  "file": "villa_a.glb",
+  "kind": "home",
+  "style": "villas",
+  "footprint": [
+   18,
+   14
+  ],
+  "height": 6.8,
+  "floors": 2,
+  "tris": 204
+ },
+ {
+  "name": "villa_b",
+  "file": "villa_b.glb",
+  "kind": "home",
+  "style": "villas",
+  "footprint": [
+   17,
+   14
+  ],
+  "height": 8.7,
+  "floors": 2,
+  "tris": 184
+ },
+ {
+  "name": "chapel",
+  "file": "chapel.glb",
+  "kind": "church",
+  "style": "village",
+  "footprint": [
+   7,
+   12
+  ],
+  "height": 12.8,
+  "floors": 1,
+  "tris": 132
+ },
+ {
+  "name": "church",
+  "file": "church.glb",
+  "kind": "church",
+  "style": "town",
+  "footprint": [
+   10,
+   20
+  ],
+  "height": 25.3,
+  "floors": 1,
+  "tris": 156
+ },
+ {
+  "name": "town_shop_a",
+  "file": "town_shop_a.glb",
+  "kind": "shop",
+  "style": "town",
+  "footprint": [
+   10,
+   10
+  ],
+  "height": 4.5,
+  "floors": 1,
+  "tris": 98
+ },
+ {
+  "name": "town_shop_b",
+  "file": "town_shop_b.glb",
+  "kind": "shop",
+  "style": "town",
+  "footprint": [
+   9,
+   10
+  ],
+  "height": 4.5,
+  "floors": 1,
+  "tris": 86
+ },
+ {
+  "name": "tower_a",
+  "file": "tower_a.glb",
+  "kind": "office",
+  "style": "downtown",
+  "footprint": [
+   20,
+   20
+  ],
+  "height": 59.2,
+  "floors": 16,
+  "tris": 852
+ },
+ {
+  "name": "tower_b",
+  "file": "tower_b.glb",
+  "kind": "office",
+  "style": "downtown",
+  "footprint": [
+   18,
+   18
+  ],
+  "height": 47.4,
+  "floors": 10,
+  "tris": 532
+ },
+ {
+  "name": "tower_c",
+  "file": "tower_c.glb",
+  "kind": "office",
+  "style": "downtown",
+  "footprint": [
+   22,
+   16
+  ],
+  "height": 76.2,
+  "floors": 20,
+  "tris": 1054
+ },
+ {
+  "name": "apartment_a",
+  "file": "apartment_a.glb",
+  "kind": "flats",
+  "style": "city",
+  "footprint": [
+   24,
+   14
+  ],
+  "height": 15.4,
+  "floors": 5,
+  "tris": 1524
+ },
+ {
+  "name": "apartment_b",
+  "file": "apartment_b.glb",
+  "kind": "flats",
+  "style": "city",
+  "footprint": [
+   20,
+   14
+  ],
+  "height": 18.4,
+  "floors": 6,
+  "tris": 1380
+ },
+ {
+  "name": "oldtown_a",
+  "file": "oldtown_a.glb",
+  "kind": "shop",
+  "style": "old_town",
+  "footprint": [
+   10,
+   12
+  ],
+  "height": 11.3,
+  "floors": 3,
+  "tris": 240
+ },
+ {
+  "name": "oldtown_b",
+  "file": "oldtown_b.glb",
+  "kind": "shop",
+  "style": "old_town",
+  "footprint": [
+   9,
+   12
+  ],
+  "height": 14.3,
+  "floors": 4,
+  "tris": 324
+ },
+ {
+  "name": "warehouse_a",
+  "file": "warehouse_a.glb",
+  "kind": "works",
+  "style": "docks",
+  "footprint": [
+   31,
+   22
+  ],
+  "height": 10.6,
+  "floors": 2,
+  "tris": 186
+ },
+ {
+  "name": "warehouse_b",
+  "file": "warehouse_b.glb",
+  "kind": "works",
+  "style": "docks",
+  "footprint": [
+   25,
+   18
+  ],
+  "height": 11.0,
+  "floors": 2,
+  "tris": 104
+ },
+ {
+  "name": "gas_station",
+  "file": "gas_station.glb",
+  "kind": "shop",
+  "style": "road",
+  "footprint": [
+   18,
+   14
+  ],
+  "height": 7.8,
+  "floors": 1,
+  "tris": 132
+ },
+ {
+  "name": "motel",
+  "file": "motel.glb",
+  "kind": "shop",
+  "style": "road",
+  "footprint": [
+   34,
+   12
+  ],
+  "height": 9.0,
+  "floors": 2,
+  "tris": 452
+ }
+]
