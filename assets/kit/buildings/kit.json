@@ -8,9 +8,9 @@
    8,
    9
   ],
-  "height": 7.1,
+  "height": 7.2,
   "floors": 1,
-  "tris": 172
+  "tris": 484
  },
  {
   "name": "cottage_b",
@@ -21,9 +21,9 @@
    9,
    8
   ],
-  "height": 10.5,
+  "height": 10.6,
   "floors": 2,
-  "tris": 224
+  "tris": 824
  },
  {
   "name": "farmhouse",
@@ -34,9 +34,9 @@
    12,
    11
   ],
-  "height": 10.9,
+  "height": 11.1,
   "floors": 2,
-  "tris": 328
+  "tris": 1108
  },
  {
   "name": "barn",
@@ -62,7 +62,7 @@
   ],
   "height": 14.5,
   "floors": 3,
-  "tris": 296
+  "tris": 464
  },
  {
   "name": "harbour_b",
@@ -75,7 +75,7 @@
   ],
   "height": 14.5,
   "floors": 3,
-  "tris": 296
+  "tris": 464
  },
  {
   "name": "harbour_c",
@@ -88,7 +88,7 @@
   ],
   "height": 17.5,
   "floors": 4,
-  "tris": 356
+  "tris": 644
  },
  {
   "name": "canal_a",
@@ -101,7 +101,7 @@
   ],
   "height": 10.5,
   "floors": 2,
-  "tris": 200
+  "tris": 548
  },
  {
   "name": "canal_b",
@@ -114,7 +114,7 @@
   ],
   "height": 13.5,
   "floors": 3,
-  "tris": 248
+  "tris": 740
  },
  {
   "name": "desert_a",
@@ -125,9 +125,9 @@
    12,
    11
   ],
-  "height": 3.9,
+  "height": 4.5,
   "floors": 1,
-  "tris": 300
+  "tris": 804
  },
  {
   "name": "desert_b",
@@ -140,7 +140,7 @@
   ],
   "height": 9.3,
   "floors": 2,
-  "tris": 408
+  "tris": 1416
  },
  {
   "name": "desert_c",
@@ -151,9 +151,9 @@
    14,
    12
   ],
-  "height": 3.9,
+  "height": 4.5,
   "floors": 1,
-  "tris": 264
+  "tris": 840
  },
  {
   "name": "villa_a",
@@ -166,7 +166,7 @@
   ],
   "height": 6.8,
   "floors": 2,
-  "tris": 204
+  "tris": 492
  },
  {
   "name": "villa_b",
@@ -179,7 +179,7 @@
   ],
   "height": 8.7,
   "floors": 2,
-  "tris": 184
+  "tris": 472
  },
  {
   "name": "chapel",
@@ -192,7 +192,7 @@
   ],
   "height": 12.8,
   "floors": 1,
-  "tris": 132
+  "tris": 192
  },
  {
   "name": "church",
@@ -205,7 +205,7 @@
   ],
   "height": 25.3,
   "floors": 1,
-  "tris": 156
+  "tris": 216
  },
  {
   "name": "town_shop_a",
@@ -218,7 +218,7 @@
   ],
   "height": 4.5,
   "floors": 1,
-  "tris": 98
+  "tris": 266
  },
  {
   "name": "town_shop_b",
@@ -231,7 +231,7 @@
   ],
   "height": 4.5,
   "floors": 1,
-  "tris": 86
+  "tris": 218
  },
  {
   "name": "tower_a",
@@ -242,9 +242,9 @@
    20,
    20
   ],
-  "height": 59.2,
+  "height": 64.2,
   "floors": 16,
-  "tris": 852
+  "tris": 1524
  },
  {
   "name": "tower_b",
@@ -257,7 +257,7 @@
   ],
   "height": 47.4,
   "floors": 10,
-  "tris": 532
+  "tris": 904
  },
  {
   "name": "tower_c",
@@ -270,7 +270,7 @@
   ],
   "height": 76.2,
   "floors": 20,
-  "tris": 1054
+  "tris": 1834
  },
  {
   "name": "apartment_a",
@@ -281,9 +281,9 @@
    24,
    14
   ],
-  "height": 15.4,
+  "height": 18.0,
   "floors": 5,
-  "tris": 1524
+  "tris": 6720
  },
  {
   "name": "apartment_b",
@@ -294,9 +294,9 @@
    20,
    14
   ],
-  "height": 18.4,
+  "height": 22.4,
   "floors": 6,
-  "tris": 1380
+  "tris": 6160
  },
  {
   "name": "oldtown_a",
@@ -307,9 +307,9 @@
    10,
    12
   ],
-  "height": 11.3,
+  "height": 12.6,
   "floors": 3,
-  "tris": 240
+  "tris": 866
  },
  {
   "name": "oldtown_b",
@@ -320,9 +320,9 @@
    9,
    12
   ],
-  "height": 14.3,
+  "height": 15.6,
   "floors": 4,
-  "tris": 324
+  "tris": 1166
  },
  {
   "name": "warehouse_a",
@@ -335,7 +335,7 @@
   ],
   "height": 10.6,
   "floors": 2,
-  "tris": 186
+  "tris": 426
  },
  {
   "name": "warehouse_b",
@@ -348,7 +348,7 @@
   ],
   "height": 11.0,
   "floors": 2,
-  "tris": 104
+  "tris": 344
  },
  {
   "name": "gas_station",

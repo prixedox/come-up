@@ -90,9 +90,28 @@ class Model:
 		p = [(cx - h, cy - h, z0), (cx + h, cy - h, z0), (cx + h, cy + h, z0), (cx - h, cy + h, z0), (cx, cy, z0 + rise)]
 		self.poly(p, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], role)
 
+	def side_box(self, side, sx, sy, cx, cy, along, out, z, w, d, h, role):
+		"""A box on wall `side` (f +Y, b -Y, l -X, r +X): `along` the wall from its middle, `out` from its face."""
+		if side == "f":
+			self.box(cx + along, cy + sy / 2 + out, z, w, d, h, role)
+		elif side == "b":
+			self.box(cx - along, cy - sy / 2 - out, z, w, d, h, role)
+		elif side == "l":
+			self.box(cx - sx / 2 - out, cy + along, z, d, w, h, role)
+		else:
+			self.box(cx + sx / 2 + out, cy - along, z, d, w, h, role)
+
+	def window(self, side, sx, sy, cx, cy, along, z, w, h, role="window", frame="trim"):
+		"""A pane on a frame plate a hand wider all round, a sill under it, a mullion down wide ones."""
+		self.side_box(side, sx, sy, cx, cy, along, 0.02, z - 0.08, w + 0.24, 0.04, h + 0.2, frame)
+		self.side_box(side, sx, sy, cx, cy, along, 0.05, z, w, 0.04, h, role)
+		self.side_box(side, sx, sy, cx, cy, along, 0.1, z - 0.16, w + 0.36, 0.2, 0.1, frame)
+		if w >= 0.9:
+			self.side_box(side, sx, sy, cx, cy, along, 0.08, z, 0.07, 0.04, h, frame)
+
 	def windows(self, sx, sy, z0, floors, role="window", gap=3.2, w=1.1, h=1.4, sides="fblr", skip_door=False,
 			cx=0.0, cy=0.0, floor_h=FLOOR, sill=0.9):
-		"""Window panes 6 cm proud of each wall named in `sides` (front +Y, back -Y, left -X, right +X)."""
+		"""Framed windows on each wall named in `sides` (front +Y, back -Y, left -X, right +X), every `gap`."""
 		for f in range(floors):
 			z = z0 + f * floor_h + sill
 			for side in sides:
@@ -101,19 +120,60 @@ class Model:
 				step = length / n
 				for i in range(n):
 					a = -length / 2 + step * (i + 0.5)
-					if skip_door and side == "f" and f == 0 and abs(a) < step * 0.6:
+					door_x = 0.0 if skip_door is True else skip_door
+					if skip_door is not False and side == "f" and f == 0 and abs(a - door_x) < max(step * 0.6, 1.4):
 						continue
-					if side == "f":
-						self.box(cx + a, cy + sy / 2 + 0.03, z, w, 0.08, h, role)
-					elif side == "b":
-						self.box(cx + a, cy - sy / 2 - 0.03, z, w, 0.08, h, role)
-					elif side == "l":
-						self.box(cx - sx / 2 - 0.03, cy + a, z, 0.08, w, h, role)
-					else:
-						self.box(cx + sx / 2 + 0.03, cy + a, z, 0.08, w, h, role)
+					self.window(side, sx, sy, cx, cy, a, z, w, h, role)
 
-	def door(self, x, sy, role="door", w=1.1, h=2.1, cy=0.0):
-		self.box(x, cy + sy / 2 + 0.04, 0.0, w, 0.1, h, role)
+	def drainpipes(self, sx, sy, h, cx=0.0, cy=0.0):
+		for x in (-1, 1):
+			for y in (-1, 1):
+				self.box(cx + x * (sx / 2 + 0.08), cy + y * (sy / 2 - 0.3), 0.0, 0.14, 0.14, h, "metal")
+
+	def roof_clutter(self, sx, sy, z, seed=0, hut=True, tank=False):
+		"""What stands on a flat roof: AC units, vent pipes, a stair hut, a water tank."""
+		r = (seed * 7919) % 97
+		for i in range(2 + r % 3):
+			x = (((r + i * 31) % 17) / 17.0 - 0.5) * (sx - 3.0)
+			y = (((r + i * 13) % 11) / 11.0 - 0.5) * (sy - 3.0)
+			self.box(x, y, z, 1.3, 0.9, 0.9, "metal")
+			self.box(x, y, z + 0.9, 0.7, 0.7, 0.1, "trim")
+		for i in range(2):
+			self.box(-sx / 2 + 1.2 + i * 0.8, sy / 2 - 1.4, z, 0.18, 0.18, 1.2, "metal")
+		if hut:
+			self.box(sx / 2 - 2.0, -sy / 2 + 1.8, z, 2.6, 2.4, 2.5, "wall2")
+			self.box(sx / 2 - 2.0, -sy / 2 + 1.8, z + 2.5, 2.9, 2.7, 0.15, "trim")
+			self.box(sx / 2 - 2.0, -sy / 2 + 3.02, z, 0.9, 0.06, 2.0, "door")
+		if tank:
+			for x in (-0.6, 0.6):
+				for y in (-0.6, 0.6):
+					self.box(-sx / 4 + x, sy / 4 + y, z, 0.15, 0.15, 1.6, "metal")
+			self.box(-sx / 4, sy / 4, z + 1.6, 1.8, 1.8, 1.8, "wood")
+			self.spire(-sx / 4, sy / 4, z + 3.4, 1.9, 0.6, "metal")
+
+	def parapet(self, sx, sy, z, hgt=0.9, t=0.3, role="trim", cx=0.0, cy=0.0):
+		for (x, y, w, d) in ((0, sy / 2 - t / 2, sx, t), (0, -sy / 2 + t / 2, sx, t), (sx / 2 - t / 2, 0, t, sy),
+				(-sx / 2 + t / 2, 0, t, sy)):
+			self.box(cx + x, cy + y, z, w, d, hgt, role)
+
+	def railing(self, x, y, z, length, along_x=True):
+		"""A balcony railing: a top rail on posts every 0.9 m."""
+		n = max(2, int(length / 1.5) + 1)
+		for i in range(n):
+			a = -length / 2 + length * i / (n - 1)
+			self.box(x + (a if along_x else 0), y + (0 if along_x else a), z, 0.06, 0.06, 1.0, "metal")
+		self.box(x, y, z + 1.0, length if along_x else 0.08, 0.08 if along_x else length, 0.08, "metal")
+
+	def door(self, x, sy, role="door", w=1.1, h=2.1, cy=0.0, canopy=True):
+		"""A door in a frame, a step before it and a small canopy over it."""
+		y = cy + sy / 2
+		self.box(x, y + 0.03, 0.0, w, 0.08, h, role)
+		self.box(x, y + 0.07, h, w + 0.4, 0.14, 0.18, "trim")
+		for e in (-1, 1):
+			self.box(x + e * (w / 2 + 0.08), y + 0.06, 0.0, 0.16, 0.12, h, "trim")
+		self.box(x, y + 0.3, 0.0, w + 0.8, 0.6, 0.16, "trim")
+		if canopy:
+			self.box(x, y + 0.5, h + 0.35, w + 1.0, 1.0, 0.1, "trim")
 
 	def build(self):
 		mesh = bpy.data.meshes.new(self.name)
@@ -159,6 +219,9 @@ def cottage(name, sx, sy, floors, wall, roof, porch=True, chimney=True):
 			m.box(x, sy / 2 + 1.8, 0.25, 0.18, 0.18, 2.25, "trim")
 	if chimney:
 		m.box(sx * 0.3, -sy * 0.15, h, 0.8, 0.8, sy * 0.45 + 0.9, "wall2")
+		m.box(sx * 0.3, -sy * 0.15, h + sy * 0.45 + 0.9, 1.0, 1.0, 0.15, "trim")
+	m.box(0, sy / 2 + 0.5, h - 0.1, sx + 0.8, 0.15, 0.15, "metal")
+	m.box(0, -sy / 2 - 0.5, h - 0.1, sx + 0.8, 0.15, 0.15, "metal")
 	return m, (sx, sy + (2 if porch else 0)), floors
 
 
@@ -179,6 +242,9 @@ def terrace(name, sx, sy, floors, wall, roof, shop=False, shutters="green"):
 	m.windows(sx, sy, first * FLOOR, floors - first, sides="b", gap=2.6)
 	if shop:
 		m.box(0, sy / 2 + 0.03, 0.3, sx - 1.2, 0.08, 2.4, "glass")
+		for i in range(int(sx // 1.6) + 1):
+			m.box(-sx / 2 + 0.6 + i * (sx - 1.2) / max(1, int(sx // 1.6)), sy / 2 + 0.07, 0.3, 0.08, 0.1, 2.4, "trim")
+		m.box(0, sy / 2 + 0.1, 0.0, sx - 1.0, 0.2, 0.3, "wall2")
 		m.box(0, sy / 2 + 0.6, 2.8, sx - 0.4, 1.2, 0.12, "sign")
 		m.box(0, sy / 2 + 0.08, 2.75, sx - 0.6, 0.1, 0.5, "sign")
 	else:
@@ -214,6 +280,7 @@ def desert(name, sx, sy, floors, wall, stair=True, tank=False, carport=False):
 			(-sx / 2 + 0.15, 0, 0.3, sy)):
 		m.box(x, y, h, w, d, 0.6, "wall")
 	m.box(0, 0, h - 0.05, sx - 0.6, sy - 0.6, 0.1, "trim")
+	m.roof_clutter(sx, sy, h, seed=len(name), hut=False)
 	m.windows(sx, sy, 0, floors, sides="fblr", skip_door=True, gap=3.0, w=0.9, h=1.1)
 	m.door(0, sy)
 	m.box(0, sy / 2 + 0.6, 2.4, 2.4, 1.2, 0.15, "wall2")
@@ -308,6 +375,12 @@ def tower(name, sx, sy, floors, wall, glass, crown="flat", steps=1):
 			m.box(0, -wd / 2 - 0.03, zz, ws - 1.2, 0.08, 2.0, "glass")
 			m.box(ws / 2 + 0.03, 0, zz, 0.08, wd - 1.2, 2.0, "glass")
 			m.box(-ws / 2 - 0.03, 0, zz, 0.08, wd - 1.2, 2.0, "glass")
+		# Vertical fins every 3 m on each face, the facade's rhythm.
+		for side in "fblr":
+			length = ws if side in "fb" else wd
+			nf = max(2, int(length // 3.0))
+			for i in range(nf + 1):
+				m.side_box(side, ws, wd, 0, 0, -length / 2 + length * i / nf, 0.12, z, 0.22, 0.25, h, "trim")
 		z += h
 		m.box(0, 0, z, ws + 0.4, wd + 0.4, 0.4, "trim")
 		z += 0.4
@@ -315,6 +388,8 @@ def tower(name, sx, sy, floors, wall, glass, crown="flat", steps=1):
 	if crown == "plant":
 		m.box(-ws * 0.2, 0, z, ws * 0.5, wd * 0.6, 2.4, "metal")
 		m.box(ws * 0.3, wd * 0.2, z, 1.2, 1.2, 4.0, "metal")
+		m.parapet(ws, wd, z, 1.0, 0.3, "trim")
+		m.box(ws * 0.25, -wd * 0.25, z, 0.2, 0.2, 9.0, "metal")
 	elif crown == "spire":
 		m.box(0, 0, z, ws * 0.6, wd * 0.6, 3.0, "wall2")
 		m.spire(0, 0, z + 3.0, ws * 0.6, 10.0, "metal")
@@ -323,6 +398,9 @@ def tower(name, sx, sy, floors, wall, glass, crown="flat", steps=1):
 			(-ws / 2, -wd / 2, z + 1), (ws / 2, -wd / 2, z + 1), (ws / 2, wd / 2, z + 7), (-ws / 2, wd / 2, z + 7)],
 			[(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "glass")
 	m.box(0, sy / 2 + 0.05, 0, 3.0, 0.1, 3.0, "door")
+	m.box(0, sy / 2 + 1.5, 3.4, 7.0, 3.0, 0.3, "trim")
+	for x in (-3.2, 3.2):
+		m.box(x, sy / 2 + 2.8, 0, 0.25, 0.25, 3.4, "metal")
 	return m, (sx, sy), floors
 
 
@@ -332,17 +410,26 @@ def apartment(name, sx, sy, floors, wall, shops=False):
 	h = floors * FLOOR
 	m.box(0, 0, 0, sx, sy, h, "wall")
 	m.box(0, 0, h, sx + 0.3, sy + 0.3, 0.4, "trim")
+	m.parapet(sx + 0.3, sy + 0.3, h + 0.4, 0.6, 0.25, "trim")
+	m.roof_clutter(sx, sy, h + 0.4, seed=len(name) + floors, tank=floors >= 6)
+	m.drainpipes(sx, sy, h)
+	m.box(0, 0, 0, sx + 0.2, sy + 0.2, 0.6, "wall2")
 	first = 1 if shops else 0
-	m.windows(sx, sy, first * FLOOR, floors - first, sides="fblr", gap=3.0)
+	m.windows(sx, sy, first * FLOOR, floors - first, sides="fblr", gap=3.0, skip_door=-sx / 2 + 2.0)
 	for f in range(max(first, 1), floors):
+		m.box(0, sy / 2 + 0.06, f * FLOOR - 0.1, sx, 0.12, 0.12, "trim")
 		for a in range(-int(sx // 8) + 1, int(sx // 8), 2):
 			x = a * 4.0
 			m.box(x, sy / 2 + 0.7, f * FLOOR, 3.0, 1.4, 0.15, "wall2")
-			m.box(x, sy / 2 + 1.35, f * FLOOR + 0.15, 3.0, 0.08, 1.0, "metal")
+			m.railing(x, sy / 2 + 1.36, f * FLOOR + 0.15, 3.0)
+			for e in (-1, 1):
+				m.railing(x + e * 1.47, sy / 2 + 0.7, f * FLOOR + 0.15, 1.3, along_x=False)
 	if shops:
 		m.box(0, sy / 2 + 0.03, 0.3, sx - 2.0, 0.08, 2.4, "glass")
+		for i in range(int(sx // 2.0)):
+			m.box(-sx / 2 + 1.0 + i * (sx - 2.0) / max(1, int(sx // 2.0) - 1), sy / 2 + 0.07, 0.3, 0.1, 0.1, 2.4, "trim")
 		m.box(0, sy / 2 + 0.6, 2.9, sx - 1.0, 1.2, 0.12, "sign")
-	m.door(-sx / 2 + 2.0, sy)
+	m.door(-sx / 2 + 2.0, sy, canopy=not shops)
 	return m, (sx, sy + 1.4), floors
 
 
@@ -352,14 +439,24 @@ def oldtown(name, sx, sy, floors, wall, shop=True):
 	h = floors * FLOOR + 0.6
 	m.box(0, 0, 0, sx, sy, h, "wall")
 	m.box(0, 0, h, sx + 0.6, sy + 0.6, 0.5, "trim")
+	m.box(0, 0, h - 0.4, sx + 0.3, sy + 0.3, 0.25, "trim")
 	m.box(0, 0, h + 0.5, sx - 0.4, sy - 0.4, 1.2, "roof")
+	m.box(sx * 0.3, -sy * 0.2, h + 0.5, 0.9, 0.9, 2.4, "wall2")
+	m.box(sx * 0.3, -sy * 0.2, h + 2.9, 1.1, 1.1, 0.15, "trim")
+	m.drainpipes(sx, sy, h)
+	m.box(0, 0, 0, sx + 0.2, sy + 0.2, 0.5, "wall2")
 	for f in range(1, floors):
 		m.box(0, sy / 2 + 0.1, f * FLOOR + 0.3, sx, 0.2, 0.2, "trim")
 	m.windows(sx, sy, FLOOR + 0.3, floors - 1, sides="fb", gap=2.4, w=1.0, h=1.7)
 	if shop:
 		m.box(0, sy / 2 + 0.03, 0.3, sx - 1.6, 0.08, 2.5, "glass")
+		for i in range(4):
+			m.box(-sx / 2 + 0.8 + i * (sx - 1.6) / 3, sy / 2 + 0.07, 0.3, 0.1, 0.1, 2.5, "trim")
 		m.box(0, sy / 2 + 0.1, 3.0, sx - 0.4, 0.15, 0.6, "sign")
-	m.door(sx / 2 - 1.0, sy)
+		# A striped awning over the shopfront.
+		m.poly([(-sx / 2 + 0.3, sy / 2 + 0.1, 2.95), (sx / 2 - 0.3, sy / 2 + 0.1, 2.95), (sx / 2 - 0.3, sy / 2 + 1.4, 2.4),
+			(-sx / 2 + 0.3, sy / 2 + 1.4, 2.4)], [(0, 1, 2, 3)], "sign")
+	m.door(sx / 2 - 1.0, sy, canopy=not shop)
 	return m, (sx, sy), floors
 
 
@@ -382,6 +479,12 @@ def warehouse(name, sx, sy, wall, sawtooth=True):
 		m.box(x, sy / 2 + 0.05, 0, 4.0, 0.1, 4.5, "door")
 		m.box(x, sy / 2 + 1.0, 4.7, 5.0, 2.0, 0.2, "metal")
 	m.box(0, 0, 0, sx + 1, sy + 1, 0.3, "trim")
+	m.drainpipes(sx, sy, h)
+	for i in range(int(sx // 8)):
+		x = -sx / 2 + 4 + i * 8
+		for k in range(5):
+			m.box(x, sy / 2 + 0.11, 0.6 + k * 0.85, 4.0, 0.04, 0.08, "trim")
+	m.box(0, sy / 2 + 0.05, h - 1.6, sx * 0.4, 0.12, 1.0, "sign")
 	return m, (sx + 1, sy + 2), 2
 
 
