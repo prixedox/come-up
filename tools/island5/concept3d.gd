@@ -116,6 +116,10 @@ func _initialize() -> void:
 	var play := "play" in OS.get_cmdline_user_args()
 	if "export" in OS.get_cmdline_user_args():
 		_boxes(heights).free()
+		var extras: Array = [_structures(heights), _landmarks(heights), _crime(heights)]
+		for e: Node3D in extras:
+			world.add_child(e)
+		_export_extras(extras)
 		_export(heights, {buildings = _buildings(), trees = _trees(heights, paint), props = _props(heights), cars = _cars(heights, true)})
 		quit()
 		return
@@ -1259,8 +1263,26 @@ func _landmarks(heights: Dictionary) -> Node3D:
 		_ball(U(Vector2(2860, 620) + off, 4.0), 14.0, white)
 	# Stadium in Southgate.
 	var sd := U(Vector2(2400, 2640))
-	_cyl(sd, 48.0, 56.0, 22.0, Color("d9d3c8"))
-	_cyl(sd + Vector3.UP * 0.5, 34.0, 34.0, 22.2, Color("5f8a4a"))
+	# The pitch, its lines, and round it a bowl of stands in bands, piers carrying a roof ring, four floodlights.
+	_cyl(sd, 34.0, 34.0, 0.6, Color("5f8a4a"))
+	for line: Array in [[Vector3(-20, 0, 0), Vector3(20, 0, 0)], [Vector3(-20, 0, -30), Vector3(20, 0, -30)], [Vector3(-20, 0, 30), Vector3(20, 0, 30)],
+			[Vector3(-20, 0, -30), Vector3(-20, 0, 30)], [Vector3(20, 0, -30), Vector3(20, 0, 30)]]:
+		_lm_parts.append(_beam(sd + line[0] + Vector3.UP * 0.65, sd + line[1] + Vector3.UP * 0.65, 0.5, 0.05, white))
+	var segs := 48
+	for i in segs:
+		var ang := i * TAU / segs
+		var dir := Vector3(cos(ang), 0, sin(ang))
+		var w := TAU * 50.0 / segs + 0.4
+		_lm_parts.append(_beam(sd + dir * 36.0 + Vector3.UP * 1.0, sd + dir * 52.0 + Vector3.UP * 17.0, w, 1.2, red if i % 6 < 3 else white))
+		_lm_parts.append(_beam(sd + dir * 54.0, sd + dir * 54.05 + Vector3.UP * 18.0, w, 3.0, concrete))
+		if i % 2 == 0:
+			_lm_parts.append(_beam(sd + dir * 55.8, sd + dir * 55.85 + Vector3.UP * 26.0, 1.4, 1.4, dark))
+		_lm_parts.append(_beam(sd + dir * 48.0 + Vector3.UP * 25.5, sd + dir * 58.0 + Vector3.UP * 26.5, w, 0.8, concrete))
+	for i in 4:
+		var ang := PI / 4.0 + i * TAU / 4.0
+		var foot := sd + Vector3(cos(ang), 0, sin(ang)) * 60.0
+		_lm_parts.append(_beam(foot, foot + Vector3(cos(ang), 0, sin(ang)) * 0.05 + Vector3.UP * 44.0, 1.6, 1.6, dark))
+		_lm_parts.append(_beam(foot + Vector3(0, 44, 0) - Vector3(-sin(ang), 0, cos(ang)) * 3.0, foot + Vector3(0, 44, 0) + Vector3(-sin(ang), 0, cos(ang)) * 3.0, 3.0, 2.2, white))
 	# Funland: a 60 m ferris wheel and a coaster loop in the abandoned park.
 	var fl := U(Vector2(2150, 2810))
 	_ring(fl + Vector3.UP * 34.0, 30.0, 1.6, Color("e04a8a"), Basis(Vector3.RIGHT, PI / 2.0))
@@ -2140,6 +2162,10 @@ func _pick(k: int, r: RandomNumberGenerator) -> String:
 
 ## The kit buildings, one MultiMesh per model: each fitted to its concept lot, its front to the nearest street,
 ## standing on the lot's highest corner with a stone plinth down to the lowest.
+## Landmarks' ground no house stands on: [centre in concept units, radius in metres].
+const KEEP_OUT := [[Vector2(2400, 2640), 66.0]]
+
+
 func _buildings() -> Node3D:
 	# Street points (metres) in 40 m cells, to turn fronts to the street.
 	var cells := {}
@@ -2157,6 +2183,9 @@ func _buildings() -> Node3D:
 	for k in houses.size():
 		var hs: Array = houses[k]
 		var at: Vector2 = hs[0]
+		# Not inside a landmark's ground (the stadium's bowl).
+		if KEEP_OUT.any(func(c: Array) -> bool: return at.distance_to(c[0] * K) < c[1]):
+			continue
 		var dir: Vector2 = hs[1]
 		var half: Vector2 = hs[2]
 		var lo: float = fits[k][0]
@@ -2713,3 +2742,55 @@ func _export(heights: Dictionary, groups: Dictionary) -> void:
 	for k: Dictionary in kit:
 		counts[k.group] = counts.get(k.group, 0) + (k.xf as Array).size()
 	print("slice: %s m, %d roads, kit %s, spots %s, zones %s" % [rect, roads.size(), counts, spots.keys(), names])
+
+
+const EXTRAS_FILE := "res://assets/maps/city_slice_extras.scn"
+
+
+## The cut's one-off meshes (bridges, landmarks, the fountain, the spots' buildings, turf flags) as one mesh in
+## world space, every triangle whose middle lies in SLICE; beacons and tags left out (the game marks its own).
+func _export_extras(roots: Array) -> void:
+	var rect := Rect2(SLICE.position * K, SLICE.size * K)
+	var mesh := ArrayMesh.new()
+	for root: Node in roots:
+		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if mi.is_in_group("beacons") or mi.mesh == null:
+				continue
+			var xf := mi.global_transform
+			for si in mi.mesh.get_surface_count():
+				var arrays := mi.mesh.surface_get_arrays(si)
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+				var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+				var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				if index.is_empty():
+					index = PackedInt32Array(range(verts.size()))
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				var kept := 0
+				for t in range(0, index.size() - 2, 3):
+					var a := xf * verts[index[t]]
+					var b := xf * verts[index[t + 1]]
+					var c := xf * verts[index[t + 2]]
+					var mid := (a + b + c) / 3.0
+					if not rect.has_point(Vector2(mid.x, mid.z)):
+						continue
+					kept += 1
+					for k in 3:
+						var v: int = index[t + k]
+						if not colours.is_empty():
+							st.set_color(colours[v])
+						if not normals.is_empty():
+							st.set_normal((xf.basis * normals[v]).normalized())
+						st.add_vertex([a, b, c][k])
+				if kept == 0:
+					continue
+				st.set_material(mi.get_active_material(si))
+				st.commit(mesh)
+	var mi := MeshInstance3D.new()
+	mi.name = "Extras"
+	mi.mesh = mesh
+	var scene := PackedScene.new()
+	scene.pack(mi)
+	ResourceSaver.save(scene, EXTRAS_FILE)
+	print("extras: %d surfaces" % mesh.get_surface_count())
