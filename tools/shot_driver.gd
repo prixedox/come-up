@@ -166,6 +166,13 @@ func _slice_views(main: Main) -> Dictionary:
 	var stadium := Vector2(2400, 2640) * (5120.0 / 3072.0)
 	var sg := District.layout().height_at(stadium)
 	views.slice_stadium = [Vector3(stadium.x + 90, sg + 70, stadium.y + 110), Vector3(stadium.x, sg, stadium.y)]
+	# The plain block (a building no kit model fits) nearest the fixer, from up the street.
+	for g: Dictionary in SliceMap.data().kit:
+		if g.group == "buildings" and g.file == "box":
+			var near: Array = g.xf.duplicate()
+			near.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return a.origin.distance_to(p.fixer) < b.origin.distance_to(p.fixer))
+			var o: Vector3 = (near[0] as Transform3D).origin
+			views.slice_block = [o + Vector3(18, 6, 18), o]
 	views.slice_street = [p.garage + SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 1.0, 0), p.garage - SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 2.0, 0)]
 	return views
 

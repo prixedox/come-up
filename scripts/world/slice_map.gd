@@ -312,7 +312,9 @@ static func places() -> Places:
 	p.motel = at.call("safe")
 	p.front = at.call("front")
 	p.chop = at.call("chop")
-	p.dealer = at.call("respray")
+	# The island's respray shop is the mod shop (PINNED); the car dealer takes a lot in the suburbs.
+	p.dealer = _free_in("suburbs", taken, 5)
+	taken.append(p.dealer)
 	p.city_hall = at.call("hall")
 	# Downtown's far side from the garage: the bank's heist is a drive across town.
 	var downtown := _pavement.filter(func(q: Vector3) -> bool: return district_at(q) == "downtown")
@@ -353,7 +355,12 @@ static func places() -> Places:
 		p.stolen_parking.append(Transform3D(Basis.IDENTITY, Vector3(q.x, layout().height_at(Vector2(q.x, q.z)) + 0.6, q.z)))
 	p.printer = Transform3D(Basis(Vector3.UP, PI), Vector3(floor_at.x, p.garage.y, floor_at.y) + back * 4.0)
 	p.unmarked = Transform3D(Basis.IDENTITY, _nearest_kerb(p.fixer) + Vector3(0, 0.6, 0))
+	for id: String in PINNED:
+		var where: String = PINNED[id]
+		p.extra[id] = _nearest(s[where][0] if s.has(where) else p.get(where), p.points())
 	for id in ExtraPlaces.ids():
+		if p.extra.has(id):
+			continue
 		var entry: Dictionary = ExtraPlaces.LIST[id]
 		ExtraPlaces.put(p, id, extra_spots(entry.kind, entry.district))
 	for district: String in Districts.LIST:
@@ -658,19 +665,22 @@ static func _kit() -> Node3D:
 		var mesh: Mesh = unit if file == "box" else _kit_mesh(file)
 		if mesh == null:
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = mesh
-		mm.instance_count = xf.size()
-		for i in xf.size():
-			mm.set_instance_transform(i, xf[i])
-			mm.set_instance_color(i, colours[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = file.get_file().get_basename() if file != "box" else "box_%s" % g.group
-		mmi.multimesh = mm
-		mmi.visibility_range_end = 900.0 if g.group == "buildings" else 260.0
-		holder.add_child(mmi)
+		if file == "box" and g.group == "buildings":
+			holder.add_child(_blocks(xf, colours, box_mat))
+		else:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = mesh
+			mm.instance_count = xf.size()
+			for i in xf.size():
+				mm.set_instance_transform(i, xf[i])
+				mm.set_instance_color(i, colours[i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = file.get_file().get_basename() if file != "box" else "box_%s" % g.group
+			mmi.multimesh = mm
+			mmi.visibility_range_end = 900.0 if g.group == "buildings" else 260.0
+			holder.add_child(mmi)
 		# Only the buildings are solid: lamps, benches and bins stand on the pavements people walk.
 		if g.group != "buildings":
 			continue
@@ -747,6 +757,64 @@ static func _off_road(t: Transform3D, box: AABB) -> Vector2:
 			if push.length() > worst.length():
 				worst = push
 	return worst
+
+
+## The buildings no kit model fits (the island's plain boxes: unit cubes scaled to size), made in one mesh as
+## blocks of their own: walls in their colour, framed windows every BLOCK_BAY a floor, a cap on the roof.
+static func _blocks(xf: Array, colours: PackedColorArray, material: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ink := Color("1b2630")
+	for i in xf.size():
+		var t: Transform3D = xf[i]
+		var size := t.basis.get_scale()
+		var place := Transform3D(t.basis.orthonormalized(), t.origin)
+		var wall: Color = colours[i]
+		var trim := wall.lightened(0.35)
+		_cube(st, place, Vector3.ZERO, size, wall)
+		_cube(st, place, Vector3(0, size.y / 2.0 + 0.12, 0), Vector3(size.x + 0.3, 0.24, size.z + 0.3), trim)
+		var floors := int(size.y / BLOCK_FLOOR)
+		for f in floors:
+			var y := -size.y / 2.0 + f * BLOCK_FLOOR + 1.6
+			for side in 4:
+				var along := size.x if side < 2 else size.z
+				var normal := [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT][side] as Vector3
+				var across := Vector3.RIGHT if side < 2 else Vector3.BACK
+				var depth := size.z if side < 2 else size.x
+				var n := int((along - 1.0) / BLOCK_BAY)
+				for k in n:
+					var a := -along / 2.0 + along * (k + 0.5) / n
+					var at := across * a + normal * (depth / 2.0)
+					var flat := (across * 1.1 + Vector3.UP * 1.3).abs() + normal.abs() * 0.08
+					_cube(st, place, at + Vector3.UP * y, flat, ink)
+					_cube(st, place, at + Vector3.UP * (y - 0.72) + normal * 0.06, (across * 1.4 + Vector3.UP * 0.12).abs() + normal.abs() * 0.2, trim)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "blocks"
+	mi.mesh = st.commit()
+	mi.material_override = material
+	mi.visibility_range_end = 900.0
+	return mi
+
+
+## An axis-aligned box of `size` round `centre`, in the frame `place`, coloured `colour`, into `st`.
+static func _cube(st: SurfaceTool, place: Transform3D, centre: Vector3, size: Vector3, colour: Color) -> void:
+	var h := size / 2.0
+	st.set_color(colour)
+	for face in 6:
+		var axis := face / 2
+		var sign := 1.0 if face % 2 == 0 else -1.0
+		var n := Vector3.ZERO
+		n[axis] = sign
+		var u := Vector3.ZERO
+		u[(axis + 1) % 3] = 1.0
+		var v := n.cross(u)
+		var c := centre + n * h[axis]
+		var corners: Array[Vector3] = []
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append(place * (c + u * q.x * h[(axis + 1) % 3] + v * q.y * h[(axis + 2) % 3]))
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			st.add_vertex(corners[k])
 
 
 ## A kit model's mesh, loaded from its glb at run time; "wall_", "leaf" and "body" materials take the
@@ -902,6 +970,15 @@ static func _nearest_kerb(to: Vector3) -> Vector3:
 
 ## A building's footprint stays this far past a road's lane centre (half a car and a margin).
 const LANE_CLEAR := 1.3
+
+## ExtraPlaces entries the island has a building for: id -> the island's spot kind, or a Places field to stand
+## on the nearest clear pavement beside.
+const PINNED := {mod_shop = "respray", precinct_back = "precinct"}
+
+
+## The plain blocks' storey height and window spacing (m).
+const BLOCK_FLOOR := 3.0
+const BLOCK_BAY := 3.2
 
 ## Cars park this far in from a street's edge (the middle of a car), on streets at least PARK_HALF wide each way.
 const PARK_IN := 1.05
