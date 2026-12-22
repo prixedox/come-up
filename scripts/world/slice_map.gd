@@ -8,6 +8,8 @@ extends RefCounted
 
 const FILE := "res://assets/maps/city_slice.dat"
 const KIT := "res://assets/kit/"
+## Realistic textured models (asset-kit/real) that stand in for kit buildings of the same name and footprint.
+const REAL := "res://assets/real/"
 const EXTRAS_FILE := "res://assets/maps/city_slice_extras.scn"
 const MAP_SIZE := Vector2(5120, 5120)
 ## The cut's districts as the game's four (Districts.LIST).
@@ -16,6 +18,11 @@ const GAME_DISTRICT := {
 	"Northside": "old_town", "Riverbend": "old_town", "The Docks": "docks", "Canal Yards": "docks",
 	"MARSHPORT": "docks", "Eastside": "suburbs", "Southgate": "suburbs", "The Projects": "suburbs",
 }
+## How far paving reaches from a building, a street's edge and a place's mark (m), in the paved districts.
+const PAVED_ROUND_BUILDING := 14.0
+const PAVED_ROUND_STREET := 8.0
+const PAVED_ROUND_PLACE := 34.0
+static var _paving: Image
 ## Spots on the pavement this far apart along each street.
 const SPOT_STEP := 10.0
 ## Spots keep this far from another road's end or crossing.
@@ -286,6 +293,32 @@ static func _legs(points: PackedVector2Array) -> Array:
 	return out
 
 
+## Digs `plot` level with its mark `at`, easing back to the hillside over PLOT_BANK. The mark is only known once
+## the roads are graded, too late for a TerrainShape pad, so this patches the baked heights. Ground on the
+## street's side of the mark (`back` points away from it) keeps its height.
+const PLOT_BANK := 8.0
+static func _level_plot(plot: Rect2, at: Vector3, back: Vector2) -> void:
+	var t := layout().terrain
+	# Every height post of a grid square the plot touches.
+	var flat := plot.grow(TerrainShape.GRID)
+	var reach := flat.grow(PLOT_BANK)
+	var lo := WorldCells.cell_of(reach.position)
+	var hi := WorldCells.cell_of(reach.end)
+	var n := int(WorldCells.SIZE / TerrainShape.GRID)
+	for cy in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var cell := Vector2i(cx, cy)
+			var heights := t.tile(cell).duplicate()
+			for iz in n + 1:
+				for ix in n + 1:
+					var q := Vector2(cell) * WorldCells.SIZE + Vector2(ix, iz) * TerrainShape.GRID
+					var off := q.distance_to(q.clamp(flat.position, flat.end))
+					if off < PLOT_BANK and (q - Vector2(at.x, at.z)).dot(back) > 0.0:
+						var i := iz * (n + 1) + ix
+						heights[i] = lerpf(at.y, heights[i], smoothstep(0.0, PLOT_BANK, off))
+			t.restore_tiles({cell: heights})
+
+
 static func places() -> Places:
 	if _places != null:
 		return _places
@@ -306,6 +339,8 @@ static func places() -> Places:
 	var back := _away_from_street(p.garage)
 	var floor_at := Vector2(p.garage.x, p.garage.z) + Vector2(back.x, back.z) * 7.5
 	p.garage_floor = Rect2(floor_at - Vector2(5.5, 5.5), Vector2(11, 11))
+	_level_plot(p.garage_floor, p.garage, Vector2(back.x, back.z))
+	layout().areas.append({rect = p.garage_floor, surface = &"concrete"})
 	p.fence = at.call("fence")
 	p.fixer = at.call("fixer")
 	p.shark = at.call("rival")
@@ -385,6 +420,65 @@ static func zone_at(at: Vector3) -> String:
 	var i := clampi(int((at.x - r.position.x) / cell), 0, cols - 1)
 	var j := clampi(int((at.z - r.position.y) / cell), 0, rows - 1)
 	return d.zone_names[d.zones[j * cols + i]]
+
+
+## The paved districts as an image over the zone grid (RealGround's mask): R downtown, B docks, each only round its
+## buildings, streets and places: the empty ground between is left to grass, not paved to the horizon. The old
+## town (G) stays grass: its open ground is yards and slopes, and cobbles there read as mud.
+static func paving_image() -> Image:
+	if _paving != null:
+		return _paving
+	places()
+	var d := data()
+	var cols: int = d.zone_cols
+	var rows := (d.zones as PackedByteArray).size() / cols
+	var near := PackedByteArray()
+	near.resize(cols * rows)
+	var origin: Vector2 = d.rect.position
+	var cell: float = d.zone_cell
+	# A cell counts when its middle lies in `r`.
+	var fill := func(r: Rect2) -> void:
+		var lo := ((r.position - origin) / cell - Vector2(0.5, 0.5)).ceil()
+		var hi := ((r.end - origin) / cell - Vector2(0.5, 0.5)).floor()
+		for j in range(maxi(int(lo.y), 0), mini(int(hi.y), rows - 1) + 1):
+			for i in range(maxi(int(lo.x), 0), mini(int(hi.x), cols - 1) + 1):
+				near[j * cols + i] = 1
+	for feet: Array in _foot.values():
+		for r: Rect2 in feet:
+			fill.call(r.grow(PAVED_ROUND_BUILDING))
+	for r: Dictionary in layout().roads:
+		var steps := maxi(ceili(r.from.distance_to(r.to) / cell), 1)
+		for k in steps + 1:
+			fill.call(Rect2(r.from.lerp(r.to, float(k) / steps), Vector2.ZERO).grow(r.width / 2.0 + PAVED_ROUND_STREET))
+	var p := places()
+	for at: Vector3 in [p.bank, p.city_hall, p.warehouse, p.export, p.motel]:
+		fill.call(Rect2(at.x, at.z, 0, 0).grow(PAVED_ROUND_PLACE))
+	_paving = Image.create(cols, rows, false, Image.FORMAT_RGB8)
+	for j in rows:
+		for i in cols:
+			var id: String = GAME_DISTRICT.get(d.zone_names[d.zones[j * cols + i]], "") if near[j * cols + i] else ""
+			_paving.set_pixel(i, j, Color(1.0 if id == "downtown" else 0.0, 0.0, 1.0 if id == "docks" else 0.0))
+	return _paving
+
+
+## Whether the ground at `p` is paved downtown or in the docks (paving_image): no grass grows there.
+static func paved_at(p: Vector2) -> bool:
+	var img := paving_image()
+	var d := data()
+	var q := Vector2i(((p - (d.rect as Rect2).position) / float(d.zone_cell)).floor())
+	if not Rect2i(Vector2i.ZERO, img.get_size()).has_point(q):
+		return false
+	var c := img.get_pixelv(q)
+	return c.r > 0.5 or c.b > 0.5
+
+
+## The world rect the zone grid covers.
+static func zone_world_rect() -> Rect2:
+	var d := data()
+	var cols: int = d.zone_cols
+	var rows := (d.zones as PackedByteArray).size() / cols
+	var r: Rect2 = d.rect
+	return Rect2(r.position, Vector2(cols, rows) * float(d.zone_cell))
 
 
 ## The game's districts as rects for the maps' territory shading: each row of the zone grid's cells cut
@@ -590,15 +684,244 @@ static func build() -> Node3D:
 	# The cut's one-off meshes from the builder: bridges, landmarks, the plaza's fountain, the spots' buildings.
 	if ResourceLoader.exists(EXTRAS_FILE):
 		var extras: MeshInstance3D = (load(EXTRAS_FILE) as PackedScene).instantiate()
+		# A hair under the game's own roads: the island's bridge decks lie on the same surface and fought it.
+		extras.position.y -= 0.06
 		world.add_child(extras)
+		# Its flat paint gets a weathered concrete grain, each surface keeping its colour.
+		var grey := RealGround._texture("res://assets/real/tex/Concrete047A_1K-JPG_Color.jpg").get_image()
+		grey.adjust_bcs(1.15, 0.0, 1.0)
+		grey.generate_mipmaps()
+		var grain := ImageTexture.create_from_image(grey)
+		for si in extras.mesh.get_surface_count():
+			var m := extras.mesh.surface_get_material(si) as StandardMaterial3D
+			if m == null or m.emission_enabled:
+				continue
+			m = m.duplicate()
+			var c := m.albedo_color
+			m.uv1_scale = Vector3.ONE * 0.25
+			if c.g > c.r * 1.2 and c.g > c.b * 1.2:
+				# Green paint (the pitch) is mown turf: bands a little lighter and darker, 5 m wide.
+				var bands := Image.create(2, 1, false, Image.FORMAT_RGB8)
+				bands.set_pixel(0, 0, Color(1.0, 1.0, 1.0))
+				bands.set_pixel(1, 0, Color(0.8, 0.86, 0.78))
+				m.albedo_texture = ImageTexture.create_from_image(bands)
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				m.albedo_color = c * 1.15
+				m.uv1_scale = Vector3.ONE * 0.1
+			else:
+				m.albedo_texture = grain
+				m.albedo_color = c * 1.4
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			extras.set_surface_override_material(si, m)
 	HustleDressing.add(world, places())
+	world.add_child(_spot_buildings())
 	# A plain workshop at the garage, at its ground's height.
 	var garage := Node3D.new()
 	garage.name = "Garage"
 	garage.position.y = places().garage.y
 	world.add_child(garage)
 	HustleDressing.garage_shell(garage, places())
+	# Its walls in brick rather than the greybox's flat paint.
+	var brick := _world_material("res://assets/real/ground/brick_color.jpg", "res://assets/real/ground/brick_normal.jpg", 0.45, Color("c9b8a6"))
+	var roof := StandardMaterial3D.new()
+	roof.albedo_color = Color("2e2f31")
+	roof.roughness = 0.95
+	for mi: MeshInstance3D in garage.find_children("*", "MeshInstance3D", true, false):
+		var size: Vector3 = (mi.mesh as BoxMesh).size if mi.mesh is BoxMesh else Vector3.ZERO
+		if size.y < 0.5:
+			mi.material_override = roof
+			continue
+		mi.material_override = brick
+		# A stone coping on the wall's top and a plinth course at its foot.
+		for band: Array in [[size.y / 2.0 - 0.15, 0.3, 0.12], [-size.y / 2.0 + 0.25, 0.5, 0.06]]:
+			var b := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(size.x + band[2] * 2.0, band[1], size.z + band[2] * 2.0)
+			b.mesh = bm
+			b.position = Vector3(0, band[0], 0)
+			b.material_override = _stone_material()
+			mi.add_child(b)
+	_fit_out_garage(garage, places())
 	return world
+
+
+## What makes the garage a workshop: a fascia over the door, strip lights, a workbench under a tool board, shelves
+## of boxes and stacks of tyres, all along the side walls so cars and the printer keep the floor. Looks only.
+static func _fit_out_garage(garage: Node3D, p: Places) -> void:
+	var middle := p.garage_floor.get_center()
+	var out := Vector2(p.garage.x, p.garage.z) - middle
+	# The walls lie along the axes: the door is on the side facing the mark, -Z of `root`.
+	out = Vector2(signf(out.x), 0) if absf(out.x) > absf(out.y) else Vector2(0, signf(out.y))
+	var root := Node3D.new()
+	root.name = "FitOut"
+	root.position = Vector3(middle.x, 0, middle.y)
+	root.rotation.y = atan2(-out.x, -out.y)
+	garage.add_child(root)
+	var half := p.garage_floor.size.x / 2.0
+	var mats := {}
+	var piece := func(at: Vector3, size: Vector3, colour: String, glow := 0.0) -> void:
+		if not mats.has(colour):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(colour)
+			m.roughness = 0.8
+			if glow > 0.0:
+				m.emission_enabled = true
+				m.emission = Color(colour)
+				m.emission_energy_multiplier = glow
+			mats[colour] = m
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = mats[colour]
+		mi.position = at
+		root.add_child(mi)
+	var top := HustleDressing.GARAGE_HEIGHT
+	# Fascia, its trim, and a rolled-up shutter behind it.
+	piece.call(Vector3(0, top - 0.35, -half - 0.05), Vector3(half * 2.0 + 0.5, 0.9, 0.14), "2f4a3c")
+	piece.call(Vector3(0, top - 0.82, -half - 0.05), Vector3(half * 2.0 + 0.5, 0.06, 0.2), "b9b4a6")
+	piece.call(Vector3(0, top - 0.55, -half + 0.3), Vector3(half * 2.0 - 0.5, 0.5, 0.45), "6d7174")
+	var sign := Label3D.new()
+	sign.text = "GARAGE  ·  REPAIRS"
+	sign.font_size = 96
+	sign.pixel_size = 0.006
+	sign.modulate = Color("e9e2cc")
+	sign.outline_size = 0
+	sign.shaded = true
+	sign.position = Vector3(0, top - 0.35, -half - 0.13)
+	sign.rotation.y = PI
+	root.add_child(sign)
+	for z: float in [-2.6, 1.6]:
+		piece.call(Vector3(0, top - 0.1, z), Vector3(3.2, 0.1, 0.4), "8d9092")
+		piece.call(Vector3(0, top - 0.17, z), Vector3(3.0, 0.05, 0.28), "fff2d6", 2.5)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, top - 0.7, 0)
+	lamp.light_color = Color("ffe9c4")
+	lamp.light_energy = 1.6
+	lamp.omni_range = 9.0
+	root.add_child(lamp)
+	# Workbench along one wall, its tool board above.
+	var x := half - 0.65
+	piece.call(Vector3(x, 0.92, 0.5), Vector3(0.8, 0.08, 4.4), "7a5a3a")
+	for z: float in [-1.6, 0.5, 2.6]:
+		piece.call(Vector3(x, 0.44, z), Vector3(0.7, 0.88, 0.1), "3f4346")
+	piece.call(Vector3(x - 0.05, 1.08, 1.5), Vector3(0.45, 0.24, 0.7), "a5281f")
+	piece.call(Vector3(x, 1.06, -0.9), Vector3(0.22, 0.2, 0.3), "2f5f8a")
+	piece.call(Vector3(half - 0.24, 1.95, 0.5), Vector3(0.05, 1.1, 3.8), "8b6b45")
+	for i in 9:
+		piece.call(Vector3(half - 0.29, 2.0 - 0.07 * (i % 3), -1.0 + i * 0.38), Vector3(0.04, 0.35 + 0.12 * (i % 3), 0.07), "2b2d2f")
+	# Shelves on the other wall.
+	x = -half + 0.5
+	for y: float in [0.35, 1.05, 1.75]:
+		piece.call(Vector3(x, y, 1.2), Vector3(0.55, 0.05, 3.2), "6d7174")
+		for i in 5:
+			if (i + int(y * 3.0)) % 4 != 0:
+				piece.call(Vector3(x, y + 0.2, -0.1 + i * 0.65), Vector3(0.4, 0.34, 0.46), ["9c7a4c", "2f5f8a", "a5281f"][(i + int(y * 5.0)) % 3])
+	for z: float in [-0.4, 2.8]:
+		piece.call(Vector3(x, 1.1, z), Vector3(0.55, 2.2, 0.05), "3f4346")
+	var tyre := TorusMesh.new()
+	tyre.inner_radius = 0.17
+	tyre.outer_radius = 0.33
+	tyre.rings = 20
+	tyre.ring_segments = 10
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color("1b1b1c")
+	rubber.roughness = 0.95
+	for stack: Array in [[-half + 0.65, -3.6, 4], [-half + 0.7, -2.6, 2], [half - 0.65, -3.7, 3]]:
+		for k: int in stack[2]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = tyre
+			mi.material_override = rubber
+			mi.position = Vector3(stack[0] + 0.03 * (k % 2), 0.09 + 0.17 * k, stack[1])
+			root.add_child(mi)
+
+
+## The real building behind each place's mark, where the ground behind it is free: place id and model.
+## Each place tries its models in order, biggest first, till one fits.
+const SPOT_MODELS := [["chop", ["warehouse_a", "warehouse_b", "town_shop_b"]], ["motel", ["motel", "apartment_a"]],
+	["dealer", ["sales_office"]], ["warehouse", ["warehouse_b", "warehouse_a"]],
+	["front", ["town_shop_b", "town_shop_a"]], ["export", ["warehouse_a", "warehouse_b"]], ["fence", ["town_shop_a", "cottage_a"]],
+	["shark", ["town_shop_a", "cottage_a"]], ["fixer", ["villa_b", "cottage_b"]], ["bank", ["bank"]], ["city_hall", ["city_hall"]],
+	["hospital", ["apartment_a"]]]
+
+
+static func _spot_buildings() -> Node3D:
+	var root := Node3D.new()
+	root.name = "SpotBuildings"
+	var p := places()
+	var l := layout()
+	for pair: Array in SPOT_MODELS:
+		var at: Vector3 = p.get(pair[0])
+		if at == Vector3.ZERO:
+			continue
+		var mesh: Mesh = null
+		var box: AABB
+		var xf: Transform3D
+		var back := _away_from_street(at)
+		var tries: Array = []
+		for model: String in pair[1]:
+			for shift: float in [0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0]:
+				tries.append([model, shift])
+		for t: Array in tries:
+			var model: String = t[0]
+			mesh = _kit_mesh(REAL + model + ".gltf")
+			if mesh == null:
+				continue
+			box = mesh.get_aabb()
+			# Front (-Z) to the street, the front wall 3 m behind the mark, slid along the street by the try's shift.
+			xf = Transform3D(Basis.looking_at(-back, Vector3.UP), at + back * (3.0 - box.position.z) + back.cross(Vector3.UP) * t[1])
+			# Free means no building or road on a 5 x 5 grid over the footprint and 1 m round it.
+			var free := true
+			var grown := box.grow(1.0)
+			for i in 25:
+				var c := Vector3(lerpf(grown.position.x, grown.end.x, (i % 5) / 4.0), 0, lerpf(grown.position.z, grown.end.z, (i / 5) / 4.0))
+				var q := xf * c
+				if _in_building(q) or _on_road(l, Vector2(q.x, q.z)):
+					free = false
+					break
+			if free:
+				break
+			mesh = null
+		if mesh == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = pair[0]
+		mi.mesh = mesh
+		mi.transform = xf
+		root.add_child(mi)
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = box.size
+		shape.position = box.get_center()
+		body.add_child(shape)
+		mi.add_child(body)
+	return root
+
+
+## Kit buildings as [inverse transform, local bounds] in 32 m cells: exact turned footprints for _in_building.
+static var _exact := {}
+
+
+## Whether `p` lies inside a kit building's own turned footprint (not its axis-aligned bounds, as _under_building).
+static func _in_building(p: Vector3) -> bool:
+	if _exact.is_empty():
+		for g: Dictionary in _groups():
+			if g.group != "buildings":
+				continue
+			var box := _aabb_of(g.file)
+			for xf: Transform3D in g.xf:
+				var w := xf * box
+				for cx in range(floori(w.position.x / 32.0), floori(w.end.x / 32.0) + 1):
+					for cz in range(floori(w.position.z / 32.0), floori(w.end.z / 32.0) + 1):
+						_exact.get_or_add(Vector2i(cx, cz), []).append([xf.affine_inverse(), box])
+	for e: Array in _exact.get(Vector2i(floori(p.x / 32.0), floori(p.z / 32.0)), []):
+		var local: Vector3 = e[0] * p
+		var box: AABB = e[1]
+		if local.x > box.position.x and local.x < box.end.x and local.z > box.position.z and local.z < box.end.z:
+			return true
+	return false
 
 
 static func _sea() -> MeshInstance3D:
@@ -649,7 +972,10 @@ static func _kit() -> Node3D:
 	unit.material = box_mat
 	_clear_roads()
 	var clear := places().garage_floor.grow(3.0)
-	for g: Dictionary in data().kit:
+	var plinths := SurfaceTool.new()
+	plinths.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var raised := false
+	for g: Dictionary in _groups():
 		if g.group == "cars":
 			continue
 		var file: String = g.file
@@ -662,11 +988,13 @@ static func _kit() -> Node3D:
 				return not clear.intersects(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)))
 			xf = keep.map(func(i: int) -> Transform3D: return xf[i])
 			colours = PackedColorArray(keep.map(func(i: int) -> Color: return colours[i]))
-		var mesh: Mesh = unit if file == "box" else _kit_mesh(file)
+		var mesh: Mesh = unit if file in ["box", "plinth"] else _kit_mesh(file)
 		if mesh == null:
 			continue
 		if file == "box" and g.group == "buildings":
 			holder.add_child(_blocks(xf, colours, box_mat))
+		elif file == "plinth":
+			holder.add_child(_stones(xf, colours, _stone_material()))
 		else:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -679,20 +1007,247 @@ static func _kit() -> Node3D:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = file.get_file().get_basename() if file != "box" else "box_%s" % g.group
 			mmi.multimesh = mm
-			mmi.visibility_range_end = 900.0 if g.group == "buildings" else 260.0
+			mmi.visibility_range_end = 900.0 if g.group == "buildings" else (600.0 if g.group == "trees" else 260.0)
 			holder.add_child(mmi)
+			if file.get_file().get_basename() == "street_lamp":
+				holder.add_child(_lamp_pools(xf))
+			elif file.get_file().begins_with("tower_"):
+				# The lit lobby spills onto the pavement: a pool 2 m out from each tower's door (its -Z face).
+				var door := Vector3(0, 0, mesh.get_aabb().position.z - 2.0)
+				holder.add_child(_lamp_pools(xf.map(func(t: Transform3D) -> Transform3D:
+					var at := t * door
+					at.y = layout().height_at(Vector2(at.x, at.z))
+					return Transform3D(Basis.IDENTITY, at + Vector3(0, 0, LAMP_REACH)))))
 		# Only the buildings are solid: lamps, benches and bins stand on the pavements people walk.
 		if g.group != "buildings":
 			continue
 		var aabb := mesh.get_aabb()
-		for t: Transform3D in xf:
+		for i in xf.size():
+			var t: Transform3D = xf[i]
 			var shape := CollisionShape3D.new()
 			var box := BoxShape3D.new()
 			box.size = aabb.size.max(Vector3.ONE * 0.2)
 			shape.shape = box
 			shape.transform = t * Transform3D(Basis.IDENTITY, aabb.get_center())
 			body.add_child(shape)
+			var stone := FileAccess.file_exists(REAL + file.get_file().get_basename() + ".gltf")
+			raised = _plinth(plinths, body, t, aabb, Color("a29e94") if stone else colours[i]) or raised
+	if not raised:
+		return holder
+	plinths.generate_normals()
+	var under := MeshInstance3D.new()
+	under.name = "plinths"
+	under.mesh = plinths.commit()
+	under.material_override = _stone_material()
+	under.visibility_range_end = 900.0
+	holder.add_child(under)
 	return holder
+
+
+## Real buildings that may stand in for the cut's plain blocks, by best fit to each block's footprint.
+const BOX_STANDINS := ["oldtown_a", "oldtown_b", "town_shop_a", "town_shop_b", "apartment_a", "apartment_b", "cottage_b"]
+
+
+## The cut's kit groups, with every plain block 4 m or taller swapped for the real building that fits it best
+## (turned a quarter if that fits better, then scaled to the block). Lower blocks (plinths) stay boxes.
+static func _groups() -> Array:
+	if not FileAccess.file_exists(REAL + "oldtown_a.gltf"):
+		return data().kit
+	if OS.has_environment("NO_STANDINS"):
+		return _split_variants(data().kit)
+	var out := []
+	var extra := {}
+	for g: Dictionary in data().kit:
+		if g.file != "box" or g.group != "buildings":
+			out.append(g)
+			continue
+		var low := {group = g.group, file = "plinth", xf = [], colours = PackedColorArray()}
+		for i in g.xf.size():
+			var t: Transform3D = g.xf[i]
+			var size := t.basis.get_scale()
+			if size.y < 4.0:
+				low.xf.append(t)
+				low.colours.append(Color("a29e94"))
+				continue
+			var best := ""
+			var turn := false
+			var miss := INF
+			for name: String in BOX_STANDINS:
+				var a := _aabb_of("buildings/%s.glb" % name)
+				for q in [false, true]:
+					var ax := a.size.z if q else a.size.x
+					var az := a.size.x if q else a.size.z
+					var m := absf(log(size.x / ax)) + absf(log(size.z / az)) + 0.5 * absf(log(size.y / a.size.y))
+					if m < miss:
+						miss = m
+						best = name
+						turn = q
+			var a := _aabb_of("buildings/%s.glb" % best)
+			var rot := t.basis.orthonormalized()
+			var base := t.origin - rot.y * size.y / 2.0
+			var fit := Basis(Vector3.UP, PI / 2.0) if turn else Basis.IDENTITY
+			var ax := a.size.z if turn else a.size.x
+			var az := a.size.x if turn else a.size.z
+			var b := rot * Basis.from_scale(Vector3(size.x / ax, clampf(size.y / a.size.y, 0.8, 1.25), size.z / az)) * fit
+			var origin := base - b * Vector3(a.get_center().x, a.position.y, a.get_center().z)
+			var key := "buildings/%s.glb" % best
+			if not extra.has(key):
+				extra[key] = {group = "buildings", file = key, xf = [], colours = PackedColorArray()}
+			extra[key].xf.append(Transform3D(b, origin))
+			extra[key].colours.append(Color.WHITE)
+		out.append(low)
+	out.append_array(extra.values())
+	out.append_array(_yard_trees())
+	return _split_variants(_sink(out))
+
+
+## A building on a slope stands on a plinth as tall as the drop under it; it is let down into the hill by up to
+## SINK of that drop, so the plinth is shorter and the uphill side sits in the ground as hillside houses do.
+const SINK := 0.5
+
+
+static func _sink(groups: Array) -> Array:
+	var l := layout()
+	for g: Dictionary in groups:
+		if g.group != "buildings":
+			continue
+		var box := _aabb_of(g.file)
+		for i in g.xf.size():
+			var t: Transform3D = g.xf[i]
+			var floor_y := (t * Vector3(box.get_center().x, box.position.y, box.get_center().z)).y
+			var lo := INF
+			var hi := -INF
+			for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var w := t * Vector3(lerpf(box.position.x, box.end.x, c.x), box.position.y, lerpf(box.position.z, box.end.z, c.y))
+				var h := l.height_at(Vector2(w.x, w.z))
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+			var drop := floor_y - lo
+			if drop < PLINTH_FROM:
+				continue
+			# Never below the uphill corner by more than a storey's sill.
+			var down := minf(drop * SINK, maxf(0.0, floor_y - hi + 1.2))
+			t.origin.y -= down
+			g.xf[i] = t
+	return groups
+
+
+## Trees per 64 m² cell of open ground by district: gardens in the suburbs, a few in the old town's yards.
+const TREE_DENSITY := {"suburbs": 0.2, "old_town": 0.07, "downtown": 0.04, "docks": 0.02, "": 0.12}
+const TREE_CELL := 8.0
+## The island's landmark grounds no tree grows in (concept3d.gd's KEEP_OUT, in its pixels, and metres).
+const TREE_KEEP_OUT := [[Vector2(2400, 2640), 70.0]]
+## Each district's trees and how often each is picked.
+const TREE_MIX := {"suburbs": ["oak_a", "oak_a", "oak_b", "birch", "bush_a", "bush_b", "bush_a"],
+	"old_town": ["oak_b", "birch", "bush_a", "bush_b"], "downtown": ["birch", "bush_b"], "docks": ["bush_a", "oak_b"],
+	"": ["oak_a", "oak_b", "birch", "birch", "bush_a"]}
+
+
+## The island leaves the City bare of trees (its woods are painted outside it): garden and yard trees over
+## the slice's open ground, 3.5 m clear of every street's edge and 2.5 m of every building.
+static func _yard_trees() -> Array:
+	places()
+	var l := layout()
+	var r := rect()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var per := {}
+	for iz in int(r.size.y / TREE_CELL):
+		for ix in int(r.size.x / TREE_CELL):
+			var roll := rng.randf()
+			var p := r.position + Vector2(ix + rng.randf(), iz + rng.randf()) * TREE_CELL
+			var pick := rng.randi()
+			var size := rng.randf_range(0.8, 1.25)
+			var yaw := rng.randf() * TAU
+			var tint := rng.randf()
+			var g := l.height_at(p)
+			var at := Vector3(p.x, g, p.y)
+			var zone := zone_at(at)
+			var district: String = district_at(at) if zone != "" else ""
+			# Unpaved ground in a paved district is open land: a park's trees, not a plaza's.
+			if district in ["downtown", "docks"] and not paved_at(p):
+				district = "suburbs"
+			if roll > TREE_DENSITY[district] or g < 0.5:
+				continue
+			if TREE_KEEP_OUT.any(func(c: Array) -> bool: return p.distance_to(c[0] * (5120.0 / 3072.0)) < c[1]):
+				continue
+			var clear := true
+			for k in l.near(&"roads", p, 12.0):
+				var road: Dictionary = l.roads[k]
+				if Geometry2D.get_closest_point_to_segment(p, road.from, road.to).distance_to(p) < road.width / 2.0 + 3.5:
+					clear = false
+					break
+			for o: Vector2 in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
+				if not clear or _under_building(p + o):
+					clear = false
+					break
+			if not clear:
+				continue
+			var kinds: Array = TREE_MIX[district]
+			var file := "nature/%s.glb" % kinds[pick % kinds.size()]
+			if not per.has(file):
+				per[file] = {group = "trees", file = file, xf = [], colours = PackedColorArray()}
+			per[file].xf.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at - Vector3.UP * 0.1))
+			per[file].colours.append(Color(0.82, 0.85, 0.7).lerp(Color(1.05, 1.0, 0.92), tint))
+	return per.values()
+
+
+## Groups whose real model has variants (<name>_v2.gltf, _v3, ...) split across them by each instance's position,
+## so a street of the same building is not one model repeated.
+static func _split_variants(groups: Array) -> Array:
+	var out := []
+	for g: Dictionary in groups:
+		var file: String = g.file
+		var name := file.get_file().get_basename()
+		var names := [name]
+		var k := 2
+		while FileAccess.file_exists(REAL + "%s_v%d.gltf" % [name, k]):
+			names.append("%s_v%d" % [name, k])
+			k += 1
+		if names.size() == 1:
+			out.append(g)
+			continue
+		var parts := []
+		for n: String in names:
+			parts.append({group = g.group, file = file.get_base_dir().path_join(n + ".glb"), xf = [], colours = PackedColorArray()})
+		for i in g.xf.size():
+			var t: Transform3D = g.xf[i]
+			var h := absi(hash(Vector2i(roundi(t.origin.x), roundi(t.origin.z)))) % names.size()
+			parts[h].xf.append(t)
+			parts[h].colours.append(g.colours[i])
+		out.append_array(parts.filter(func(p: Dictionary) -> bool: return not p.xf.is_empty()))
+	return out
+
+
+## The island stands a building on a slope at its uphill corner: a plinth from the ground's lowest point under
+## it up to its floor, so its downhill side does not hang in the air (solid too).
+static func _plinth(st: SurfaceTool, body: StaticBody3D, t: Transform3D, box: AABB, colour: Color) -> bool:
+	var scale := t.basis.get_scale()
+	var place := Transform3D(t.basis.orthonormalized(), t.origin)
+	var l := layout()
+	# The footprint shrunk as _off_road shrinks it (eaves, porches, awnings): the ground cleared of roads.
+	var foot := Vector3(box.size.x * scale.x - 2.0 * minf(1.0, box.size.x * scale.x * 0.25), 0.0,
+		box.size.z * scale.z - 2.0 * minf(1.0, box.size.z * scale.z * 0.25))
+	var centre := Vector3(box.get_center().x * scale.x, 0.0, box.get_center().z * scale.z)
+	var floor_y := (t * Vector3(box.get_center().x, box.position.y, box.get_center().z)).y
+	var lo := INF
+	for c: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5), Vector2.ZERO]:
+		var w := place * (centre + Vector3(foot.x * c.x, 0.0, foot.z * c.y))
+		lo = minf(lo, l.height_at(Vector2(w.x, w.z)))
+	if floor_y - lo < PLINTH_FROM:
+		return false
+	var bottom := lo - 0.4 - t.origin.y
+	var top := floor_y + 0.02 - t.origin.y
+	var size := Vector3(foot.x, top - bottom, foot.z)
+	var mid := centre + Vector3(0.0, (top + bottom) / 2.0, 0.0)
+	_cube(st, place, mid, size, colour.darkened(0.3))
+	var shape := CollisionShape3D.new()
+	var solid := BoxShape3D.new()
+	solid.size = size
+	shape.shape = solid
+	shape.transform = place * Transform3D(Basis.IDENTITY, mid)
+	body.add_child(shape)
+	return true
 
 
 ## Moves the buildings that stand over a road's lanes back off it, and drops those it cannot (some roads were
@@ -709,20 +1264,24 @@ static func _clear_roads() -> void:
 		var xf: Array = []
 		var colours := PackedColorArray()
 		for i in g.xf.size():
-			var t: Transform3D = g.xf[i]
-			for _try in 3:
-				var push := _off_road(t, box)
-				if push == Vector2.ZERO:
+			# Squeezed between streets, it is tried smaller (its footprint, not its height).
+			for size: float in [1.0, 0.8, 0.65]:
+				var t: Transform3D = g.xf[i]
+				t.basis = t.basis * Basis.from_scale(Vector3(size, 1.0, size))
+				for _try in 8:
+					var push := _off_road(t, box)
+					if push == Vector2.ZERO:
+						break
+					t.origin += Vector3(push.x, 0.0, push.y)
+				if _off_road(t, box) == Vector2.ZERO:
+					xf.append(t)
+					colours.append(g.colours[i])
 					break
-				t.origin += Vector3(push.x, 0.0, push.y)
-			if _off_road(t, box) == Vector2.ZERO:
-				xf.append(t)
-				colours.append(g.colours[i])
 		g.xf = xf
 		g.colours = colours
 
 
-## How far to move a building at `t` (model box `box`) to clear the lanes of the road it stands over most, or
+## How far to move a building at `t` (model box `box`) to clear the road and pavement it stands over most, or
 ## ZERO when it stands over none.
 static func _off_road(t: Transform3D, box: AABB) -> Vector2:
 	var l := layout()
@@ -736,7 +1295,7 @@ static func _off_road(t: Transform3D, box: AABB) -> Vector2:
 	var worst := Vector2.ZERO
 	for k in l.near(&"roads", Vector2(centre.x, centre.z), reach):
 		var r: Dictionary = l.roads[k]
-		var need := float(r.get("lane_offset", r.width / 4.0)) + LANE_CLEAR
+		var need := float(r.width) / 2.0 + GroundBuilder.verge_width(r) + LANE_CLEAR
 		var a: Vector2 = r.from
 		var b: Vector2 = r.to
 		var n := maxi(1, ceili(a.distance_to(b)))
@@ -797,6 +1356,100 @@ static func _blocks(xf: Array, colours: PackedColorArray, material: Material) ->
 	return mi
 
 
+## Where a street lamp's light falls: a warm glow on the ground under its head after dark, added over
+## whatever is there (a light per lamp would cost more than the Compatibility renderer allows).
+const POOL_RADIUS := 8.0
+## The head hangs this far out along the lamp's -Z.
+const LAMP_REACH := 1.65
+
+
+static func _lamp_pools(xf: Array) -> MultiMeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * POOL_RADIUS * 2.0
+	quad.orientation = PlaneMesh.FACE_Y
+	var glow := GradientTexture2D.new()
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1.0, 0.5)
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color.BLACK)
+	g.add_point(0.3, Color(0.5, 0.5, 0.5))
+	g.add_point(0.7, Color(0.12, 0.12, 0.12))
+	glow.gradient = g
+	# Black and matte, so only its glow adds: NightLights turns that up after dark.
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color.BLACK
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.emission = Color(1.0, 0.75, 0.45)
+	mat.emission_texture = glow
+	# Colour times gradient: the default adds the two, which tints the whole square.
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	# After the road paint, which is blended too and would otherwise cover the light.
+	mat.render_priority = 1
+	NightLights.register(mat, 1.0)
+	quad.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		var t: Transform3D = xf[i]
+		var head := t * Vector3(0, 0, -LAMP_REACH)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(head.x, t.origin.y + 0.3, head.z)))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "lamp_pools"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 260.0
+	return mmi
+
+
+static var _stone: StandardMaterial3D
+
+
+## Dressed stone blocks (CC0, ambientCG Bricks066) in world space for the plinths: they have no UVs of their own.
+static func _stone_material() -> StandardMaterial3D:
+	if _stone == null:
+		_stone = _world_material("res://assets/real/ground/stone_color.jpg", "res://assets/real/ground/stone_normal.jpg", 0.4, Color("d8cdb8"))
+	return _stone
+
+
+## A photographed surface laid in world space (triplanar, `per_metre` repeats a metre), for meshes without UVs.
+static func _world_material(colour: String, normal: String, per_metre: float, tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = RealGround._texture(colour)
+	m.normal_enabled = true
+	m.normal_texture = RealGround._texture(normal)
+	m.albedo_color = tint
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * per_metre
+	m.roughness = 0.9
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	Wetness.register(m)
+	return m
+
+
+## The island's slope plinths under the real kit: plain stone boxes, no windows.
+static func _stones(xf: Array, colours: PackedColorArray, material: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in xf.size():
+		var t: Transform3D = xf[i]
+		_cube(st, Transform3D(t.basis.orthonormalized(), t.origin), Vector3.ZERO, t.basis.get_scale(), colours[i])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "plinth_stones"
+	mi.mesh = st.commit()
+	mi.material_override = material
+	mi.visibility_range_end = 900.0
+	return mi
+
+
 ## An axis-aligned box of `size` round `centre`, in the frame `place`, coloured `colour`, into `st`.
 static func _cube(st: SurfaceTool, place: Transform3D, centre: Vector3, size: Vector3, colour: Color) -> void:
 	var h := size / 2.0
@@ -824,7 +1477,11 @@ static func _kit_mesh(file: String) -> Mesh:
 		return _meshes[file]
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	if doc.append_from_file(KIT + file, state) != OK:
+	var path := KIT + file
+	var real := REAL + file.get_file().get_basename() + ".gltf"
+	if FileAccess.file_exists(real):
+		path = real
+	if doc.append_from_file(path, state) != OK:
 		push_error("SliceMap: cannot load " + file)
 		return null
 	var scene := doc.generate_scene(state)
@@ -841,6 +1498,19 @@ static func _kit_mesh(file: String) -> Mesh:
 			if name.begins_with("wall_") or name.begins_with("leaf") or name.begins_with("body"):
 				m.albedo_color = Color.WHITE
 				m.vertex_color_use_as_albedo = true
+			# The real kit's lit rooms and lamp heads glow after dark only.
+			if m is StandardMaterial3D and (name.begins_with("window_lit") or name.begins_with("lamp")):
+				NightLights.register(m, 3.0 if name.begins_with("lamp") else 0.8)
+			elif m is StandardMaterial3D and not name.begins_with("glass") and not name.begins_with("leaf"):
+				# Walls, roofs and stone darken and gloss in the rain like the paving.
+				Wetness.register(m)
+			# glb textures loaded at run time come without mipmaps: they would shimmer at a distance
+			for slot in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NORMAL, BaseMaterial3D.TEXTURE_ROUGHNESS]:
+				var tex := m.get_texture(slot) as ImageTexture
+				if tex != null and not tex.get_image().has_mipmaps():
+					var img := tex.get_image()
+					img.generate_mipmaps()
+					tex.set_image(img)
 			mesh.surface_set_material(i, m)
 	_meshes[file] = mesh
 	return mesh
@@ -913,7 +1583,7 @@ static func _footprints() -> void:
 
 ## The local bounds of a kit model, from its mesh (a box is the unit cube).
 static func _aabb_of(file: String) -> AABB:
-	if file == "box":
+	if file == "box" or file == "plinth":
 		return AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
 	var mesh := _kit_mesh(file)
 	return mesh.get_aabb() if mesh != null else AABB(Vector3(-4, 0, -4), Vector3(8, 6, 8))
@@ -968,13 +1638,16 @@ static func _nearest_kerb(to: Vector3) -> Vector3:
 	return best
 
 
-## A building's footprint stays this far past a road's lane centre (half a car and a margin).
-const LANE_CLEAR := 1.3
+## A building's footprint stays this far past the back of a road's pavement (or its edge, with none).
+const LANE_CLEAR := 0.3
 
 ## ExtraPlaces entries the island has a building for: id -> the island's spot kind, or a Places field to stand
 ## on the nearest clear pavement beside.
 const PINNED := {mod_shop = "respray", precinct_back = "precinct"}
 
+
+## A building's floor this far (m) over the lowest ground under it stands on a plinth.
+const PLINTH_FROM := 0.1
 
 ## The plain blocks' storey height and window spacing (m).
 const BLOCK_FLOOR := 3.0

@@ -48,6 +48,9 @@ func test_the_print_follows_rank_and_flashes_on_cash_in() -> void:
 
 
 func test_creases_switch_the_normal_buffer_on_and_off() -> void:
+	if ArtStyle.REALISTIC:
+		pass_test("the print pass compiles no shader in the realistic look")
+		return
 	var p := ArtStyle.print_pass(Callable(), Callable(), Callable())
 	add_child_autofree(p)
 	var mat := (p.mesh as QuadMesh).material as ShaderMaterial
@@ -58,6 +61,9 @@ func test_creases_switch_the_normal_buffer_on_and_off() -> void:
 
 
 func test_glint_covers_every_mesh_of_a_car() -> void:
+	if ArtStyle.REALISTIC:
+		pass_test("no glint in the realistic look")
+		return
 	var car := Node3D.new()
 	var body := MeshInstance3D.new()
 	body.mesh = BoxMesh.new()

@@ -116,7 +116,8 @@ func _initialize() -> void:
 	var play := "play" in OS.get_cmdline_user_args()
 	if "export" in OS.get_cmdline_user_args():
 		_boxes(heights).free()
-		var extras: Array = [_structures(heights), _landmarks(heights), _crime(heights)]
+		# Not the crime layer: its spot blocks are the concept's markers; the game marks its own places.
+		var extras: Array = [_structures(heights), _landmarks(heights)]
 		for e: Node3D in extras:
 			world.add_child(e)
 		_export_extras(extras)

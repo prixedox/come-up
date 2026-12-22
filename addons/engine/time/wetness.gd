@@ -8,6 +8,8 @@ const WET_ROUGHNESS := 0.4
 const WET_DARKEN := 0.35
 
 static var _entries: Array[Dictionary] = []
+## Shader materials told how wet it is through their "wet" uniform (0..1).
+static var _shaders: Array[ShaderMaterial] = []
 static var _wet := 0.0
 
 
@@ -22,15 +24,25 @@ static func register(mat: StandardMaterial3D) -> void:
 	_wet_look(_entries[-1], _wet)
 
 
+## Registers a shader material whose "wet" uniform follows the rain. Registering twice is harmless.
+static func register_shader(mat: ShaderMaterial) -> void:
+	if not _shaders.has(mat):
+		_shaders.append(mat)
+	mat.set_shader_parameter(&"wet", _wet)
+
+
 ## `wet` is 0 for dry ground and 1 for soaked.
 static func apply(wet: float) -> void:
 	_wet = wet
 	for e in _entries:
 		_wet_look(e, wet)
+	for m in _shaders:
+		m.set_shader_parameter(&"wet", wet)
 
 
 static func clear() -> void:
 	_entries.clear()
+	_shaders.clear()
 	_wet = 0.0
 
 

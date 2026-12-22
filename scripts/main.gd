@@ -286,11 +286,21 @@ func _ready() -> void:
 		streamer = WorldStreamer.new()
 		add_child(streamer)
 		streamer.setup(District.layout(), city.get_node("Cells"), player)
+		GroundDetail.bare = SliceMap.paved_at if District.slice and ArtStyle.REALISTIC else Callable()
 		if not District.slice:
 			IslandLook.add(city, District.layout(), streamer)
 			if not get_tree().node_added.is_connected(IslandLook.dress):
 				get_tree().node_added.connect(IslandLook.dress)
 			IslandLook.dress_tree(city)
+		elif ArtStyle.REALISTIC:
+			if not get_tree().node_added.is_connected(RealGround.dress):
+				get_tree().node_added.connect(RealGround.dress)
+			RealGround.dress_tree(city)
+			RealGround.restyle_engine()
+			DayCycle.day_ambient = 1.7
+			DayCycle.night_ambient = 2.6
+			DayCycle.night_fill = Color("6c7890")
+			RealGround.set_zones(SliceMap.paving_image(), SliceMap.zone_world_rect())
 		_load_around(places.spawn)
 	camera.camera.make_current()
 	seat = CarSeat.new()

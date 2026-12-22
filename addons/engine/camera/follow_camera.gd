@@ -19,6 +19,8 @@ const FOLLOW_RATE := 12.0
 const SNAP_DISTANCE := 10.0
 const SNAP_JUMP := 5.0
 const FOV_DEG := 70.0
+## The camera's near plane (m): the arm keeps it at least this far from what it looks past.
+const NEAR := 0.2
 ## Auto-align: after this long without mouse input, ease back behind a moving target.
 const ALIGN_IDLE_S := 1.5
 const ALIGN_MIN_SPEED := 3.0
@@ -120,6 +122,9 @@ func _init() -> void:
 	camera = Camera3D.new()
 	camera.name = "Camera"
 	camera.fov = FOV_DEG
+	# Not the 5 cm default: the depth buffer's precision goes on the near metres, and the compatibility
+	# renderer's (not reversed) left distant road markings fighting the road under them.
+	camera.near = NEAR
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_arm.add_child(camera)
 	yaw = yaw

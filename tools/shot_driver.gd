@@ -64,13 +64,14 @@ const FAR_LAND_FRAMES := 480
 
 const DAY_MINUTE := 13 * 60
 const NIGHT_MINUTE := 23 * 60
+const DUSK_MINUTE := 19 * 60 + 30
 
 
 func _ready() -> void:
 	var quality := Settings.Quality.HIGH
 	var out := "user://shots"
 	var only_views: PackedStringArray = []
-	var times: PackedStringArray = ["day", "night", "rain"]
+	var times: PackedStringArray = ["day", "night", "rain", "dusk"]
 	# The print pass keeps colour back till the crew's street rank rises; -1 leaves it to the game.
 	var rank := -1
 	for arg in OS.get_cmdline_user_args():
@@ -99,7 +100,7 @@ func _ready() -> void:
 			main.shipment_job.spawn()
 			main.club_job.spawn_manager_car()
 		# The host's sim owns the clock: the view it sends each second sets the sky.
-		main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + (NIGHT_MINUTE if time == "night" else DAY_MINUTE)
+		main.sim.state.minute = (main.sim.state.day() + 1) * HustlerConfig.MINUTES_PER_DAY + ({"night": NIGHT_MINUTE, "dusk": DUSK_MINUTE}.get(time, DAY_MINUTE))
 		var wet := 1.0 if time == "rain" else 0.0
 		main.weather.kind = Weather.Kind.RAIN if time == "rain" else Weather.Kind.CLEAR
 		main.weather.overcast = wet
@@ -155,14 +156,22 @@ func _ready() -> void:
 func _slice_views(main: Main) -> Dictionary:
 	var views := {}
 	var p := main.places
-	for id: String in ["garage", "fence", "fixer", "shark", "chop", "dealer", "front"]:
+	for id: String in ["garage", "fence", "fixer", "shark", "chop", "dealer", "front", "bank", "city_hall", "motel", "warehouse", "hospital"]:
 		var at: Vector3 = p.get(id)
 		var back := SliceMap._away_from_street(at)
 		views["slice_" + id] = [at - back * 16.0 + Vector3(0, 1.5, 0), at + Vector3(0, 2.0, 0)]
 	views.slice_varga = [p.fronts.varga - SliceMap._away_from_street(p.fronts.varga) * 16.0 + Vector3(0, 1.5, 0), p.fronts.varga + Vector3(0, 2, 0)]
+	# The fixer up close (he stands 1.5 m behind his mark) and a parked car beside the garage's street.
+	var fx: Vector3 = p.fixer + Vector3(0, 0, -1.5)
+	var fb := SliceMap._away_from_street(p.fixer)
+	views.slice_person = [fx - fb * 4.0 + Vector3(0, 1.6, 0), fx + Vector3(0, 1.0, 0)]
+	if not p.slots.is_empty():
+		var slot: Transform3D = p.slots[0]
+		views.slice_car = [slot.origin + slot.basis.x * 6.0 + slot.basis.z * 4.0 + Vector3(0, 2.0, 0), slot.origin + Vector3(0, 0.7, 0)]
 	var middle := SliceMap.rect().get_center()
 	var ground := District.layout().height_at(middle)
 	views.slice_air = [Vector3(middle.x - 300, ground + 220, middle.y + 420), Vector3(middle.x, ground, middle.y - 50)]
+	views.slice_low = [Vector3(middle.x - 260, ground + 70, middle.y + 260), Vector3(middle.x - 180, ground, middle.y + 120)]
 	var stadium := Vector2(2400, 2640) * (5120.0 / 3072.0)
 	var sg := District.layout().height_at(stadium)
 	views.slice_stadium = [Vector3(stadium.x + 90, sg + 70, stadium.y + 110), Vector3(stadium.x, sg, stadium.y)]
@@ -173,7 +182,12 @@ func _slice_views(main: Main) -> Dictionary:
 			near.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return a.origin.distance_to(p.fixer) < b.origin.distance_to(p.fixer))
 			var o: Vector3 = (near[0] as Transform3D).origin
 			views.slice_block = [o + Vector3(18, 6, 18), o]
-	views.slice_street = [p.garage + SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 1.0, 0), p.garage - SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 2.0, 0)]
+	# Down the garage's street from 40 m along it, eye height over the ground there (the street slopes).
+	var eye := p.garage + SliceMap._street_dir(p.garage) * 40.0
+	eye.y = District.layout().height_at(Vector2(eye.x, eye.z)) + 2.0
+	var gb := SliceMap._away_from_street(p.garage)
+	views.slice_garage_out = [p.garage - gb * 12.0 + SliceMap._street_dir(p.garage) * 9.0 + Vector3(0, 3.0, 0), p.garage + gb * 7.5 + Vector3(0, 2.0, 0)]
+	views.slice_street = [eye, p.garage - SliceMap._street_dir(p.garage) * 40.0 + Vector3(0, 2.0, 0)]
 	return views
 
 

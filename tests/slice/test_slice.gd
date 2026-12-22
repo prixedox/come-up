@@ -191,3 +191,11 @@ func test_the_rivals_hold_their_fronts_on_their_turf() -> void:
 	for g: Pedestrian in guards:
 		g.take_damage(1000.0, main.player)
 	assert_true(main.front_guards.clear("varga"), "down, the door is open")
+
+
+## The hillside once ran through the workshop and buried the printer.
+func test_the_garage_floor_is_level_with_its_mark() -> void:
+	var p := SliceMap.places()
+	var f := p.garage_floor
+	for corner: Vector2 in [f.position, f.end, f.get_center(), Vector2(f.position.x, f.end.y), Vector2(f.end.x, f.position.y)]:
+		assert_almost_eq(SliceMap.layout().height_at(corner), p.garage.y, 0.15, "the ground at %s" % corner)

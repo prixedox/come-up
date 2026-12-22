@@ -163,17 +163,35 @@ static func box(root: Node3D, center: Vector3, size: Vector3, colour: Color) -> 
 
 
 static func mark(root: Node3D, at: Vector3, text: String) -> void:
+	# A soft ring at the reach's edge, clear in the middle: it marks the spot without painting the ground.
 	var pad := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = Places.REACH
-	disc.bottom_radius = Places.REACH
-	disc.height = 0.02
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * Places.REACH * 2.0
+	quad.orientation = PlaneMesh.FACE_Y
+	var ring := Gradient.new()
+	ring.offsets = PackedFloat32Array([0.0, 0.8, 0.93, 1.0])
+	ring.colors = PackedColorArray([Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = ring
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(MARK_COLOUR, 0.35)
+	mat.albedo_color = MARK_COLOUR
+	mat.albedo_texture = tex
+	# Lit like the ground it lies on, with a faint glow of its own: unshaded, it blazed at night.
+	mat.roughness = 1.0
+	mat.emission_enabled = true
+	mat.emission = MARK_COLOUR
+	mat.emission_energy_multiplier = 0.25
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	disc.material = mat
-	pad.mesh = disc
-	pad.position = at + Vector3(0, 0.02, 0)
+	quad.material = mat
+	pad.mesh = quad
+	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Just above the kerb (0.12 m), so the pavement does not cut the ring.
+	pad.position = at + Vector3(0, 0.14, 0)
 	root.add_child(pad)
 	var label := Label3D.new()
 	label.text = text

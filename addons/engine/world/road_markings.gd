@@ -57,8 +57,9 @@ static func material() -> StandardMaterial3D:
 	if _material == null:
 		_material = TexCache.material(&"road_paint", 0)
 		_material.vertex_color_use_as_albedo = false
-		_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		_material.alpha_scissor_threshold = 0.5
+		# Blended, not scissored: a cut-out's hard worn edges shimmer in motion; flat on the road, nothing
+		# behind it needs sorting.
+		_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_material.roughness = 0.7
 	return _material
 

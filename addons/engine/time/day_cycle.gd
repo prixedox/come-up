@@ -9,13 +9,15 @@ const NIGHT_TOP := Color("121c30")
 const NIGHT_HORIZON := Color("2c3650")
 const DAY_FOG := Color("aab0aa")
 const NIGHT_FOG := Color("1c2230")
-const NIGHT_AMBIENT := 0.8
 ## A dark sky gives almost no ambient light, so at night a fixed blue fill takes over
 ## and walls facing away from the moon stay readable.
-const NIGHT_FILL := Color("5a6c9c")
+static var night_fill := Color("5a6c9c")
 const NIGHT_SKY_SHARE := 0.35
 ## By day half the ambient comes from a neutral fill, so shade is not tinted sky blue.
 const DAY_FILL := Color("9a948a")
+## Ambient strength by day and night; a map with darker ground may raise them so its shade is not crushed to black.
+static var day_ambient := 1.0
+static var night_ambient := 0.8
 const DAY_SKY_SHARE := 0.5
 ## Warm white at noon, deep orange with the sun low: the golden-hour look.
 const SUN_HIGH := Color("fff0d8")
@@ -88,8 +90,8 @@ func _apply() -> void:
 	var dusk := clock.dusk_factor() * (1.0 - overcast * 0.8)
 	var grey := overcast * (1.0 - night)
 	_env.fog_density = _clear_fog_density * lerpf(1.0, OVERCAST_FOG, overcast)
-	_env.ambient_light_energy = lerpf(1.0, NIGHT_AMBIENT, night)
-	_env.ambient_light_color = DAY_FILL.lerp(NIGHT_FILL, night)
+	_env.ambient_light_energy = lerpf(day_ambient, night_ambient, night)
+	_env.ambient_light_color = DAY_FILL.lerp(night_fill, night)
 	_env.ambient_light_sky_contribution = lerpf(DAY_SKY_SHARE, NIGHT_SKY_SHARE, night)
 	_env.fog_light_color = DAY_FOG.lerp(NIGHT_FOG, night).lerp(DUSK_FOG, dusk * 0.7)
 	var sky := _env.sky.sky_material as ProceduralSkyMaterial

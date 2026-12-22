@@ -22,6 +22,10 @@ extends RefCounted
 ##  - Surfaces: engine textures snapped to the WORLD palette, toon shading, a rim on bodies and cars.
 ## The engine builds a realistic world; this layer restyles it at run time, so the engine stays shared.
 
+## The realistic look (December 2026): the engine's own textured, tone-mapped world, with no print pass, palette
+## snap, toon shading or loot glint. The banknote print below stays for when this is false.
+const REALISTIC := true
+
 ## The city's own colours; textures snap to these.
 const WORLD: Array[Color] = [
 	Color("1b2630"), # ink
@@ -236,6 +240,9 @@ class Print:
 
 	func _init() -> void:
 		name = "BanknotePrint"
+		if REALISTIC:
+			visible = false
+			set_process(false)
 		_mat = ShaderMaterial.new()
 		set_creases(true)
 		_mat.render_priority = Material.RENDER_PRIORITY_MIN
@@ -256,6 +263,9 @@ class Print:
 	## Outlines on creases as well as on depth steps. They read the normal buffer, which costs a pass
 	## of its own unless SSAO draws it anyway: a game turns them off where SSAO is off.
 	func set_creases(on: bool) -> void:
+		# Hidden in the realistic look: its shader needs Forward+ and would only fail to compile on Compatibility.
+		if REALISTIC:
+			return
 		if _mat.shader != null and _mat.shader.code.contains("#define CREASES") == on:
 			return
 		var shader := Shader.new()
@@ -291,6 +301,8 @@ static var _done_meta := &"art_style"
 
 ## Swaps the engine's surface textures for palette-snapped ones. Call before the world builds.
 static func install() -> void:
+	if REALISTIC:
+		return
 	for kind in SNAP_KINDS:
 		TexCache.register(kind, func(seed: int) -> Image: return snap(TexGen.make(kind, seed)))
 
@@ -344,6 +356,11 @@ uniform float strength = 1.0;
 uniform float fade_from = 15.0;
 uniform float fade_to = 60.0;
 
+// A centimetre proud of the car's own surface, which it would otherwise fight in the depth buffer.
+void vertex() {
+	VERTEX += NORMAL * 0.01;
+}
+
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float pulse = 0.7 + 0.3 * sin(TIME * 2.2);
@@ -357,6 +374,8 @@ static var _glint: ShaderMaterial
 
 ## Puts the gold loot glint over every mesh of `node` (a car worth taking).
 static func glint(node: Node) -> void:
+	if REALISTIC:
+		return
 	if _glint == null:
 		var shader := Shader.new()
 		shader.code = GLINT_SHADER
@@ -378,6 +397,8 @@ static func glint(node: Node) -> void:
 
 ## The print pass does the tone curve and grade itself, so the environment's are switched off.
 static func apply_environment(env: Environment) -> void:
+	if REALISTIC:
+		return
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.tonemap_exposure = 1.0
 	env.adjustment_enabled = false
@@ -402,6 +423,8 @@ static func print_pass(where: Callable, rank: Callable, cash: Callable, night :=
 
 ## Restyles every mesh under `root` now and every one added to `tree` from now on.
 static func watch(tree: SceneTree, root: Node) -> void:
+	if REALISTIC:
+		return
 	stylize_tree(root)
 	if not tree.node_added.is_connected(_on_node_added):
 		tree.node_added.connect(_on_node_added)

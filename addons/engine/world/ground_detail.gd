@@ -26,6 +26,8 @@ const LITTER_VARIANTS := 2
 static var _indexed: EstateLayout
 static var _by_chunk: Dictionary = {}
 static var _tuft_mesh: ArrayMesh
+## Set by a game whose ground is paved in places the layout doesn't list: xz -> whether no tuft grows there.
+static var bare := Callable()
 static var _decal_meshes: Dictionary = {}
 static var _materials: Dictionary = {}
 
@@ -149,7 +151,7 @@ static func tuft_transforms(layout: EstateLayout, chunk: Vector2i) -> Array[Tran
 		var roll := rng.randf()
 		var yaw := rng.randf() * TAU
 		var height := rng.randf_range(TUFT_HEIGHT.x, TUFT_HEIGHT.y)
-		if not lawn.has_point(at):
+		if not lawn.has_point(at) or (bare.is_valid() and bare.call(at)):
 			continue
 		var edge := _edge_distance(at, rects, poles, segments, entry.polygons)
 		if edge < 0.0 or (edge > EDGE_BAND and roll > OPEN_LAWN_SHARE):

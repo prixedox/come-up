@@ -446,11 +446,24 @@ static func _from_person(scene: PackedScene, seed: int) -> BodyMesh:
 			return null
 	sk.get_parent().remove_child(sk)
 	person.free()
+	_cut_out(sk)
 	sk.name = "Skeleton"
 	sk.reset_bone_poses()
 	var body := _on_skeleton(sk, seed)
 	body.set_meta("person", scene.resource_path)
 	return body
+
+
+## MakeHuman exports every material alpha-blended, and blended surfaces are not depth-sorted within a mesh:
+## skin shows through the clothes over it. Alpha scissor draws them solid, with the depth buffer, and still
+## cuts out the hair and lash cards. The materials are the scene's own, shared, so each is fixed once.
+static func _cut_out(sk: Skeleton3D) -> void:
+	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.5
 
 
 ## A new body on `sk`, with the right-hand mount and its idle clock set from `seed`.
